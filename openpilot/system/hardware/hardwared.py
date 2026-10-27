@@ -42,6 +42,10 @@ ONROAD_CYCLE_TIME = 1  # seconds to wait offroad after requesting an onroad cycl
 
 class Chestnut:
   # flash before going onroad, modeld ignores chestnut until the product string matches
+  # 自动刷写默认关闭：底座里已经手动刷入了自定义固件，自动刷写会把它覆盖掉；而且这个
+  # 部署的底座 flash 布局在 0x100 处是一个 u32 长度字段，flash.py 却是把镜像直接写到
+  # 0x100，两者不一致，自动刷写有写残底座的风险。
+  AUTO_FLASH = False
   MAX_ATTEMPTS = 3
   RETRY_INTERVAL = 20.
   STARTUP_TIMEOUT = 30.
@@ -72,6 +76,9 @@ class Chestnut:
                         d["product"] != CHESTNUT_USB_PRODUCT for d in usb_state)
     if not self.mismatch:
       self.flashed = False
+      return
+
+    if not self.AUTO_FLASH:
       return
 
     if not offroad or self.flashed or self.attempts >= self.MAX_ATTEMPTS:
