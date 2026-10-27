@@ -4,7 +4,30 @@ from pathlib import Path
 CHESTNUT_FW_VERSION = "8516b768"
 CHESTNUT_USB_IDS = ((0xADD1, 0x0001), (0x3801, 0x0001))
 CHESTNUT_ROM_USB_IDS = ((0x174C, 0x2464), (0x174C, 0x2463))
-CHESTNUT_USB_PRODUCT = f"custom {CHESTNUT_FW_VERSION}-CLEAN"
+# 认得的固件版本串：8516b768 是 comma 定制版，ed4e39b7 是 ASM2464PDX 原厂（支持热插拔）版。
+# 两者都跑 USB4/PCIe 隧道，只是产品描述符里的版本串不同。各处都是拿上报的串和
+# CHESTNUT_USB_PRODUCT 直接判等，换固件就会把整条 eGPU 链路判成"不可用"（modeld 忽略底座、
+# 退回小模型），所以让 CHESTNUT_USB_PRODUCT 自己同时等于这两个串，判定代码无需改动。
+CHESTNUT_FW_VERSIONS = (CHESTNUT_FW_VERSION, "ed4e39b7")
+CHESTNUT_USB_PRODUCTS = tuple(f"custom {version}-CLEAN" for version in CHESTNUT_FW_VERSIONS)
+
+
+class _ChestnutProduct(str):
+  """同时等于任一可接受版本产品串的 str（两个比较方向、== 与 != 都成立）。"""
+
+  def __eq__(self, other):
+    if isinstance(other, str):
+      return other in CHESTNUT_USB_PRODUCTS
+    return NotImplemented
+
+  def __ne__(self, other):
+    result = self.__eq__(other)
+    return result if result is NotImplemented else not result
+
+  __hash__ = str.__hash__
+
+
+CHESTNUT_USB_PRODUCT = _ChestnutProduct(f"custom {CHESTNUT_FW_VERSION}-CLEAN")
 USB_DEVICES_PATH = Path("/sys/bus/usb/devices")
 TYPEC_CC_ORIENTATION_PATH = Path("/sys/class/power_supply/usb/typec_cc_orientation")
 PRIMARY_USB_CONTROLLER = "a600000.ssusb"
