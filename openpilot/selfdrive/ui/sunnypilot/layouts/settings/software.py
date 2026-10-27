@@ -27,7 +27,7 @@ DESCRIPTIONS = {
 }
 
 
-ALLOWED_BRANCHES = ("3xl", "c3xl-dev", "test")
+ALLOWED_BRANCHES = ("3xl", "c3xl-dev")
 
 
 class SoftwareLayoutSP(SoftwareLayout):
