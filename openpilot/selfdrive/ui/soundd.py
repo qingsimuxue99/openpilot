@@ -20,6 +20,11 @@ SAMPLE_RATE = 48000
 SAMPLE_BUFFER = 4096 # (approx 100ms)
 MAX_VOLUME = 1.0
 MIN_VOLUME = 0.1
+# 音量本来是跟着 soundPressure(环境噪声)自适应的。本 fork 的 process_config 里
+# micd 被注释掉了，没人发 soundPressure，音量就会一直卡在 MIN_VOLUME(0.1 ≈ -20 dB)，
+# 结果提示音几乎听不见。收不到 soundPressure 时改用这个固定增益。
+FALLBACK_VOLUME = 0.7
+SPL_STALE_TIMEOUT = 2.0 # 超过这么久没收到 soundPressure 就用固定音量
 ALERT_RAMP_TIME = 4 # seconds to ramp to max volume for warningImmediate
 SELFDRIVE_STATE_TIMEOUT = 5 # 5 seconds
 FILTER_DT = 1. / (micd.SAMPLE_RATE / micd.FFT_SAMPLES)
@@ -77,7 +82,7 @@ class Soundd(QuietMode):
     self.load_sounds()
 
     self.current_alert = AudibleAlert.none
-    self.current_volume = MIN_VOLUME
+    self.current_volume = FALLBACK_VOLUME
     self.current_sound_frame = 0
 
     self.ramp_start_volume = MIN_VOLUME
@@ -196,6 +201,9 @@ class Soundd(QuietMode):
           self.spl_filter_weighted.update(sm["soundPressure"].soundPressureWeightedDb)
           if self.current_alert == AudibleAlert.none:
             self.current_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
+        elif time.monotonic() - sm.recv_time['soundPressure'] > SPL_STALE_TIMEOUT:
+          # micd 没跑(被注释掉了)时收不到 soundPressure，别让音量一直停在 MIN_VOLUME
+          self.current_volume = FALLBACK_VOLUME
 
         self.get_audible_alert(sm)
 
