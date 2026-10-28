@@ -15,6 +15,11 @@ from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.pandad.rivian_long_flasher import flash_rivian_long
 
+# 内置 panda 复位后没枚举出来时，先重试几次普通复位，仍不行才进 ROM 恢复。
+# ROM 恢复会先擦掉 app 区再重烧，属于破坏性操作，所以给慢启动的板子留足窗口；
+# 上游把次数提成了常量并降到 1，这里沿用上游的写法但仍保留 3 次。
+MAX_NORMAL_RESETS_BEFORE_RECOVERY = 3
+
 
 def get_expected_signature(panda) -> bytes:
   """按 panda 实际 MCU 取期望固件签名：C3 的 DOS(F4) 用 panda.bin，C3XL 的 CUATRO(H7) 用 panda_h7.bin。"""
@@ -243,9 +248,9 @@ def main() -> None:
         # right away: recover erases the app sector before reflashing. Only a
         # truly blank board needs it, and that is detected after several normal
         # resets fail to produce a panda at all.
-        if not PandaDFU.list() and recover_attempts < 3:
+        if not PandaDFU.list() and recover_attempts < MAX_NORMAL_RESETS_BEFORE_RECOVERY:
           recover_attempts += 1
-          cloudlog.warning(f"Panda did not appear after reset ({recover_attempts}/3), retrying normal reset...")
+          cloudlog.warning(f"Panda did not appear after reset ({recover_attempts}/{MAX_NORMAL_RESETS_BEFORE_RECOVERY}), retrying normal reset...")
           continue
         cloudlog.info("Panda missing after normal resets, entering ROM bootloader (recover)...")
         HARDWARE.recover_internal_panda()
