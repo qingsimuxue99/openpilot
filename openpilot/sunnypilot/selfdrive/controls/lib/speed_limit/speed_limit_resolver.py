@@ -14,6 +14,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD, get_sanitize_int_param
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit import LIMIT_MAX_MAP_DATA_AGE, LIMIT_ADAPT_ACC
+from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.app_limit_source import app_limit_source
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Policy, OffsetType
 
 SpeedLimitSource = custom.LongitudinalPlanSP.SpeedLimit.Source
@@ -118,6 +119,15 @@ class SpeedLimitResolver:
   def _get_from_map_data(self, sm: messaging.SubMaster) -> None:
     self._reset_limit_sources(SpeedLimitSource.map)
     self._process_map_data(sm)
+
+    # 导航 App 下发的道路限速走 map 这条路（carrotMan，见 app_limit_source）：
+    # App 给的是当前道路的真实限速，比离线地图可靠，有值就覆盖 map 的解析结果。
+    # 这样 SpeedLimitPolicy 里 Car/Map 的选择不用改（Map Only/Map First/Combined
+    # 都能拿到），UI 判 source==map 的地方（如 AHEAD 框）也自然生效。
+    limit, distance = app_limit_source.update()
+    if limit > 0.:
+      self.limit_solutions[SpeedLimitSource.map] = limit
+      self.distance_solutions[SpeedLimitSource.map] = distance
 
   def _process_map_data(self, sm: messaging.SubMaster) -> None:
     gps_data = sm[self._gps_location_service]

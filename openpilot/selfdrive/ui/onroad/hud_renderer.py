@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.amapnavi_overlay import safe_draw_amapnavi_hud
+from openpilot.selfdrive.ui.carrot_man_ui import safe_draw_carrot_man_hud
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -117,6 +118,9 @@ class HudRenderer(Widget):
 
     # AmapNavi 外挂盲区：分列车速左右两侧，中间留空（异常由叠加层内部兜底）
     safe_draw_amapnavi_hud(rect, ui_state.sm)
+
+    # carrot_man 导航信息框：右下角（异常由叠加层内部兜底）
+    safe_draw_carrot_man_hud(rect, ui_state.sm)
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""

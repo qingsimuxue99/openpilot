@@ -28,8 +28,16 @@ def apply_carstate(shared_data, carState) -> None:
 
   if hasattr(carState, 'vEgoCluster'):
     shared_data.v_ego_kph = int(carState.vEgoCluster * 3.6 + 0.5)
+  elif hasattr(carState, 'vEgo'):
+    # carrot 只在仿真脚本里给 carState 塞 vEgoCluster，真机（以及本分支）
+    # 都没有这个字段。照抄的话 v_ego_kph 永远是 None，
+    # 导航 JSON 里就不会有 v_ego_kph，App 上也就看不到车速。
+    shared_data.v_ego_kph = int(carState.vEgo * 3.6 + 0.5)
   if hasattr(carState, 'vCruise'):
     shared_data.v_cruise_kph = carState.vCruise
+    # vCruise=255 表示"未设置"，用集群显示值兜底
+    if shared_data.v_cruise_kph >= 255 and hasattr(carState, 'vCruiseCluster'):
+      shared_data.v_cruise_kph = carState.vCruiseCluster
   if hasattr(carState, 'vEgo'):
     shared_data.v_ego_m = carState.vEgo
     shared_data.vEgo = f1(carState.vEgo * 3.6)

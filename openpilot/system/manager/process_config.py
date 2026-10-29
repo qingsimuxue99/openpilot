@@ -122,6 +122,8 @@ procs = [
   PythonProcess("c3_client", "openpilot.selfdrive.c3_client", always_run),
   # AmapNavi 外挂 App 通讯（UDP 4210/4211/4212/4213, 7705/7706）+ 参数 Web 页 8088
   PythonProcess("amapnavi", "openpilot.selfdrive.carrot.amapnavi.amap_navi", always_run),
+  # 导航 App 数据桥（UDP 7706 收 App 下发 -> carrotMan cereal）：限速 / TBT / 路名
+  PythonProcess("carrot_man", "openpilot.selfdrive.carrot.amapnavi.carrot_man", always_run),
   # 路面取图服务（http://<车机>:8888/roadgray.jpg）：App 用来取相机画面做车道线识别
   PythonProcess("amap_lane", "openpilot.selfdrive.carrot.amapnavi.lane", always_run),
   PythonProcess("beep", "openpilot.selfdrive.selfdrived.beep", always_run),

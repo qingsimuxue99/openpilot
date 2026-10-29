@@ -73,6 +73,7 @@ class UIState(UIStateSP):
         "gpsLocation",
         "navInstruction",
         "amapNavi",  # AmapNavi 外挂盲区（HUD 左右两侧指示）
+        "carrotMan",  # carrot_man 导航数据（右下角导航信息框）
         "carOutput",
         "carControl",
         "vehicleParameters",
