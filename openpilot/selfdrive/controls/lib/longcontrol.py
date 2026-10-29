@@ -2,6 +2,7 @@ import numpy as np
 from opendbc.car.structs import car
 from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, CREEP_STOP_MAX_A_TARGET
+from openpilot.selfdrive.controls.lib.stop_latch import StopHoldLatch
 from openpilot.common.pid import PIDController
 from openpilot.selfdrive.modeld.constants import ModelConstants
 
@@ -41,13 +42,16 @@ STOPPING_ACCEL_RATE = 1.0    # m/s^2/s 指令变化率上限(与车辆侧 stoppi
 
 def long_control_state_trans(CP_SP, active, long_control_state,
                              should_stop, brake_pressed, cruise_standstill,
-                             a_ego: float = 0.0):
+                             a_ego: float = 0.0, hold: bool = False):
   # Gas Interceptor
   cruise_standstill = cruise_standstill and not CP_SP.enableGasInterceptor
 
+  # hold: 停车锁存（见 stop_latch.py）。停住之后即使是 should_stop 变假，
+  # 也要等主动起步证据才允许退出 stopping，否则蠕行扭矩会把车顶走。
   starting_condition = (not should_stop and
                         not cruise_standstill and
-                        not brake_pressed)
+                        not brake_pressed and
+                        not hold)
 
   if not active:
     long_control_state = LongCtrlState.off
@@ -83,18 +87,23 @@ class LongControl:
     self.pid = PIDController(0.0, (CP.longitudinalTuning.kiBP, CP.longitudinalTuning.kiV),
                              rate=1 / DT_CTRL)
     self.last_output_accel = 0.0
+    # 停车锁存：停住后必须出现主动证据才允许退出 stopping
+    self.stop_latch = StopHoldLatch()
 
   def reset(self):
     self.pid.reset()
+    self.stop_latch.reset()
 
   def update(self, active, CS, a_target, should_stop, accel_limits):
     """Update longitudinal control. This updates the state machine and runs a PID loop"""
     self.pid.neg_limit = accel_limits[0]
     self.pid.pos_limit = accel_limits[1]
 
+    hold = self.stop_latch.update(should_stop, CS.vEgo, a_target,
+                                  CS.gasPressed, CS.brakePressed)
     self.long_control_state = long_control_state_trans(self.CP_SP, active, self.long_control_state,
                                                       should_stop, CS.brakePressed,
-                                                      CS.cruiseState.standstill, CS.aEgo)
+                                                      CS.cruiseState.standstill, CS.aEgo, hold)
     if self.long_control_state == LongCtrlState.off:
       self.reset()
       output_accel = 0.
