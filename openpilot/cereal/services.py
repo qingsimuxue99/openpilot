@@ -53,6 +53,10 @@ _services: dict[str, tuple] = {
   "gpsLocationExternal": (True, 10., 10),
   "gpsLocation": (True, 1., 1),
   "navInstruction": (True, 1., 10),
+
+  # AmapNavi 外挂 App 通道（沿用 carrot 的服务名）
+  "carrotMan": (True, 0.),
+  "amapNavi": (True, 0.),
   "navRoute": (True, 0.),
   "ubloxGnss": (True, 10.),
   "qcomGnss": (True, 2.),

@@ -72,6 +72,7 @@ class UIState(UIStateSP):
         "gpsLocationExternal",
         "gpsLocation",
         "navInstruction",
+        "amapNavi",  # AmapNavi 外挂盲区（HUD 左右两侧指示）
         "carOutput",
         "carControl",
         "vehicleParameters",

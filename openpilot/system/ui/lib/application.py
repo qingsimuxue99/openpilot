@@ -21,6 +21,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.system.ui.lib.multilang import FONT_FALLBACK_LANGUAGES, TRANSLATIONS_DIR, multilang
 from openpilot.common.realtime import Ratekeeper
+from openpilot.selfdrive.ui.debug_shot import maybe_take_screenshot
 
 from openpilot.system.ui.sunnypilot.lib.application import GuiApplicationExt
 
@@ -693,6 +694,8 @@ class GuiApplication(GuiApplicationExt):
           self._draw_grid()
 
         rl.end_drawing()
+
+        maybe_take_screenshot()
 
         if RECORD:
           image = rl.load_image_from_texture(self._render_texture.texture)

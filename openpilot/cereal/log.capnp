@@ -2715,5 +2715,9 @@ struct Event {
     navThumbnailDEPRECATED @84 :Thumbnail;
     gnssMeasurementsDEPRECATED @91 :GnssMeasurements;
     mapRenderStateDEPRECATED @105: MapRenderState;
+    # AmapNavi / carrot 兼容：外挂导航 App 的服务名沿用 carrot 的 carrotMan。
+    # 本分支原本没有这个字段，150~153 已占用，这里取 154。
+    carrotMan @154 :Custom.CarrotMan;
+    amapNavi @155 :Custom.AmapNavi;
   }
 }

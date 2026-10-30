@@ -120,6 +120,10 @@ procs = [
   PythonProcess("joystickd", "openpilot.tools.joystick.joystickd", or_(joystick, notcar)),
   PythonProcess("selfdrived", "openpilot.selfdrive.selfdrived.selfdrived", only_onroad),
   PythonProcess("c3_client", "openpilot.selfdrive.c3_client", always_run),
+  # AmapNavi 外挂 App 通讯（UDP 4210/4211/4212/4213, 7705/7706）+ 参数 Web 页 8088
+  PythonProcess("amapnavi", "openpilot.selfdrive.carrot.amapnavi.amap_navi", always_run),
+  # 路面取图服务（http://<车机>:8888/roadgray.jpg）：App 用来取相机画面做车道线识别
+  PythonProcess("amap_lane", "openpilot.selfdrive.carrot.amapnavi.lane", always_run),
   PythonProcess("beep", "openpilot.selfdrive.selfdrived.beep", always_run),
   PythonProcess("card", "openpilot.selfdrive.car.card", only_onroad),
   PythonProcess("deleter", "openpilot.system.loggerd.deleter", always_run),

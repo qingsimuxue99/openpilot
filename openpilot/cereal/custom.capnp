@@ -505,3 +505,95 @@ struct CustomReserved18 @0xc86a3d38d13eb3ef {
 
 struct CustomReserved19 @0xa4f1eb3323f5f582 {
 }
+
+# ---------------------------------------------------------------------------
+# carrot / AmapNavi 兼容结构
+# 从 carrot-wip-merge 分支移植，用于外挂 AmapNavi App 的导航与指令通道。
+# 注意：结构 ID 与 carrot 原版不同（原 ID 在本分支已被 SelfdriveStateSP 占用）。
+# ---------------------------------------------------------------------------
+struct CarrotMan @0xd3a7c15b62e94f08 {
+  activeCarrot @0 :Int32;
+  nRoadLimitSpeed @1 :Int32;
+  remote @2 :Text;
+  xSpdType @3 :Int32;
+  xSpdLimit @4 :Int32;
+  xSpdDist @5 :Int32;
+  xSpdCountDown @6 :Int32;
+  xTurnInfo @7 :Int32;
+  xDistToTurn @8 :Int32;
+  xTurnCountDown @9 :Int32;
+  atcType @10 :Text;
+  vTurnSpeed @11 :Int32;
+  szPosRoadName @12 :Text;
+  szTBTMainText @13 :Text;
+  desiredSpeed @14 :Int32;
+  desiredSource @15 :Text;
+  carrotCmdIndex @16 :Int32;
+  carrotCmd @17 :Text;
+  carrotArg @18 :Text;
+  xPosLat @19 :Float32;
+  xPosLon @20 :Float32;
+  xPosAngle @21 :Float32;
+  xPosSpeed @22 :Float32;
+  trafficState @23 :Int32;
+  nGoPosDist @24 :Int32;
+  nGoPosTime @25 :Int32;
+  szSdiDescr @26 :Text;
+  naviPaths @27 :Text;
+  leftSec @28 :Int32;
+  vehicleNaviActive @29 :Bool;
+  vehicleNaviSpeed @30 :Int32;
+  vehicleNaviSectionActive @31 :Bool;
+  vehicleNaviAvailable @32 :Bool;
+  positionFixMonoTime @33 :UInt64;
+  positionMonoTime @34 :UInt64;
+  positionSource @35 :Text;
+  positionHeadingValid @36 :Bool;
+}
+
+# ---------------------------------------------------------------------------
+# AmapNavi 外挂 App 的盲区/车道线汇总，供 UI(card.py) 与 desire_helper 消费。
+# 结构 ID 与 carrot 原版不同（原 ID 在本分支已被 OnroadEventSP 占用）。
+# ---------------------------------------------------------------------------
+struct AmapNavi @0xd3a7c15b62e94f09 {
+  leftBlind @0 :Int32;
+  rightBlind @1 :Int32;
+  lineValid @2 :Bool;
+  leftLine @3 :Int32;
+  rightLine @4 :Int32;
+  leftDevice @5 :Int32;
+  rightDevice @6 :Int32;
+  lfDrelValid @7 :Int32;
+  lbDrelValid @8 :Int32;
+  rfDrelValid @9 :Int32;
+  rbDrelValid @10 :Int32;
+  lfDrel @11 :Int32;
+  lbDrel @12 :Int32;
+  rfDrel @13 :Int32;
+  rbDrel @14 :Int32;
+  extState @15 :Int32;        # 已连接外挂客户端数量（UI 的 E 徽标）
+  lFrontBlind @16 :Bool;      # 前雷达左侧盲区
+  rFrontBlind @17 :Bool;      # 前雷达右侧盲区
+  extBlinker @18 :Int32;      # 外挂转向灯板回传 0=灭 1=左 2=右
+  # 侧向盲区拆成独立字段，便于 UI 区分来源
+  blindLidarL @19 :Bool;
+  blindLidarLf @20 :Bool;
+  blindLidarLb @21 :Bool;
+  blindCombinedL @22 :Bool;
+  blindCarL @23 :Bool;
+  laneBlindL @24 :Bool;
+  blindLidarR @25 :Bool;
+  blindLidarRf @26 :Bool;
+  blindLidarRb @27 :Bool;
+  blindCombinedR @28 :Bool;
+  blindCarR @29 :Bool;
+  laneBlindR @30 :Bool;
+  # 归并后交给 card.py 的单一来源标志
+  xiaogeBlindL @31 :Bool;
+  xiaogeBlindR @32 :Bool;
+  xiaogeLineValid @33 :Bool;
+  xiaogeLeftLine @34 :Int32;
+  xiaogeRightLine @35 :Int32;
+  # 实线是否并入盲区（Web 参数 LaneMergeToBlindspot，由 amapnavi 下发）
+  laneAsBlind @36 :Bool;
+}
