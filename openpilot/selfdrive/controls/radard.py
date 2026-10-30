@@ -17,6 +17,10 @@ from opendbc.car import structs
 from opendbc.car.hyundai.values import HyundaiFlags
 from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 
+# 侧前目标（leadLeft / leadRight）：上游只填 leadOne/leadTwo，carrot 移植过来的
+# 前侧盲区与 UI 黄圈都依赖这两个字段，这里补上。没有点云时该模块返回 None，不影响原有逻辑。
+from openpilot.selfdrive.controls.lib.side_leads import side_leads
+
 
 # Default lead acceleration decay set to 50% at 1s
 _LEAD_ACCEL_TAU = 1.5
@@ -261,6 +265,27 @@ class RadarD:
                                           self.CP, self.CP_SP, low_speed_override=True)
       self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
                                           self.CP, self.CP_SP, low_speed_override=False)
+
+    # *** 侧前目标（leadLeft / leadRight）***
+    # 上游 radard 只填 leadOne/leadTwo，这两个字段一直是默认值，导致
+    # stock_front_blind（前侧盲区）和 UI 的黄圈永远拿不到数据。
+    # 没有点云的车：side_leads 返回 None，这里跳过赋值，字段保持 present=False，
+    # 行为与改动前完全一致（不会误报，也不会抛异常）。
+    lane_w_left = lane_w_right = 0.0
+    try:
+      meta = sm['modelV2'].meta
+      lane_w_left = float(getattr(meta, 'laneWidthLeft', 0.0) or 0.0)
+      lane_w_right = float(getattr(meta, 'laneWidthRight', 0.0) or 0.0)
+    except Exception:
+      pass
+    try:
+      lead_left, lead_right = side_leads(self.tracks.values(), lane_w_left, lane_w_right)
+      if lead_left is not None:
+        self.radar_state.leadLeft = lead_left
+      if lead_right is not None:
+        self.radar_state.leadRight = lead_right
+    except Exception:
+      pass
 
   def publish(self, pm: messaging.PubMaster):
     assert self.radar_state is not None
