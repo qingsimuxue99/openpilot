@@ -20,6 +20,21 @@ from openpilot.sunnypilot.selfdrive.pandad.rivian_long_flasher import flash_rivi
 # 上游把次数提成了常量并降到 1，这里沿用上游的写法但仍保留 3 次。
 MAX_NORMAL_RESETS_BEFORE_RECOVERY = 3
 
+# 复位后等 panda 起来的窗口（秒）。按实际耗时算，不按次数算：
+# panda 卡死时每次 Panda() 都要等满 libusb 的 15s 超时，按次数算会拖到几十分钟。
+PANDA_BOOT_WINDOW_S = 60
+
+
+def flash_dfu_pandas() -> None:
+  """把当前处于 DFU 的 panda 的 bootstub 刷回去；app 由下一轮 flash_panda 负责。"""
+  for serial in PandaDFU.list():
+    cloudlog.info(f"Panda in DFU mode found, flashing recovery {serial}")
+    try:
+      PandaDFU(serial).recover()
+    except Exception:
+      cloudlog.exception(f"failed to recover panda {serial}")
+    time.sleep(1)
+
 
 def get_expected_signature(panda) -> bytes:
   """按 panda 实际 MCU 取期望固件签名：C3 的 DOS(F4) 用 panda.bin，C3XL 的 CUATRO(H7) 用 panda_h7.bin。"""
@@ -176,7 +191,10 @@ def check_panda_support(panda_serials: list[str]) -> list[str]:
       panda.close()
       if is_internal:
         return [serial]
-    except Exception:
+    except Exception as e:
+      # 卡死的 panda 在这里会抛 usb1.USBErrorTimeout，之前被静默吞掉，
+      # 日志里只看得到 "no supported panda found"，无从判断原因。
+      cloudlog.warning(f"failed to query panda {serial}: {e!r}")
       continue
 
   # 2. 没有内部 panda 时，接受任何受支持的 panda(例如外挂的 USB panda，或 C3 上未被识别为 internal 的 DOS)
@@ -227,13 +245,19 @@ def main() -> None:
       # 只在 panda 不在位时才复位；panda 已经跑起来时复位反而会打断它
       # (C3 的 DOS panda 是 USB-only，复位后需要数秒才重新枚举)
       panda_serials: list[str] = Panda.list()
-      if not panda_serials:
+      if not panda_serials and not PandaDFU.list():
+        # 有 DFU 设备时不要复位：复位会把板子从 ROM bootloader 踢出去，
+        # 反而丢掉重烧的机会（真空白/卡死的板子就靠这一步救回来）。
         cloudlog.info("No pandas found, resetting internal panda")
         HARDWARE.reset_internal_panda()
 
       # The internal panda can take a while (up to ~60s on occasion) to
-      # boot its app after a reset, so wait generously.
-      for _ in range(120):
+      # boot its app after a reset, so wait generously — but bound the wait by
+      # wall clock. A hung panda makes every Panda() call block for the whole
+      # libusb timeout (15s), so counting iterations (was range(120)) can burn
+      # half an hour in a single pass and look like a dead device.
+      t_wait = time.monotonic()
+      while time.monotonic() - t_wait < PANDA_BOOT_WINDOW_S:
         panda_serials = Panda.list()
         if panda_serials:
           try:
@@ -256,10 +280,7 @@ def main() -> None:
         time.sleep(2)
 
       # Flash all Pandas in DFU mode
-      for serial in PandaDFU.list():
-        cloudlog.info(f"Panda in DFU mode found, flashing recovery {serial}")
-        PandaDFU(serial).recover()
-        time.sleep(1)
+      flash_dfu_pandas()
 
       panda_serials = Panda.list()
       if len(panda_serials):
@@ -271,6 +292,7 @@ def main() -> None:
         if len(panda_serials) == 1:
           cloudlog.info(f"{len(panda_serials)} panda found, connecting - {panda_serials}")
           flash_panda(panda_serials[0])
+          recover_attempts = 0   # 这一轮已经拿到可用 panda，恢复预算重新计算
 
           # give the python libusb handles a moment to fully release the USB
           # interface before handing off to the C++ pandad
@@ -285,7 +307,15 @@ def main() -> None:
         elif len(panda_serials) > 1:
           cloudlog.warning(f"multiple supported pandas found, cannot run single-panda pandad: {panda_serials}")
         else:
-          cloudlog.warning("no supported panda found, retrying...")
+          # 枚举到了，但控制传输超时（LIBUSB_ERROR_TIMEOUT）或类型不被支持。
+          # 这里如果只打一行日志就继续，下一轮 Panda.list() 仍然非空，
+          # 顶部的复位又会被跳过，于是一直重试同一个坏状态、永远不自愈。
+          # 直接拉 BOOT0 进 ROM bootloader，把 bootstub 刷回去，让下一轮能重新烧 app。
+          cloudlog.warning("panda enumerated but unusable (hung or unsupported), forcing ROM recovery...")
+          HARDWARE.recover_internal_panda()
+          time.sleep(2)
+          flash_dfu_pandas()
+          continue
       else:
         cloudlog.warning("no panda found, retrying...")
     # TODO: wrap all panda exceptions in a base panda exception
