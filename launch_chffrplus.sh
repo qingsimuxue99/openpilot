@@ -24,6 +24,43 @@ function agnos_init {
     if "$AGNOS_PY" --verify "$MANIFEST"; then
       sudo reboot
     fi
+
+    # updater zipapp 的运行时依赖：UI 在 import 阶段就要 jeepney
+    # （tici_updater.py -> system/ui/lib/wifi_manager.py），AGNOS 更新流程里
+    # 还会用到 serial（tici/lpa.py）。镜像自带 venv 缺任何一个，updater 都会在
+    # import 时直接崩溃，被下面的 while 循环反复重启 —— 表现为开机一直停在 logo。
+    # 只用仓库自带的离线 wheel：不联网，因此不会拖住/卡死启动。
+    PYDEPS="${PYDEPS:-$DIR/pydeps}"
+    mkdir -p "$PYDEPS"
+    case ":$PYTHONPATH:" in
+      *":$PYDEPS:"*) ;;
+      *) export PYTHONPATH="$PYDEPS:$PYTHONPATH" ;;
+    esac
+    wheel_dir="$DIR/third_party/wheels"
+    for entry in jeepney:jeepney serial:pyserial; do
+      import_name="${entry%%:*}"
+      package_name="${entry##*:}"
+      python3 -c "import $import_name" > /dev/null 2>&1 && continue
+      echo "Installing ${package_name} for the AGNOS updater."
+      if [ -d "$wheel_dir" ]; then
+        python3 -m pip install --no-input --disable-pip-version-check --no-index --no-deps \
+          --find-links "$wheel_dir" --target "$PYDEPS" --upgrade "$package_name" >> /tmp/pip_updater_deps.log 2>&1
+      fi
+    done
+
+    # 按 updater 实际的导入顺序逐个检查（前 12 个是 import 阶段就要的，
+    # serial 是更新流程里 tici/lpa.py 才用到的）。缺哪个直接打出来，
+    # 免得又变成"只看到卡在 logo"。
+    updater_deps_missing=""
+    for import_name in cffi pyray zmq numpy capnp zstandard setproctitle jeepney msgq requests jwt PIL serial; do
+      python3 -c "import $import_name" > /dev/null 2>&1 || updater_deps_missing="$updater_deps_missing $import_name"
+    done
+    if [ -n "$updater_deps_missing" ]; then
+      echo "The AGNOS updater cannot start, missing python modules:${updater_deps_missing}"
+      echo "See /tmp/pip_updater_deps.log and ${wheel_dir}. Not entering the update loop."
+      while true; do sleep 1; done
+    fi
+
     while true; do
       "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
     done
@@ -81,40 +118,6 @@ function launch {
   ln -sfn rednose_repo/rednose rednose
   ln -sfn teleoprtc_repo/teleoprtc teleoprtc
   ln -sfn tinygrad_repo/tinygrad tinygrad
-
-  # The bundled AGNOS updater zipapp imports pyserial (tici/lpa.py inside the
-  # archive). agnos_init may invoke that updater, so make sure serial is
-  # importable first. Offline wheel in third_party/wheels is tried before the
-  # PyPI fallback. Installs into $DIR/pydeps without touching the device venv.
-  if [ -f /AGNOS ]; then
-    # Put pydeps on PYTHONPATH unconditionally BEFORE the import test and the
-    # AGNOS updater run. Previously the export was gated on an import test that
-    # ran without pydeps on PYTHONPATH, so it never fired even when the wheel
-    # install succeeded, and the updater still crashed on `import serial`.
-    PYDEPS="${PYDEPS:-$DIR/pydeps}"
-    mkdir -p "$PYDEPS"
-    case ":$PYTHONPATH:" in
-      *":$PYDEPS:"*) ;;
-      *) export PYTHONPATH="$PYDEPS:$PYTHONPATH" ;;
-    esac
-    if ! python3 -c "import serial" > /dev/null 2>&1; then
-      echo "[bootstrap] pyserial missing before AGNOS check; installing..."
-      wheel_dir="$DIR/third_party/wheels"
-      if [ -d "$wheel_dir" ] && ls "$wheel_dir"/pyserial*.whl > /dev/null 2>&1; then
-        echo "[bootstrap] pyserial: installing from local wheel..."
-        python3 -m pip install --no-index --no-deps --find-links "$wheel_dir" --target "$PYDEPS" --upgrade pyserial > /tmp/pip_pyserial.log 2>&1
-      fi
-      if ! python3 -c "import serial" > /dev/null 2>&1; then
-        echo "[bootstrap] pyserial: installing from PyPI (needs network)..."
-        python3 -m pip install --target "$PYDEPS" --upgrade pyserial > /tmp/pip_pyserial.log 2>&1
-      fi
-      if python3 -c "import serial" > /dev/null 2>&1; then
-        echo "[bootstrap] pyserial: ok"
-      else
-        echo "[bootstrap] pyserial NOT available; AGNOS updater may fail importing serial"
-      fi
-    fi
-  fi
 
   # hardware specific init
   if [ -f /AGNOS ]; then
