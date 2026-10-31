@@ -206,6 +206,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
   aTarget @5 :Float32;
   events @6 :List(OnroadEventSP.Event);
   e2eAlerts @7 :E2eAlerts;
+  trafficStop @8 :TrafficStop;
 
   deprecated :group {
     dec @0 :DynamicExperimentalControlDEPRECATED;
@@ -299,6 +300,17 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
       adapting @4; # Reducing speed to match new speed limit.
       active @5; # Cruising at speed limit.
     }
+  }
+
+  # 红绿灯/停止标志虚拟停止线的状态（selfdrive/controls/lib/traffic_stop.py），
+  # 由 planner 的 TrafficStopController.status() 填，UI 用来画「减速停车」提示。
+  struct TrafficStop {
+    available @0 :Bool;   # 功能开关
+    enable @1 :Bool;
+    action @2 :Bool;      # 状态机不在 CRUISE（STOPPING 或 STOPPED）
+    braking @3 :Bool;     # 正在为停止线减速（虚拟障碍物生效中）
+    state @4 :UInt8;      # 0=CRUISE 1=STOPPING 2=STOPPED
+    stopDist @5 :Float32; # 虚拟停止线距离（米），负数 = 无
   }
 
   enum LongitudinalPlanSource {

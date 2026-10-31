@@ -81,6 +81,16 @@ class LongitudinalPlannerSP:
     longitudinalPlanSP.aTarget = float(self.output_a_target)
     longitudinalPlanSP.events = self.events_sp.to_msg()
 
+    # 红绿灯/停止标志虚拟停止线的状态，给 UI 画「减速停车」提示用
+    ts = self.traffic_stop.status()
+    trafficStop = longitudinalPlanSP.trafficStop
+    trafficStop.available = ts["available"]
+    trafficStop.enable = ts["enable"]
+    trafficStop.action = ts["action"]
+    trafficStop.braking = ts["braking"]
+    trafficStop.state = ts["state"]
+    trafficStop.stopDist = -1.0 if ts["stopDist"] is None else float(ts["stopDist"])
+
     # Smart Cruise Control
     smartCruiseControl = longitudinalPlanSP.smartCruiseControl
     # Vision Control
