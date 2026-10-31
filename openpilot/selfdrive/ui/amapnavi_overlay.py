@@ -17,7 +17,13 @@
 =====================================================
 """
 
+import time
+
 import pyray as rl
+
+# amapNavi 是 20Hz 发布的按需服务，超过这个时间没有新消息就当作掉线
+# （20Hz 下相当于丢了 20 帧，正常抖动不会误判）。
+AMAP_STALE_TIMEOUT_S = 1.0
 
 # ---- 中间车速区（禁止绘制）----
 SPEED_ZONE_HALF_WIDTH = 190.0   # 车速数字 + 单位在横向的最大半宽
@@ -123,6 +129,14 @@ def _read(sm):
   """解出面板需要的数据；amapNavi 不可用时返回 None。"""
   if sm is None or not sm.alive.get("amapNavi", False):
     return None
+
+  # amapNavi 在 services.py 里频率是 0，属于“按需服务”：SubMaster 对这类服务
+  # 的 alive/valid 恒为 True，发布方停了也不会变 False，而 sm["amapNavi"] 还会
+  # 一直返回最后收到的那一份。只靠 alive 判断的话，外挂 App 掉线/挂掉之后
+  # UI 会拿旧消息一直画图标（雷达图标永远不消失）。这里再按消息时间判一次新鲜度。
+  if time.monotonic() - sm.recv_time.get("amapNavi", 0.0) > AMAP_STALE_TIMEOUT_S:
+    return None
+
   a = sm["amapNavi"]
   d = {
     "ext_state": int(a.extState),
