@@ -57,6 +57,9 @@ class LongitudinalPlannerSP:
       LongitudinalPlanSource.sccVision: (self.scc.vision.output_v_target, self.scc.vision.output_a_target),
       LongitudinalPlanSource.sccMap: (self.scc.map.output_v_target, self.scc.map.output_a_target),
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
+      # 红绿灯/停止标志虚拟停止线。未激活时 output_v_target 是 1e6 哨兵值，
+      # min() 选择永远不会选中它（见 traffic_stop.py 的 V_TARGET_SENTINEL）。
+      LongitudinalPlanSource.trafficStop: (self.traffic_stop.output_v_target, self.traffic_stop.output_a_target),
     }
 
     self.source = min(targets, key=lambda k: targets[k][0])

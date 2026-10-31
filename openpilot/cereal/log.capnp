@@ -1251,6 +1251,7 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
     lead1 @2;
     lead2 @3;
     e2e @4;
+    trafficStop @5;  # 红绿灯/停止标志虚拟停止线障碍物，见 selfdrive/controls/lib/traffic_stop.py
   }
 
 

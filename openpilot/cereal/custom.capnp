@@ -306,6 +306,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
     sccVision @1;
     sccMap @2;
     speedLimitAssist @3;
+    trafficStop @4;  # 红绿灯/停止标志虚拟停止线（selfdrive/controls/lib/traffic_stop.py）
   }
 
   struct E2eAlerts {

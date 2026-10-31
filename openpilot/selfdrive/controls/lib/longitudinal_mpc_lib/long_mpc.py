@@ -23,7 +23,12 @@ EXPORT_DIR = os.path.join(LONG_MPC_DIR, "c_generated_code")
 JSON_FILE = os.path.join(LONG_MPC_DIR, "acados_ocp_long.json")
 
 LongitudinalPlanSource = log.LongitudinalPlan.LongitudinalPlanSource
-MPC_SOURCES = (LongitudinalPlanSource.lead0, LongitudinalPlanSource.lead1)
+MPC_SOURCES = (LongitudinalPlanSource.lead0, LongitudinalPlanSource.lead1,
+               LongitudinalPlanSource.trafficStop)
+
+# 红绿灯/停止标志的虚拟停止线障碍物。没有激活停车时给一个足够远的哨兵值，
+# 让它永远赢不了下面的 np.min() —— 跟 cp 自己禁用路径用的约定一致。
+TRAFFIC_STOP_OBSTACLE_DISABLED_M = 1000.0
 
 X_DIM = 3
 U_DIM = 1
@@ -83,6 +88,13 @@ def get_stopped_equivalence_factor(v_lead):
 
 def get_safe_obstacle_distance(v_ego, t_follow):
   return (v_ego**2) / (2 * COMFORT_BRAKE) + t_follow * v_ego + STOP_DISTANCE
+
+def build_traffic_stop_obstacle(stop_dist_m, n=N):
+  """把一条停止线距离展开成 MPC 期望的常量距离障碍物数组（等价于一辆停在
+  那里的静止车，v_lead=0 所以 get_stopped_equivalence_factor 不额外加成）。
+  纯函数，不依赖 acados。stop_dist_m=None（没有激活停车）返回哨兵数组。"""
+  value = stop_dist_m if stop_dist_m is not None else TRAFFIC_STOP_OBSTACLE_DISABLED_M
+  return np.full(n + 1, value)
 
 def gen_long_model():
   model = AcadosModel()
@@ -307,7 +319,8 @@ class LongitudinalMpc:
     lead_xv = self.extrapolate_lead(x_lead, v_lead, a_lead, a_lead_tau)
     return lead_xv
 
-  def update(self, radarstate, personality=log.LongitudinalPersonality.standard):
+  def update(self, radarstate, personality=log.LongitudinalPersonality.standard,
+             traffic_stop_obstacle_m=None):
     t_follow = get_T_FOLLOW(personality)
 
     lead_xv_0 = self.process_lead(radarstate.leadOne)
@@ -319,7 +332,10 @@ class LongitudinalMpc:
     lead_0_obstacle = lead_xv_0[:,0] + get_stopped_equivalence_factor(lead_xv_0[:,1])
     lead_1_obstacle = lead_xv_1[:,0] + get_stopped_equivalence_factor(lead_xv_1[:,1])
 
-    x_obstacles = np.column_stack([lead_0_obstacle, lead_1_obstacle])
+    # 红绿灯/停止标志的虚拟停止线，和 lead0/lead1 并排参与取最小
+    traffic_stop_obstacle = build_traffic_stop_obstacle(traffic_stop_obstacle_m)
+
+    x_obstacles = np.column_stack([lead_0_obstacle, lead_1_obstacle, traffic_stop_obstacle])
     self.source = MPC_SOURCES[np.argmin(x_obstacles[0])]
 
     self.yref[:,:] = 0.0
