@@ -20,6 +20,7 @@
 
 import json
 import os
+import time
 
 from openpilot.cereal import log
 from openpilot.common.realtime import DT_MDL
@@ -47,7 +48,7 @@ class RemoteLaneChangeCommand:
 
     self._dir = _NONE
     self._timer = 0.0
-    self._index = None      # None = 还没读过；首读只同步索引，不执行（避免重放旧命令）
+    self._index = None      # None = 还没读过；首读默认只同步索引，避免重放旧命令
     self._frame = 0
 
   # ---------------------------------------------------------------- 内部
@@ -64,12 +65,18 @@ class RemoteLaneChangeCommand:
     index = data.get("index")
     if index is None:
       return
-    if self._index is None:          # 首次读到：只记下索引
+    if self._index is None:
+      # 首次读到：一般只记下索引，避免开机时把上次残留的老命令重放一遍。
+      # 但如果文件是刚写进来的（App 在这之前几秒内下发的），说明命令是新的，
+      # 照常执行 —— 否则设备/controls 每次重启后，App 发的第一条变道命令
+      # 都会被这里吞掉，要按第二次才有反应。
       self._index = index
+      if not self._is_fresh():
+        return
+    elif index == self._index:       # 同一条命令不重复触发
       return
-    if index == self._index:         # 同一条命令不重复触发
-      return
-    self._index = index
+    else:
+      self._index = index
 
     if str(data.get("cmd", "")).upper() != "LANECHANGE":
       return
@@ -81,6 +88,13 @@ class RemoteLaneChangeCommand:
     else:
       return
     self._timer = self.hold_s
+
+  def _is_fresh(self) -> bool:
+    """命令文件是不是刚写进来的（hold_s 以内），用来区分新命令和开机残留。"""
+    try:
+      return (time.time() - os.path.getmtime(self.cmd_file)) <= self.hold_s
+    except OSError:
+      return False
 
   # ---------------------------------------------------------------- 对外
   def update(self, carstate, dt: float = DT_MDL) -> int:
