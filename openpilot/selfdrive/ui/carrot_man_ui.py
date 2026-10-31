@@ -119,6 +119,11 @@ BG_COLOR = rl.Color(0, 0, 0, 130)
 BORDER_COLOR = rl.Color(255, 255, 255, 90)
 STALE_ALPHA = 0.45       # 数据过期时整体透明度
 
+# carrotMan 在 services.py 里频率是 0（按需服务），SubMaster 的 alive/valid
+# 恒为 True，消息停了也不会变。所以“数据还在不在更新”只能自己按消息时间判断。
+CARROT_MAN_STALE_S = 1.0   # 超过 1s 没有新消息 → 整块变暗（防止抖闪）
+CARROT_MAN_HIDE_S = 10.0   # 超过 10s 没有新消息 → 直接不画（App 已经不在了）
+
 TEXT_MAIN_SIZE = 56      # TBT 主文本（"S19梅汕高速"）
 TEXT_SUB_SIZE = 40       # 转向距离 / 剩余里程
 TEXT_ROAD_SIZE = 40      # 当前路名
@@ -300,6 +305,15 @@ def _read(sm):
   """
   if sm is None or not sm.alive.get("carrotMan", False):
     return None
+
+  # carrotMan 是 0 频率的按需服务，alive 恒为 True；而原来的 "fresh" 只看
+  # App 自己报的 vehicleNaviActive —— App 直接挂掉时最后一条消息里它仍是 True，
+  # 导航框会一直亮着不消失。这里改成按消息时间判定：
+  # 1s 没更新开始变暗，10s 没更新直接不画。
+  age = time.monotonic() - sm.recv_time.get("carrotMan", 0.0)
+  if age > CARROT_MAN_HIDE_S:
+    return None
+
   cm = sm["carrotMan"]
 
   def _s(v):
@@ -318,7 +332,7 @@ def _read(sm):
     "turn_info": _i(cm.xTurnInfo),
     "turn_dist_m": _i(cm.xDistToTurn),
     "go_dist_m": _i(cm.nGoPosDist),
-    "fresh": bool(cm.vehicleNaviActive),
+    "fresh": bool(cm.vehicleNaviActive) and age < CARROT_MAN_STALE_S,
   }
   if not any((data["main_text"], data["road_name"], data["sdi_descr"],
               data["turn_info"] >= 0, data["go_dist_m"] > 0)):
