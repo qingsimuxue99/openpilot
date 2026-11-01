@@ -90,6 +90,35 @@ def _ring(cx: float, cy: float, radius: float, color: rl.Color, width: int = RIN
                0, 360, 48, color)
 
 
+def _tri(x1: float, y1: float, x2: float, y2: float, x3: float, y3: float,
+         color: rl.Color) -> None:
+  """画一个三角形，两层保护避免被背面剔除整块剔掉（做法与 carrot-wip-merge 一致）。
+
+  raylib 的 draw_triangle 按视觉逆时针渲染，绕序反了会被背面剔除直接跳过 ——
+  表现就是「只有部分箭头能显示」：向上/向下正常，向左/向右整块消失，看起来
+  像「实心圆亮着但没有盲区方向标志」。
+
+  1. 画之前临时关掉背面剔除（``cluster_renderer`` 同款做法）；
+  2. 再以相反绕序画一遍同一个三角形 —— 两个三角形完全重合，视觉上无差别，
+     但无论当前剔除状态如何，总有一遍能通过，彻底避免「箭头整块消失」。
+  """
+  try:
+    rl.rl_disable_backface_culling()
+  except Exception:
+    pass
+
+  v1 = rl.Vector2(float(x1), float(y1))
+  v2 = rl.Vector2(float(x2), float(y2))
+  v3 = rl.Vector2(float(x3), float(y3))
+  rl.draw_triangle(v1, v2, v3, color)
+  rl.draw_triangle(v1, v3, v2, color)
+
+  try:
+    rl.rl_enable_backface_culling()
+  except Exception:
+    pass
+
+
 def _arrow(cx: float, cy: float, direction: str, color: rl.Color) -> None:
   """圆内箭头：up=前方来车，down=后方来车，left/right=侧方来车。
 
@@ -99,17 +128,14 @@ def _arrow(cx: float, cy: float, direction: str, color: rl.Color) -> None:
   r_in = RADIUS - inset
   if direction in ("up", "down"):
     sign = -1 if direction == "up" else 1
-    tip = rl.Vector2(float(cx), float(cy + sign * r_in))
-    base_y = tip.y - sign * h
-    rl.draw_triangle(tip, rl.Vector2(cx - w / 2, base_y), rl.Vector2(cx + w / 2, base_y), color)
+    tip_y = cy + sign * r_in
+    base_y = tip_y - sign * h
+    _tri(cx, tip_y, cx - w / 2, base_y, cx + w / 2, base_y, color)
   else:
     sign = -1 if direction == "left" else 1
-    tip = rl.Vector2(float(cx + sign * r_in), float(cy))
-    base_x = tip.x - sign * h
-    # 两个底边顶点的顺序必须让叉积与 up/down 分支同号（视觉逆时针），
-    # 否则 raylib 的 draw_triangle 会按背面剔除直接不画 —— 表现就是
-    # 「实心圆亮着，但侧向箭头永远出不来」。
-    rl.draw_triangle(tip, rl.Vector2(base_x, cy + w / 2), rl.Vector2(base_x, cy - w / 2), color)
+    tip_x = cx + sign * r_in
+    base_x = tip_x - sign * h
+    _tri(tip_x, cy, base_x, cy - w / 2, base_x, cy + w / 2, color)
 
 
 def _text_bg(text: str, x: float, y: float, size: int, color: rl.Color, align: str) -> None:
