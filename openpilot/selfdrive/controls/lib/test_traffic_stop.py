@@ -126,11 +126,11 @@ def test_build_traffic_stop_obstacle_feeds_mpc():
     return
   import numpy as np
 
-  disabled = long_mpc.build_traffic_stop_obstacle(None)
+  disabled = long_mpc.build_traffic_stop_obstacle(None, 0.0)
   assert len(disabled) == long_mpc.N + 1
   assert (disabled == long_mpc.TRAFFIC_STOP_OBSTACLE_DISABLED_M).all()
 
-  active = long_mpc.build_traffic_stop_obstacle(12.3)
+  active = long_mpc.build_traffic_stop_obstacle(12.3, 0.0)
   assert len(active) == long_mpc.N + 1
   assert (active == 12.3).all()
 
@@ -141,6 +141,35 @@ def test_build_traffic_stop_obstacle_feeds_mpc():
   x_obstacles2 = np.column_stack([cruise_like, active])
   assert np.argmin(x_obstacles2[0]) == 1         # 更近的停止线会赢
   assert np.min(x_obstacles2, axis=1)[0] == 12.3
+
+
+def test_traffic_stop_obstacle_clamped_to_brakeable():
+  """停止线太近时必须裁到「还刹得住」的距离，否则 acados 不收敛。
+
+  实车踩到过：stop_dist_m 被航位推算扣到 0，0 米障碍物喂进 MPC 后解出来是
+  垃圾，表现为「打开红灯停车之后，前面有车也完全不减速」。
+  """
+  try:
+    long_mpc = __import__(
+      "openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc", fromlist=["*"])
+  except Exception as e:
+    print(f"        (skip: long_mpc 不可导入: {type(e).__name__}: {e})")
+    return
+
+  v_ego = 20.0                                    # 72 km/h
+  min_x = long_mpc.MIN_X_LEAD_FACTOR * v_ego * v_ego / (-long_mpc.ACCEL_MIN * 2.0)
+  assert min_x > 1.0, "前提：这个车速下可刹距离应该远大于 1 米"
+
+  for bad in (0.0, -5.0, 0.5, min_x * 0.5):
+    out = long_mpc.build_traffic_stop_obstacle(bad, v_ego)
+    assert (out == min_x).all(), f"stop_dist={bad} 应被裁到 {min_x}，得到 {out[0]}"
+
+  # 已经在可刹距离之外时保持原值，不做放大
+  far = min_x + 30.0
+  assert (long_mpc.build_traffic_stop_obstacle(far, v_ego) == far).all()
+
+  # 停止状态（v_ego=0）下不裁剪
+  assert (long_mpc.build_traffic_stop_obstacle(0.0, 0.0) == 0.0).all()
 
 
 # ---------------------------------------------------------------- 状态机

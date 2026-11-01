@@ -89,12 +89,24 @@ def get_stopped_equivalence_factor(v_lead):
 def get_safe_obstacle_distance(v_ego, t_follow):
   return (v_ego**2) / (2 * COMFORT_BRAKE) + t_follow * v_ego + STOP_DISTANCE
 
-def build_traffic_stop_obstacle(stop_dist_m, n=N):
+def build_traffic_stop_obstacle(stop_dist_m, v_ego, n=N):
   """把一条停止线距离展开成 MPC 期望的常量距离障碍物数组（等价于一辆停在
   那里的静止车，v_lead=0 所以 get_stopped_equivalence_factor 不额外加成）。
-  纯函数，不依赖 acados。stop_dist_m=None（没有激活停车）返回哨兵数组。"""
-  value = stop_dist_m if stop_dist_m is not None else TRAFFIC_STOP_OBSTACLE_DISABLED_M
-  return np.full(n + 1, value)
+  纯函数，不依赖 acados。stop_dist_m=None（没有激活停车）返回哨兵数组。
+
+  必须和 process_lead 一样做「还刹得住」的下限裁剪。停止线距离会被航位推算
+  扣到 0（TrafficStopController.update 里的 ``near_stop_dist_m -= v_ego * dt``），
+  直接把 0 米障碍物喂给 acados 会让它不收敛，解出来是垃圾 —— 实车表现就是
+  「打开红灯停车之后，前面有车也完全不减速，直接撞上去」。静止障碍物
+  (v_lead=0) 对应的可刹距离是 v_ego²/(-2·ACCEL_MIN)，再乘 MIN_X_LEAD_FACTOR
+  与 lead 用同一套保守系数。
+
+  裁剪后车会以舒适减速度刹停、可能越过停止线一点，但一定刹得住；不裁剪则是
+  整条纵向控制一起失效。
+  """
+  value = TRAFFIC_STOP_OBSTACLE_DISABLED_M if stop_dist_m is None else float(stop_dist_m)
+  min_x = MIN_X_LEAD_FACTOR * (v_ego * v_ego) / (-ACCEL_MIN * 2.0)
+  return np.full(n + 1, max(value, min_x))
 
 def gen_long_model():
   model = AcadosModel()
@@ -332,8 +344,9 @@ class LongitudinalMpc:
     lead_0_obstacle = lead_xv_0[:,0] + get_stopped_equivalence_factor(lead_xv_0[:,1])
     lead_1_obstacle = lead_xv_1[:,0] + get_stopped_equivalence_factor(lead_xv_1[:,1])
 
-    # 红绿灯/停止标志的虚拟停止线，和 lead0/lead1 并排参与取最小
-    traffic_stop_obstacle = build_traffic_stop_obstacle(traffic_stop_obstacle_m)
+    # 红绿灯/停止标志的虚拟停止线，和 lead0/lead1 并排参与取最小。
+    # 车速取 self.x0[1]（与 process_lead 同源），用于「还刹得住」的下限裁剪。
+    traffic_stop_obstacle = build_traffic_stop_obstacle(traffic_stop_obstacle_m, self.x0[1])
 
     x_obstacles = np.column_stack([lead_0_obstacle, lead_1_obstacle, traffic_stop_obstacle])
     self.source = MPC_SOURCES[np.argmin(x_obstacles[0])]
