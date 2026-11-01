@@ -24,7 +24,7 @@ from openpilot.sunnypilot.models.helpers import (ACTIVE_BUNDLE_KEYS, get_active_
                                                   resolve_bundle_by_ref, validate_active_bundles, verify_file)
 
 # (connect, read) seconds. read is per-request inactivity, not a total cap
-DOWNLOAD_TIMEOUT = (30, 30)
+DOWNLOAD_TIMEOUT = (5, 30)  # fail over fast when a host is unreachable; keep a longer read timeout
 # HuggingFace throttles each connection to ~1-2 MB/s but not the connection count; 12 saturates the device link
 MAX_CONCURRENT_PIECES = 12
 PIECE_SIZE = 8 * 1024 * 1024
@@ -83,7 +83,9 @@ def _content_range_total(response: requests.Response) -> int | None:
 
 
 def _download_urls(url: str) -> tuple[str, ...]:
-  return tuple(dict.fromkeys((url, _mirror_url(url))))
+  # Prefer the mirror first: huggingface.co is frequently unreachable in CN and a per-piece
+  # connect timeout otherwise delays progress before every fallback.
+  return tuple(dict.fromkeys((_mirror_url(url), url)))
 
 
 def _probe_size(url: str) -> tuple[int, bool]:
@@ -397,7 +399,7 @@ class ModelManagerSP:
         validate_active_bundles(self.params, self.source_models)
         self.active_bundle = get_active_bundle(self.params, chestnut=self.chestnut_present)
 
-        if get_selected_bundle(self.params, "chestnut") is not None and get_selected_bundle(self.params, "qcom") is None:
+        if get_selected_bundle(self.params, "qcom") is None:
           if self.params.get("ModelManager_DownloadRef") is None:
             from openpilot.sunnypilot.models.model_name import DEFAULT_MODEL_REF
             self.params.put("ModelManager_DownloadRef", DEFAULT_MODEL_REF)
