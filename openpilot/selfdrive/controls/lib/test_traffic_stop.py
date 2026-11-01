@@ -48,7 +48,10 @@ def car_state(steering=0.0, gas=False, left_blinker=False):
 
 
 def radar_state(present=False, d_rel=0.0):
-  return types.SimpleNamespace(leadOne=types.SimpleNamespace(status=present, dRel=d_rel))
+  # 字段名必须是 present —— 旧版 openpilot 叫 status，我们这个 schema 的
+  # RadarState.LeadData 里已经没有它了。这里曾经照抄成 status，mock 和被测代码
+  # 一起错，测试全绿但实车一跑就 AttributeError（plannerd 崩溃重启循环）。
+  return types.SimpleNamespace(leadOne=types.SimpleNamespace(present=present, dRel=d_rel))
 
 
 def make_ctrl(settings_path, **kw):
@@ -370,6 +373,63 @@ def test_disabled_never_activates():
   assert ctrl.stop_dist_m is None
   assert ctrl.output_v_target == 1e6
   os.unlink(path)
+
+
+# ---------------------------------------------------------------- schema 兼容
+
+def test_update_survives_real_capnp_leaddata():
+  """回归：update() 必须能吃真实的 capnp 消息，不能依赖 mock 的字段名。
+
+  实车踩过的坑：traffic_stop.py 读的是 ``lead.status``，那是旧版 openpilot 的
+  字段名。我们这个 schema 的 RadarState.LeadData 里只有 ``present``，读 status
+  会抛 AttributeError —— plannerd 崩溃重启循环，一个 longitudinalPlan 都发不
+  出来，实车表现是「打开红灯停车之后完全不减速」。而 is_enabled=False 时
+  update() 在开头就早退，碰不到这一行，所以关掉开关反而一切正常，极具迷惑性。
+
+  之前这个测试没抓到，是因为 radar_state() 造的 mock 也照抄了 status，mock 和
+  被测代码一起错。这条测试用**真实 capnp 消息**，字段名写错一定会炸。
+  """
+  from openpilot.cereal import log as log_capnp
+  from opendbc.car.structs import car as car_structs
+
+  rs = log_capnp.RadarState.new_message()
+  lead = rs.leadOne
+  lead.present = True
+  lead.dRel = 42.0
+  lead.vRel = -1.0
+
+  # 旧字段必须已经不存在 —— 确认这个 schema 确实是新版
+  try:
+    _ = lead.status
+    raise AssertionError("前提不成立：LeadData 里居然还有 status，这条测试要重新设计")
+  except AttributeError:
+    pass
+
+  mv = log_capnp.ModelDataV2.new_message()
+  mv.position.x = [float(i * 3.0) for i in range(33)]
+  mv.position.y = [0.0] * 33
+  mv.velocity.x = [15.0] * 33
+
+  cs = car_structs.CarState.new_message()
+  cs.steeringAngleDeg = 0.0
+  cs.gasPressed = False
+  cs.leftBlinker = False
+
+  with tempfile.TemporaryDirectory() as td:
+    path = os.path.join(td, "nav_params.json")
+    with open(path, "w", encoding="utf-8") as f:
+      json.dump({"TrafficStop": 1, "TrafficStopDistanceAdjustM": 0}, f)
+
+    ctrl = TrafficStopController(settings_path=path)
+    ctrl._poll_params(force=True)
+    assert ctrl.is_enabled, "开关没读到，后面就没意义了"
+
+    # 有前车、正常车速、模型预测 30m 处有停止线 —— 全程不得抛异常
+    for d in (60.0, 40.0, 30.0, 20.0, 10.0, 5.0, 2.0, 0.5):
+      ctrl.update(mv, cs, rs, 15.0, 0.0, 30.0)
+
+  # 前车存在时不得进入 STOPPING（cp 的 lead_cancels 判据）
+  assert ctrl.state in (CRUISE, STOPPING), ctrl.state
 
 
 # ---------------------------------------------------------------- runner

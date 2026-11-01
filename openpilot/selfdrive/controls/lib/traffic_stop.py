@@ -298,7 +298,12 @@ class TrafficStopController:
       self.uphill_hold_frames -= 1
 
     lead = radar_state.leadOne
-    lead_present = bool(lead.status)
+    # 注意用 present，不是 status —— status 是旧版 openpilot 的字段名，我们这个
+    # schema 的 LeadData 里已经没有它了。直接读 status 会抛 AttributeError，让
+    # plannerd 整个崩溃重启循环，一个 longitudinalPlan 都发不出来（实车表现是
+    # 「打开红灯停车之后完全不减速」）；而 is_enabled=False 时 update() 在上面就
+    # 早退了，碰不到这一行，所以关掉开关反而一切正常，极具迷惑性。
+    lead_present = bool(getattr(lead, "present", False))
     d_rel = lead.dRel if lead_present else 1000.0
 
     steering_angle_deg = car_state.steeringAngleDeg
