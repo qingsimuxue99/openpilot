@@ -33,18 +33,32 @@ from collections import deque
 
 import numpy as np
 
+from openpilot.selfdrive.modeld.constants import ModelConstants
+
+T_IDXS = list(ModelConstants.T_IDXS)   # 与 carrot lane_math 用同一套标称时间轴
 T_SAMPLE = 1.0       # s  carrot 固定取未来 1 秒处的横向偏移
 SMOOTH_WINDOW_S = 1.0  # s  carrot: deque(maxlen=1/DT_MDL)，即 1 秒滑动平均
 
 
 def _y_at(line, t=T_SAMPLE):
-  """取某条线在 t 时刻的横向偏移；数据不足返回 None。"""
+  """取某条线在 t 时刻的横向偏移；数据不足返回 None。
+
+  插值用 ``ModelConstants.T_IDXS``，**不用** ``line.t``。与 carrot 的
+  ``desire_lib/lane_math.calculate_lane_width`` 逐字对齐::
+
+      current_lane_y = np.interp(t, ModelConstants.T_IDXS, current_lane.y)
+
+  ``line.t`` 装的是 ``LINE_T_IDXS``（fill_model_msg 按**当前 plan**算出来的
+  实际到达时间），和 carrot 用的固定标称时间轴不是一回事，取到的不是同一个
+  采样点。而且 plan 不前进时（停车/低速）``LINE_T_IDXS`` 会被填成 10s，
+  此时插值会夹到 y[0] —— 拿到的是车头正下方，不是 1 秒后。
+  """
   try:
-    ts = list(line.t)
     ys = list(line.y)
   except (AttributeError, TypeError):
     return None
-  if len(ts) < 2 or len(ys) != len(ts):
+  ts = list(T_IDXS)
+  if len(ys) < 2 or len(ys) != len(ts):
     return None
   if t <= ts[0]:
     return float(ys[0])
@@ -54,7 +68,17 @@ def _y_at(line, t=T_SAMPLE):
 
 
 def _side(modelV2, outer_idx, cur_idx, edge_idx):
-  """返回 (车道宽, 到路沿距离)，单位米；算不出的项为 None。"""
+  """返回 (车道宽, 到路沿距离)，单位米；算不出的项为 None。
+
+  与 carrot ``desire_lib/lane_math.calculate_lane_width`` 逐字对齐::
+
+      distance_to_lane       = |current_lane_y - lane_y|
+      distance_to_road_edge  = |current_lane_y - road_edge_y|
+      lane_width             = min(distance_to_lane, distance_to_road_edge)
+
+  正常几何下路沿在外侧、distance_to_road_edge 更大，min 取到的就是
+  distance_to_lane。min 是给「没有相邻车道、路沿就是边界」那种窄路兜底的。
+  """
   lines = modelV2.laneLines
   edges = modelV2.roadEdges
   if cur_idx >= len(lines):

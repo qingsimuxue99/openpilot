@@ -360,16 +360,19 @@ class NaviMessageBuilder:
     lane_probs = list(getattr(modelV2, 'laneLineProbs', []) or [])
     if len(lane_probs) >= 4:
       msg['prob'] = True
-      msg['l_lane_prob'] = round(float(lane_probs[0]), 1)
-      msg['l_line_prob'] = round(float(lane_probs[1]), 1)
-      msg['r_line_prob'] = round(float(lane_probs[2]), 1)
-      msg['r_lane_prob'] = round(float(lane_probs[3]), 1)
+      # 置信度保留 3 位小数：app(OpState.kt) 用 < 0.5 判定该侧车道线是否算数，
+      # round(,1) 会把 0.46 变成 0.5（漏判）或 0.44 变成 0.4（误判），正好在
+      # 门槛上来回翻。宽度/距离仍按 1 位小数下发（米，够用）。
+      msg['l_lane_prob'] = round(float(lane_probs[0]), 3)
+      msg['l_line_prob'] = round(float(lane_probs[1]), 3)
+      msg['r_line_prob'] = round(float(lane_probs[2]), 3)
+      msg['r_lane_prob'] = round(float(lane_probs[3]), 3)
 
     edge_stds = list(getattr(modelV2, 'roadEdgeStds', []) or [])
     if len(edge_stds) >= 2:
       msg['prob'] = True
-      msg['l_edge_prob'] = round(max(1 - float(edge_stds[0]), 0), 1)
-      msg['r_edge_prob'] = round(max(1 - float(edge_stds[1]), 0), 1)
+      msg['l_edge_prob'] = round(max(1 - float(edge_stds[0]), 0), 3)
+      msg['r_edge_prob'] = round(max(1 - float(edge_stds[1]), 0), 3)
 
     for key, field in (('l_lane_width', 'laneWidthLeft'), ('r_lane_width', 'laneWidthRight'),
                        ('l_edge_dist', 'distanceToRoadEdgeLeft'), ('r_edge_dist', 'distanceToRoadEdgeRight')):
