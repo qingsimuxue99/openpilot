@@ -157,7 +157,8 @@ def test_traffic_stop_obstacle_clamped_to_brakeable():
     return
 
   v_ego = 20.0                                    # 72 km/h
-  min_x = long_mpc.MIN_X_LEAD_FACTOR * v_ego * v_ego / (-long_mpc.ACCEL_MIN * 2.0)
+  # 与 cp (carrot_functions.py:517) 同一公式：v_ego² / (2·comfort_brake)
+  min_x = v_ego * v_ego / (2.0 * long_mpc.COMFORT_BRAKE)
   assert min_x > 1.0, "前提：这个车速下可刹距离应该远大于 1 米"
 
   for bad in (0.0, -5.0, 0.5, min_x * 0.5):
@@ -170,6 +171,59 @@ def test_traffic_stop_obstacle_clamped_to_brakeable():
 
   # 停止状态（v_ego=0）下不裁剪
   assert (long_mpc.build_traffic_stop_obstacle(0.0, 0.0) == 0.0).all()
+
+
+def test_mpc_still_brakes_when_stop_line_reaches_zero():
+  """实车踩到的那个场景：stop_dist 被扣到 0 时 MPC 必须还要能解出刹车。
+
+  裁剪之前，0 米障碍物会让 acados 不收敛，v_solution 是垃圾 —— 表现是
+  「打开红灯停车之后，前面有车也完全不减速」。这里跑真实求解器验证。
+  """
+  try:
+    long_mpc = __import__(
+      "openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc", fromlist=["*"])
+  except Exception as e:
+    print(f"        (skip: long_mpc 不可导入: {type(e).__name__}: {e})")
+    return
+  import numpy as np
+
+  v0 = 20.0                                        # 72 km/h
+  no_lead = types.SimpleNamespace(
+    present=False, status=False, dRel=0.0, yRel=0.0, vRel=0.0, vLead=0.0,
+    aLeadK=0.0, aLeadTau=0.3, modelProb=0.0, radar=False)
+  rs = types.SimpleNamespace(leadOne=no_lead, leadTwo=no_lead)
+
+  def solve(stop_dist):
+    # 每次新建求解器：a_prev / source 会跨调用留在实例里，复用会污染结果
+    m = long_mpc.LongitudinalMpc(dt=0.1)
+    m.set_cur_state(v0, 0.0)
+    m.update(rs, traffic_stop_obstacle_m=stop_dist)
+    return m, np.asarray(m.v_solution, dtype=float), np.asarray(m.a_solution, dtype=float)
+
+  for bad in (0.0, -3.0, 1.0):
+    mpc, v, a = solve(bad)
+    assert np.isfinite(v).all(), f"stop_dist={bad}: v_solution 有非有限值"
+    assert np.isfinite(a).all(), f"stop_dist={bad}: a_solution 有非有限值"
+    assert v[-1] < v[0], f"stop_dist={bad}: 没有减速 v={v[0]:.2f}->{v[-1]:.2f}"
+    assert a[-1] < 0.0, f"stop_dist={bad}: 末端加速度不是负的 ({a[-1]:.2f})"
+    # 这条是 bug 的特征：不收敛时末端会反向加速（实测 1.90 -> 3.41, a=+0.88）
+    assert v[-1] <= v[-2] + 1e-6, f"stop_dist={bad}: 末端反向加速 {v[-2]:.2f}->{v[-1]:.2f}"
+
+  # 未激活时不应该抢走控制（哨兵值不赢）
+  mpc, v, a = solve(None)
+  assert np.isfinite(v).all()
+  assert mpc.source != long_mpc.LongitudinalPlanSource.trafficStop, "哨兵值不应被选为来源"
+
+  # 反向验证：绕过裁剪复现修复前的行为，上面那条「末端不得反向加速」应当失败。
+  # 这样能保证测试本身没退化成摆设。
+  orig = long_mpc.build_traffic_stop_obstacle
+  try:
+    long_mpc.build_traffic_stop_obstacle = (
+      lambda s, e, n=long_mpc.N: np.full(n + 1, s if s is not None else 1000.0))
+    _, v_old, _ = solve(0.0)
+  finally:
+    long_mpc.build_traffic_stop_obstacle = orig
+  assert v_old[-1] > v_old[-2], "前提不成立：绕过裁剪时应当复现末端反向加速"
 
 
 # ---------------------------------------------------------------- 状态机

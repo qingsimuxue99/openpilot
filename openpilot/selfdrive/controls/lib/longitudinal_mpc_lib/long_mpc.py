@@ -94,18 +94,24 @@ def build_traffic_stop_obstacle(stop_dist_m, v_ego, n=N):
   那里的静止车，v_lead=0 所以 get_stopped_equivalence_factor 不额外加成）。
   纯函数，不依赖 acados。stop_dist_m=None（没有激活停车）返回哨兵数组。
 
-  必须和 process_lead 一样做「还刹得住」的下限裁剪。停止线距离会被航位推算
-  扣到 0（TrafficStopController.update 里的 ``near_stop_dist_m -= v_ego * dt``），
+  必须做「还刹得住」的下限裁剪。停止线距离会被航位推算扣到 0
+  （TrafficStopController.update 里的 ``near_stop_dist_m -= v_ego * dt``），
   直接把 0 米障碍物喂给 acados 会让它不收敛，解出来是垃圾 —— 实车表现就是
-  「打开红灯停车之后，前面有车也完全不减速，直接撞上去」。静止障碍物
-  (v_lead=0) 对应的可刹距离是 v_ego²/(-2·ACCEL_MIN)，再乘 MIN_X_LEAD_FACTOR
-  与 lead 用同一套保守系数。
+  「打开红灯停车之后，前面有车也完全不减速，直接撞上去」。
+
+  系数取 cp（carrot_functions.py:517）的做法：
+
+      stop_dist = max(stop_dist, v_ego ** 2 / (comfort_brake * 2))
+
+  即「以舒适减速度从当前车速刹停所需要的距离」。注意不能套 process_lead 的
+  MIN_X_LEAD_FACTOR —— 那个 0.5 是给**移动**前车用的（相对速度项里已含），
+  对静止停止线套上去会少掉一倍多的保守量（60 km/h 下 19.8m vs cp 的 64.3m）。
 
   裁剪后车会以舒适减速度刹停、可能越过停止线一点，但一定刹得住；不裁剪则是
   整条纵向控制一起失效。
   """
   value = TRAFFIC_STOP_OBSTACLE_DISABLED_M if stop_dist_m is None else float(stop_dist_m)
-  min_x = MIN_X_LEAD_FACTOR * (v_ego * v_ego) / (-ACCEL_MIN * 2.0)
+  min_x = (v_ego * v_ego) / (2.0 * COMFORT_BRAKE)
   return np.full(n + 1, max(value, min_x))
 
 def gen_long_model():
