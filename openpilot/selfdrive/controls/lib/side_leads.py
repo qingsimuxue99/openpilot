@@ -7,32 +7,86 @@
   （UI 第一行的黄色实心圆 = 原车前侧盲区）
 * ``selfdrive/ui/amapnavi_overlay.py`` —— 「有侧前目标但没判成盲区」时的浅底黄圈 + 距离
 
-所以在这里补上。设计约束：
+设计约束：
 
 * **没有点云也不能出错**：车没有雷达（radarTracks 为空 / 没有这个服务）时
-  tracks 为空，直接返回 None，两个 lead 保持默认值，不影响任何原有逻辑。
+  tracks 为空，直接返回 (None, None)，两个 lead 保持默认值，不影响任何原有逻辑。
 * 只做几何筛选，不做去抖/状态机 —— 那部分交给 stock_front_blind 自己的迟滞。
 * 单帧异常一律吞掉（外层 radard 是 100Hz 主循环，不能因为一个坏点崩掉）。
+
+筛选判据对齐 carrot（``carrot/radar_motion/controller.py`` 的 ``_display_leads``
++ ``_pick_side``）：
+
+* 横向度量用 **dPath**（雷达点到**模型预测路径**的带符号法向距离），不是 yRel
+  （到车中心线的横向距离）。弯道上 yRel 会把本车道的车误判成邻道，dPath 不会。
+* ``|dPath| < 1.8`` 算本车道（归 leadOne/leadTwo），左右按 dPath 符号分。
+* 每侧取 ``dRel > 5.0`` 且 ``|dPath| < 3.5`` 里**最近**的那个。
 """
+from __future__ import annotations
 
-SIDE_LEAD_MAX_D = 60.0          # 只看纵向 60m 内的雷达点
-DEFAULT_LANE_WIDTH = 3.6        # 拿不到模型车道宽时的兜底（m）
-LAT_MIN_CLAMP = 1.2             # 横向窗口下限：小于此值算本车道内，不算侧向
-LAT_MAX_CLAMP = 5.0             # 横向窗口上限：再远就是隔壁两条道了
+import math
 
-
-def _lane_width(lane_width: float | None) -> float:
-  """车道宽兜底：模型给的值不合理（0/负数/离谱）时退回默认值。"""
-  try:
-    w = float(lane_width or 0.0)
-  except (TypeError, ValueError):
-    w = 0.0
-  if not (1.5 <= w <= 6.0):
-    return DEFAULT_LANE_WIDTH
-  return w
+# 与 carrot controller.py:_display_leads / _pick_side 一致
+CENTER_HALF_WIDTH_M = 1.8        # |dPath| 小于此值算本车道
+SIDE_MAX_DPATH_M = 3.5           # 侧向目标不得离预测路径太远
+SIDE_MIN_DREL_M = 5.0            # 太近的不是「侧前」目标（那属于 leadOne/leadTwo）
 
 
-def _lead_dict(track) -> dict:
+# ---------------------------------------------------------------- dPath
+def model_path_polyline(model_x, model_y) -> tuple[tuple[float, float], ...]:
+  """把 modelV2.position 的 x/y 序列转成折线。
+
+  y 取反，与 carrot ``predictor._path_geometry`` 的坐标约定一致（模型 y 与
+  雷达 yRel 的左右手性相反）。单点非法值跳过。
+  """
+  out: list[tuple[float, float]] = []
+  for x, y in zip(model_x or (), model_y or ()):
+    try:
+      fx, fy = float(x), -float(y)
+    except (TypeError, ValueError):
+      continue
+    if math.isfinite(fx) and math.isfinite(fy):
+      out.append((fx, fy))
+  return tuple(out)
+
+
+def d_path(polyline: tuple[tuple[float, float], ...], x: float, y: float) -> float:
+  """自车系雷达点 (x=dRel, y=yRel) 到折线的带符号法向距离。
+
+  投影夹到线段内（不外插），取「点 - 最近点」在路径法向上的分量。公式与
+  carrot ``predictor._nearest_segment_python`` 逐字一致：
+
+      d_path = -tangent_y * offset_x + tangent_x * offset_y
+
+  没有可用路径（点数不足）时退回 y 本身 —— 直行路径下 dPath ≈ yRel，退化
+  行为与原来用 yRel 的版本一致。
+  """
+  if not polyline:
+    return float(y)
+  if len(polyline) == 1:
+    return float(y) - polyline[0][1]
+
+  best_sq = math.inf
+  best_d = float(y)
+  for (x0, y0), (x1, y1) in zip(polyline, polyline[1:]):
+    dx, dy = x1 - x0, y1 - y0
+    seg_sq = dx * dx + dy * dy
+    if seg_sq <= 1e-12:
+      continue
+    raw = ((x - x0) * dx + (y - y0) * dy) / seg_sq
+    ratio = min(1.0, max(0.0, raw))
+    cx, cy = x0 + ratio * dx, y0 + ratio * dy
+    ox, oy = x - cx, y - cy
+    dist_sq = ox * ox + oy * oy
+    if dist_sq < best_sq:
+      best_sq = dist_sq
+      # 单位切向 = (dx, dy)/|seg|；法向分量 = -ty*ox + tx*oy，两边同乘 |seg|
+      best_d = (-dy * ox + dx * oy) / math.sqrt(seg_sq)
+  return best_d if best_sq < math.inf else float(y)
+
+
+# ---------------------------------------------------------------- 选目标
+def _lead_dict(track, dpath: float) -> dict:
   """把一条 Track 转成 RadarState.LeadData 的字典形式。"""
   v_lead = float(getattr(track, "vLead", 0.0))
   a_lead_tau = getattr(track, "aLeadTau", None)
@@ -51,31 +105,11 @@ def _lead_dict(track) -> dict:
   }
 
 
-def _pick_side(tracks, sign: int, lat_min: float, lat_max: float):
-  """在某一侧挑纵向最近的目标。sign=+1 左，-1 右。没有则返回 None。"""
-  best_track = None
-  best_d = None
-  for track in tracks:
-    try:
-      d = float(track.dRel)
-      y = float(track.yRel) * sign      # 统一成"该侧的横向偏移"，取正
-      if not (0.0 < d < SIDE_LEAD_MAX_D):
-        continue
-      if not (lat_min <= y <= lat_max):
-        continue
-      if best_d is None or d < best_d:
-        best_d, best_track = d, track
-    except (TypeError, ValueError, AttributeError):
-      continue
-  return _lead_dict(best_track) if best_track is not None else None
-
-
-def side_leads(tracks, lane_width_left: float | None = None,
-               lane_width_right: float | None = None) -> tuple[dict | None, dict | None]:
+def side_leads(tracks, model_x=None, model_y=None) -> tuple[dict | None, dict | None]:
   """返回 ``(左, 右)``：各自是 LeadData 字典，或 None 表示该侧没有目标。
 
-  横向窗口取 ``[0.5 * 车道宽, 1.5 * 车道宽]`` 并夹到 [1.2, 5.0] m：
-  下限避开本车道内被 leadOne/leadTwo 覆盖的目标，上限避免把隔一条道也当前车。
+  判据与 carrot ``_display_leads`` + ``_pick_side`` 一致：按 dPath 分左右，
+  每侧取 ``dRel > 5.0`` 且 ``|dPath| < 3.5`` 里最近的。
   """
   try:
     tracks = list(tracks or ())
@@ -84,17 +118,35 @@ def side_leads(tracks, lane_width_left: float | None = None,
   if not tracks:
     return None, None
 
-  left = right = None
-  for side_sign, raw_w in ((1, lane_width_left), (-1, lane_width_right)):
+  try:
+    polyline = model_path_polyline(model_x, model_y)
+  except Exception:
+    polyline = ()
+
+  best = {"left": None, "right": None}      # (dRel, track, dPath)
+  for track in tracks:
     try:
-      width = _lane_width(raw_w)
-      lat_min = max(LAT_MIN_CLAMP, 0.5 * width)
-      lat_max = min(LAT_MAX_CLAMP, max(lat_min + 0.5, 1.5 * width))
-      picked = _pick_side(tracks, side_sign, lat_min, lat_max)
+      drel = float(track.dRel)
+      yrel = float(track.yRel)
+    except (TypeError, ValueError, AttributeError):
+      continue
+    if not (drel > SIDE_MIN_DREL_M):
+      continue
+    try:
+      dpath = d_path(polyline, drel, yrel)
     except Exception:
-      picked = None
-    if side_sign > 0:
-      left = picked
-    else:
-      right = picked
-  return left, right
+      dpath = yrel
+    if not (abs(dpath) < SIDE_MAX_DPATH_M):
+      continue
+    if abs(dpath) < CENTER_HALF_WIDTH_M:
+      continue                              # 本车道 -> 归 leadOne/leadTwo
+    side = "left" if dpath > 0.0 else "right"
+    cur = best[side]
+    if cur is None or drel < cur[0]:
+      best[side] = (drel, track, dpath)
+
+  out = []
+  for side in ("left", "right"):
+    cur = best[side]
+    out.append(_lead_dict(cur[1], cur[2]) if cur is not None else None)
+  return out[0], out[1]

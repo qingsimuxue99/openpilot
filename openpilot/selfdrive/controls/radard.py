@@ -271,15 +271,15 @@ class RadarD:
     # stock_front_blind（前侧盲区）和 UI 的黄圈永远拿不到数据。
     # 没有点云的车：side_leads 返回 None，这里跳过赋值，字段保持 present=False，
     # 行为与改动前完全一致（不会误报，也不会抛异常）。
-    lane_w_left = lane_w_right = 0.0
+    # 横向判据用模型预测路径（dPath），不是车道宽——和 carrot 一致，弯道不会误判。
+    model_x = model_y = ()
     try:
-      meta = sm['modelV2'].meta
-      lane_w_left = float(getattr(meta, 'laneWidthLeft', 0.0) or 0.0)
-      lane_w_right = float(getattr(meta, 'laneWidthRight', 0.0) or 0.0)
+      pos = sm['modelV2'].position
+      model_x, model_y = pos.x, pos.y
     except Exception:
       pass
     try:
-      lead_left, lead_right = side_leads(self.tracks.values(), lane_w_left, lane_w_right)
+      lead_left, lead_right = side_leads(self.tracks.values(), model_x, model_y)
       if lead_left is not None:
         self.radar_state.leadLeft = lead_left
       if lead_right is not None:
