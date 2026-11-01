@@ -738,6 +738,13 @@ struct RadarState @0x9a185389d6fdd05f {
   leadOne @3 :LeadData;
   leadTwo @4 :LeadData;
 
+  # 侧前目标（原车前雷达点云里、本车道两侧的目标）。
+  # radard 的 side_leads() 填，stock_front_blind 用来算 amapNavi.lFrontBlind/rFrontBlind，
+  # UI 的第一行黄圈 + 距离也读这两个字段。序号必须连续（capnp 不允许留洞），
+  # 所以接着 leadTwo 的 @4 之后已占满的 0..13 往下排。
+  leadLeft @14 :LeadData;
+  leadRight @15 :LeadData;
+
   struct LeadData {
     dRel @0 :Float32;  # m from the front bumper of the car
     yRel @1 :Float32;  # m in car frame, left positive

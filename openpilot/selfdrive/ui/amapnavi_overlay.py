@@ -106,7 +106,10 @@ def _arrow(cx: float, cy: float, direction: str, color: rl.Color) -> None:
     sign = -1 if direction == "left" else 1
     tip = rl.Vector2(float(cx + sign * r_in), float(cy))
     base_x = tip.x - sign * h
-    rl.draw_triangle(tip, rl.Vector2(base_x, cy - w / 2), rl.Vector2(base_x, cy + w / 2), color)
+    # 两个底边顶点的顺序必须让叉积与 up/down 分支同号（视觉逆时针），
+    # 否则 raylib 的 draw_triangle 会按背面剔除直接不画 —— 表现就是
+    # 「实心圆亮着，但侧向箭头永远出不来」。
+    rl.draw_triangle(tip, rl.Vector2(base_x, cy + w / 2), rl.Vector2(base_x, cy - w / 2), color)
 
 
 def _text_bg(text: str, x: float, y: float, size: int, color: rl.Color, align: str) -> None:
