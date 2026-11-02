@@ -32,14 +32,27 @@ SIDE_MAX_DPATH_M = 3.5           # 侧向目标不得离预测路径太远
 SIDE_MIN_DREL_M = 5.0            # 太近的不是「侧前」目标（那属于 leadOne/leadTwo）
 
 # ── leadOne / leadTwo 的护栏过滤（弯道护栏被当成前车猛刹）─────────────────
-# 只过滤「远 + 明显偏离预测路径」的目标：近距离一律保留，保证 cut-in 不被误杀。
-# 阈值来自实测（11 条路线 60.9 万帧前车帧）：
-#   dRel>=12 且 |dPath|>2.0  → 砍掉 100% 的护栏型误刹帧，
-#                              只损失 3.2% 的前车帧 / 11.2% 的猛刹帧
-#   若改用平坦阈值（不按距离分档）|dPath|>2.0，会砍掉 29.5% 的猛刹帧
-#   —— 那里面大量是低速本车道正常跟车，所以必须按距离分档
+# 三个条件同时满足才拦，缺一不可：
+#   dRel >= 12m        远处 —— 近距离 cut-in 一律放行，这是安全底线
+#   |dPath| > 2.0m     明显偏离预测路径 —— 本车道前车的 dPath 通常 < 1m
+#   vLead < 3 m/s      慢速/静止 —— 护栏是静止物，真车不会停在邻道不动
+#
+# 阈值来自实测（11 条路线 60.9 万帧前车帧，直接回放生产函数）：
+#   dRel>=12 且 |dPath|>2.0            → 拦 19800 帧
+#        其中移动车辆（vLead>3）1816 帧 —— 这些是邻道真车，不该拦
+#   再加上 vLead<3                     → 只拦 10652 帧，移动车辆 0 帧
+#        护栏型误刹帧消除率 87.7%
+#
+# 为什么必须加 vLead：只靠几何会把邻道的移动车辆一起拦掉。实测被拦的
+# 19800 帧里有 1816 帧 vLead>3（其中 1312 帧当时正在刹车），那是真的
+# 邻道车。护栏实测 vLead 落在 1~3 m/s（静止物 + 噪声/自车运动补偿），
+# 所以 vLead<3 是物理上正确的分界，不是拍出来的。
+#
+# 为什么必须按 dRel 分档：平坦阈值（不分距离）|dPath|>2.0 会砍掉 29.5% 的
+# 猛刹帧，那里面大量是低速本车道正常跟车；分档后只砍 11.2%。
 LEAD_DPATH_GATE_MIN_DREL_M = 12.0   # 只对这么远以外的目标做横向门控
 LEAD_MAX_DPATH_M = 2.0              # 离预测路径超过此距离的不当前车
+LEAD_GATE_MAX_VLEAD_MPS = 3.0       # 只拦慢速/静止目标（护栏是静止物）
 
 
 # ---------------------------------------------------------------- dPath
@@ -95,36 +108,43 @@ def d_path(polyline: tuple[tuple[float, float], ...], x: float, y: float) -> flo
   return best_d if best_sq < math.inf else float(y)
 
 
-def lead_is_off_path(polyline, d_rel, y_rel,
+def lead_is_off_path(polyline, d_rel, y_rel, v_lead,
                      min_drel: float = LEAD_DPATH_GATE_MIN_DREL_M,
-                     max_dpath: float = LEAD_MAX_DPATH_M) -> bool:
-  """这个前车目标是不是「冒充前车的护栏/邻道车」——是则返回 True。
+                     max_dpath: float = LEAD_MAX_DPATH_M,
+                     max_vlead: float = LEAD_GATE_MAX_VLEAD_MPS) -> bool:
+  """这个前车目标是不是「冒充前车的护栏/路边设施」——是则返回 True。
 
   弯道上护栏、路边设施会被雷达当成静止目标，而视觉模型在两个 leadsV3 槽位里都
   给出较高的 prob（实测中位 0.70），于是 get_lead 的视觉-雷达配对会接受它，
   leadOne / leadTwo 同时变成同一个护栏目标，MPC 直接给到 ACCEL_MIN 满刹。
 
-  只靠 prob 过滤没有用（模型很确信）。真正能区分的是**几何**：护栏在弯道外侧，
-  到模型预测路径的横向距离 dPath 会稳定地大于本车道半宽。
+  只靠 prob 过滤没有用（模型很确信）。判据要三个条件同时成立：
 
-  刻意按距离分档，而且只拦远处的目标：
-  * ``d_rel < min_drel`` 一律放行 —— 近距离的 cut-in / 跟车不能被误杀，
-    这是安全底线；MPC 对近距离目标有充分反应时间。
-  * ``d_rel >= min_drel`` 且 ``|dPath| > max_dpath`` 才拦 —— 实测这个组合
-    能覆盖全部护栏型误刹帧，同时只丢掉 3.2% 的前车帧。
+  * ``d_rel >= min_drel``（默认 12m）—— 近距离一律放行。cut-in 的命不能拿
+    这个门控去赌；MPC 对近距离目标本来就有充分反应时间。
+  * ``|dPath| > max_dpath``（默认 2.0m）—— 本车道前车的 dPath 通常 < 1m，
+    护栏在弯道外侧会稳定超出。用 dPath（到预测路径的法向距离）而不是 yRel
+    （到车中心线），弯道上两者会给出相反结论。
+  * ``v_lead < max_vlead``（默认 3 m/s）—— 护栏是**静止**的。实测护栏的
+    vLead 落在 1~3 m/s（静止物 + 噪声/自车运动补偿）。这一条是必需的：
+    只靠几何会把邻道的**移动车辆**一起拦掉（实测 1816 帧，其中 1312 帧
+    当时正在刹车），那是真车不该拦。
 
-  拿不到模型路径时（polyline 为空）``d_path`` 会退回 y_rel，直路上等价；
-  路径异常短时也按 y_rel 判，行为不比改动前更激进。
+  拿不到模型路径时（polyline 为空）``d_path`` 会退回 y_rel，直路上等价。
+  输入非有限值一律返回 False（放行）—— 判不了宁可多看一个目标也不能漏刹。
   """
   try:
     d = float(d_rel)
     y = float(y_rel)
+    v = float(v_lead)
   except (TypeError, ValueError):
     return False
-  if not (math.isfinite(d) and math.isfinite(y)):
+  if not (math.isfinite(d) and math.isfinite(y) and math.isfinite(v)):
     return False
   if d < min_drel:
     return False
+  if v >= max_vlead:
+    return False                 # 移动中的目标：是邻道真车，不是护栏
   return abs(d_path(polyline, d, y)) > max_dpath
 
 
