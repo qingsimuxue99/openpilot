@@ -8,8 +8,9 @@ import math
 import unittest
 
 from openpilot.selfdrive.controls.lib.side_leads import (
-  CENTER_HALF_WIDTH_M, SIDE_MAX_DPATH_M, SIDE_MIN_DREL_M,
-  d_path, model_path_polyline, side_leads,
+  CENTER_HALF_WIDTH_M, LEAD_DPATH_GATE_MIN_DREL_M, LEAD_MAX_DPATH_M,
+  SIDE_MAX_DPATH_M, SIDE_MIN_DREL_M,
+  d_path, lead_is_off_path, model_path_polyline, side_leads,
 )
 
 
@@ -164,6 +165,68 @@ class TestSideLeads(unittest.TestCase):
     left, right = side_leads([FakeTrack(20.0, 3.0, 1)], None, None)
     self.assertIsNotNone(left)
     self.assertIsNone(right)
+
+
+class TestLeadOffPathGate(unittest.TestCase):
+  """leadOne/leadTwo 的护栏过滤。
+
+  实测背景（11 条路线 60.9 万帧前车帧）：弯道护栏会被雷达当成静止目标，视觉模型
+  在两个 leadsV3 槽位里也给出较高 prob（中位 0.70），于是 leadOne 和 leadTwo 同时
+  变成同一个护栏目标，MPC 直接给到 ACCEL_MIN 满刹 —— 实测 2058 帧。
+  """
+
+  def test_in_lane_far_lead_kept(self):
+    """本车道远处的前车必须保留，这是最不能误杀的情况。"""
+    poly = model_path_polyline(*straight_path())
+    self.assertFalse(lead_is_off_path(poly, 25.0, 0.5))
+    self.assertFalse(lead_is_off_path(poly, 40.0, -1.0))
+
+  def test_guardrail_on_curve_rejected(self):
+    """弯道外侧的护栏：dRel 22 / yRel -2.8（实测样本）必须被拦掉。"""
+    poly = arc_polyline(radius=100.0)
+    self.assertTrue(lead_is_off_path(poly, 22.0, -2.8))
+
+  def test_in_lane_on_curve_kept(self):
+    """同样在弯道上，但目标贴着预测路径 —— 必须保留。
+
+    这条和上一条是配对用例：证明判据看的是「到路径的法向距离」，
+    不是「在弯道上」这件事本身。
+    """
+    poly = arc_polyline(radius=100.0)
+    i = 5                                   # s = 25m
+    x0, y0 = poly[i]
+    self.assertLess(abs(d_path(poly, x0, y0)), 0.5)    # 前提：确实贴着路径
+    self.assertFalse(lead_is_off_path(poly, x0, y0))
+
+  def test_close_target_never_rejected(self):
+    """近距离目标一律放行 —— cut-in 的命不能被这个门控赌掉。
+
+    实测：平坦阈值（不分距离）会砍掉 29.5% 的猛刹帧，其中大量是低速本车道
+    正常跟车；按距离分档后只砍 11.2%。
+    """
+    poly = model_path_polyline(*straight_path())
+    drel = LEAD_DPATH_GATE_MIN_DREL_M - 0.1
+    self.assertFalse(lead_is_off_path(poly, drel, 9.0))
+    # 越过门槛线才生效
+    self.assertTrue(lead_is_off_path(poly, LEAD_DPATH_GATE_MIN_DREL_M + 0.1, 9.0))
+
+  def test_threshold_is_strict_greater(self):
+    """恰好等于阈值不算越界，避免在边界上来回抖。"""
+    poly = model_path_polyline(*straight_path())
+    self.assertFalse(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M))
+    self.assertTrue(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M + 0.01))
+
+  def test_no_path_falls_back_to_yrel(self):
+    """拿不到模型路径时退回 yRel 判据（直路等价），不能因为没路径就全放行。"""
+    self.assertTrue(lead_is_off_path((), 25.0, 3.0))
+    self.assertFalse(lead_is_off_path((), 25.0, 1.0))
+
+  def test_non_finite_input_does_not_raise(self):
+    """脏数据不能把 radard 搞崩 —— 判不了就放行，宁可多看一个目标也不能漏刹。"""
+    poly = model_path_polyline(*straight_path())
+    for bad in (float("nan"), float("inf"), -float("inf")):
+      self.assertFalse(lead_is_off_path(poly, bad, 0.0))
+      self.assertFalse(lead_is_off_path(poly, 25.0, bad))
 
 
 if __name__ == "__main__":
