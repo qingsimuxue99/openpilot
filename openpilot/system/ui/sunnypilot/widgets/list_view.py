@@ -4,6 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import time
 from collections.abc import Callable, Sequence
 
 import pyray as rl
@@ -19,6 +20,8 @@ from openpilot.system.ui.widgets.list_view import ListItem, ToggleAction, ItemAc
 from openpilot.system.ui.widgets.scroller_tici import LineSeparator, LINE_COLOR, LINE_PADDING
 from openpilot.system.ui.sunnypilot.lib.styles import style
 from openpilot.system.ui.sunnypilot.widgets.option_control import OptionControlSP, LABEL_WIDTH
+
+PARAM_SYNC_INTERVAL = 0.25
 
 
 class Spacer(Widget):
@@ -131,6 +134,8 @@ class MultipleButtonActionSP(MultipleButtonAction):
     MultipleButtonAction.__init__(self, buttons, button_width, selected_index, callback)
     self.param_key = param
     self.params = Params()
+    self._last_param_sync = 0.0
+    self._ignore_param_sync_until = 0.0
     if self.param_key:
       self.selected_button = int(self.params.get(self.param_key, return_default=True))
     self._anim_x: float | None = None
@@ -139,7 +144,23 @@ class MultipleButtonActionSP(MultipleButtonAction):
   def set_enabled_buttons(self, indices: set[int] | None):
     self.enabled_buttons = indices
 
+  def _sync_external_param(self):
+    if not self.param_key:
+      return
+    now = time.monotonic()
+    if now < self._ignore_param_sync_until or now - self._last_param_sync < PARAM_SYNC_INTERVAL:
+      return
+    self._last_param_sync = now
+    try:
+      value = int(self.params.get(self.param_key, return_default=True))
+      if 0 <= value < len(self.buttons) and value != self.selected_button:
+        self.selected_button = value
+        self._anim_x = None
+    except Exception:
+      pass
+
   def _render(self, rect: rl.Rectangle):
+    self._sync_external_param()
 
     button_y = rect.y + (rect.height - style.BUTTON_HEIGHT) / 2
 
@@ -185,6 +206,7 @@ class MultipleButtonActionSP(MultipleButtonAction):
     # Override parent method to check individual button enabled state
     if not self.enabled:
       return
+    self._ignore_param_sync_until = time.monotonic() + 0.75
 
     button_y = self._rect.y + (self._rect.height - style.BUTTON_HEIGHT) / 2
     for i, _ in enumerate(self.buttons):

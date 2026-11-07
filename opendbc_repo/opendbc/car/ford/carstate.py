@@ -147,7 +147,12 @@ class CarState(CarStateBase, MadsCarState):
 
   @staticmethod
   def get_can_parsers(CP, CP_SP):
+    pt_parser = CANParser(DBC[CP.carFingerprint][Bus.pt], [], CanBus(CP).main)
+    if CP.flags & FordFlags.ALT_STEER_ANGLE:
+      # Edge MK2's RCM increments the Yaw_Data_FD1 counter by 5.
+      pt_parser.set_counter_step("Yaw_Data_FD1", 5)
+
     return {
-      Bus.pt: CANParser(DBC[CP.carFingerprint][Bus.pt], [], CanBus(CP).main),
+      Bus.pt: pt_parser,
       Bus.cam: CANParser(DBC[CP.carFingerprint][Bus.pt], [], CanBus(CP).camera),
     }

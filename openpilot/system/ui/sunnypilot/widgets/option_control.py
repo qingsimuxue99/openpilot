@@ -1,3 +1,4 @@
+import time
 import pyray as rl
 from collections.abc import Callable
 from openpilot.common.params import Params
@@ -14,6 +15,7 @@ BUTTON_SPACING = 25
 VALUE_FONT_SIZE = 50
 BUTTON_FONT_SIZE = 60
 CONTAINER_PADDING = 20
+PARAM_SYNC_INTERVAL = 0.25
 
 
 class OptionControlSP(ItemAction):
@@ -27,6 +29,8 @@ class OptionControlSP(ItemAction):
     super().__init__(enabled=enabled)
     self.params = Params()
     self.param_key = param
+    self._last_param_sync = 0.0
+    self._ignore_param_sync_until = 0.0
     self.min_value = min_value
     self.max_value = max_value
     self.value_change_step = value_change_step
@@ -54,6 +58,28 @@ class OptionControlSP(ItemAction):
     self.minus_btn_rect = rl.Rectangle(0, 0, 0, 0)
     self.plus_btn_rect = rl.Rectangle(0, 0, 0, 0)
 
+  def _sync_external_param(self):
+    now = time.monotonic()
+    if now < self._ignore_param_sync_until or now - self._last_param_sync < PARAM_SYNC_INTERVAL:
+      return
+    self._last_param_sync = now
+    try:
+      if self.value_map:
+        raw = self.params.get(self.param_key, return_default=True)
+        value = None
+        for key, mapped in self.value_map.items():
+          if mapped == raw:
+            value = int(key)
+            break
+        if value is None:
+          return
+      else:
+        raw = self.params.get(self.param_key, return_default=True)
+        value = int(float(raw) * 100.0) if self.use_float_scaling else int(float(raw))
+      self.current_value = max(self.min_value, min(self.max_value, value))
+    except Exception:
+      pass
+
   def get_value(self) -> int:
     """Get the current value of the control"""
     return self.current_value
@@ -64,6 +90,7 @@ class OptionControlSP(ItemAction):
       return
     if value == self.current_value:
       return
+    self._ignore_param_sync_until = time.monotonic() + 0.75
     self.current_value = value
     if self.value_map:
       self.params.put(self.param_key, self.value_map[value])
@@ -98,6 +125,7 @@ class OptionControlSP(ItemAction):
   def _render(self, rect: rl.Rectangle):
     if self._rect.width == 0 or self._rect.height == 0 or not self.is_visible:
       return
+    self._sync_external_param()
 
     control_width = (BUTTON_WIDTH * 2) + self.label_width + (BUTTON_SPACING * 2)
     total_width = control_width + (CONTAINER_PADDING * 2)

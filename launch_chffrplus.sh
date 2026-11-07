@@ -24,7 +24,6 @@ function agnos_init {
     if "$AGNOS_PY" --verify "$MANIFEST"; then
       sudo reboot
     fi
-
     # updater zipapp 的运行时依赖：UI 在 import 阶段就要 jeepney
     # （tici_updater.py -> system/ui/lib/wifi_manager.py），AGNOS 更新流程里
     # 还会用到 serial（tici/lpa.py）。镜像自带 venv 缺任何一个，updater 都会在
@@ -51,8 +50,9 @@ function agnos_init {
     # 按 updater 实际的导入顺序逐个检查（前 12 个是 import 阶段就要的，
     # serial 是更新流程里 tici/lpa.py 才用到的）。缺哪个直接打出来，
     # 免得又变成"只看到卡在 logo"。
+    # pyray 刻意不在这个列表里：缺它不算致命，下面会自动退回 headless 刷写器。
     updater_deps_missing=""
-    for import_name in cffi pyray zmq numpy capnp zstandard setproctitle jeepney msgq requests jwt PIL serial; do
+    for import_name in cffi zmq numpy capnp zstandard setproctitle jeepney msgq requests jwt PIL serial; do
       python3 -c "import $import_name" > /dev/null 2>&1 || updater_deps_missing="$updater_deps_missing $import_name"
     done
     if [ -n "$updater_deps_missing" ]; then
@@ -61,9 +61,18 @@ function agnos_init {
       while true; do sleep 1; done
     fi
 
-    while true; do
-      "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
-    done
+    if ! python3 -c 'import pyray' >/dev/null 2>&1; then
+      # 老 AGNOS 镜像可能没有 pyray。GUI updater 只是 agnos.py headless 刷写器
+      # 的包装，缺 pyray 时直接走刷写器（上游 a5da96cad 的做法）。
+      while true; do
+        "$AGNOS_PY" --swap "$MANIFEST" && sudo reboot
+        sleep 5
+      done
+    else
+      while true; do
+        "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
+      done
+    fi
   fi
 }
 

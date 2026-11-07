@@ -4,6 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import time
 from collections.abc import Callable
 
 import pyray as rl
@@ -14,12 +15,15 @@ from openpilot.system.ui.sunnypilot.lib.styles import style
 
 KNOB_PADDING = 5
 KNOB_RADIUS = style.TOGGLE_BG_HEIGHT / 2 - KNOB_PADDING
+PARAM_SYNC_INTERVAL = 0.25
 
 
 class ToggleSP(Toggle):
   def __init__(self, initial_state=False, callback: Callable[[bool], None] | None = None, param: str | None = None):
     self.param_key = param
     self.params = Params()
+    self._last_param_sync = 0.0
+    self._ignore_param_sync_until = 0.0
     if self.param_key:
       initial_state = self.params.get_bool(self.param_key)
     Toggle.__init__(self, initial_state, callback)
@@ -27,12 +31,29 @@ class ToggleSP(Toggle):
   def set_rect(self, rect: rl.Rectangle):
     self._rect = rl.Rectangle(rect.x, rect.y, style.TOGGLE_WIDTH, style.TOGGLE_HEIGHT)
 
+  def _sync_external_param(self):
+    if not self.param_key:
+      return
+    now = time.monotonic()
+    if now < self._ignore_param_sync_until or now - self._last_param_sync < PARAM_SYNC_INTERVAL:
+      return
+    self._last_param_sync = now
+    try:
+      state = self.params.get_bool(self.param_key)
+      if state != self._state:
+        self._state = state
+        self._target = 1.0 if state else 0.0
+    except Exception:
+      pass
+
   def _handle_mouse_release(self, mouse_pos: MousePos):
+    self._ignore_param_sync_until = time.monotonic() + 0.75
     super()._handle_mouse_release(mouse_pos)
     if self._enabled and self.param_key:
       self.params.put_bool(self.param_key, self._state)
 
   def _render(self, rect: rl.Rectangle):
+    self._sync_external_param()
     self.update()
     self._rect.y -= style.ITEM_PADDING / 2
     if self._enabled:

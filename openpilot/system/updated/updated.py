@@ -464,7 +464,8 @@ class Updater:
       ["git", "checkout", "--force", "--no-recurse-submodules", "-B", branch, "FETCH_HEAD"],
       ["git", "branch", "--set-upstream-to", f"origin/{branch}"],
       ["git", "reset", "--hard"],
-      ["git", "clean", "-xdff"],
+      # Build caches in the lower layer may be root-owned. Run clean as root inside the verified staging overlay so Git can create whiteouts for them.
+      ["sudo", "-n", "git", "-c", f"safe.directory={OVERLAY_MERGED}", "clean", "-xdff"],
       ["git", "submodule", "sync"],
       ["git", "submodule", "update", "--init", "--recursive"],
       ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],

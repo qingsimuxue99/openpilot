@@ -480,6 +480,14 @@ class GuiApplication(GuiApplicationExt):
     if tick_function in self._nav_stack_ticks:
       self._nav_stack_ticks.remove(tick_function)
 
+  def reset_nav_stack(self):
+    for widget in reversed(self._nav_stack):
+      widget.hide_event()
+    self._nav_stack.clear()
+    self._nav_stack_ticks.clear()
+    self._mouse_events.clear()
+    self._last_mouse_event = None
+
   def set_should_render(self, should_render: bool):
     self._should_render = should_render
 
@@ -622,6 +630,10 @@ class GuiApplication(GuiApplicationExt):
 
       while not (self._window_close_requested or rl.window_should_close()):
         frame_start = time.monotonic()
+
+        # Detect language changes from C3 Director or another Params writer.
+        # The UI loop rebuilds its widget tree in-process without restarting.
+        multilang.sync_language()
 
         if PC:
           # Thread is not used on PC, need to manually add mouse events

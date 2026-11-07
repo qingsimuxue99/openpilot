@@ -264,6 +264,10 @@ class AdvancedNetworkSettings(Widget):
   def _update_state(self):
     self._wifi_manager.process_callbacks()
 
+    # Mirror settings changed from C3 Director or another Params writer.
+    self._roaming_action.set_state(self._params.get_bool("GsmRoaming"))
+    self._cellular_metered_action.set_state(self._params.get_bool("GsmMetered"))
+
     # If not using prime SIM, show GSM settings and enable IPv4 forwarding
     show_cell_settings = self._prime_state.get_type() in self._cell_prime_types
     self._wifi_manager.set_ipv4_forward(show_cell_settings)

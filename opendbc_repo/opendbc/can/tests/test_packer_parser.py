@@ -47,6 +47,28 @@ class TestCanParserPacker(unittest.TestCase):
       parser.update([0, [msg]])
       assert parser.vl["CAN_FD_MESSAGE"]["COUNTER"] == ((cnt + i) % 256)
 
+  def test_parser_counter_step(self):
+    dbc_file = "ford_lincoln_base_pt"
+    msgs = [("Yaw_Data_FD1", 100), ]
+    packer = CANPacker(dbc_file)
+    default_parser = CANParser(dbc_file, msgs, 0)
+    step_parser = CANParser(dbc_file, msgs, 0)
+    step_parser.set_counter_step("Yaw_Data_FD1", 5)
+
+    for i in range(16):
+      counter = (i * 5) % 256
+      msg = packer.make_can_msg("Yaw_Data_FD1", 0, {
+        "VehRollYaw_No_Cnt": counter,
+        "VehYaw_W_Actl": float(i),
+      })
+      default_parser.update([i * 10_000_000, [msg]])
+      step_parser.update([i * 10_000_000, [msg]])
+
+      assert step_parser.vl["Yaw_Data_FD1"]["VehRollYaw_No_Cnt"] == counter
+      assert step_parser.can_valid
+
+    assert not default_parser.can_valid
+
   def test_parser_can_valid(self):
     msgs = [("CAN_FD_MESSAGE", 10), ]
     packer = CANPacker(TEST_DBC)

@@ -136,6 +136,11 @@ class UIState(UIStateSP):
   def add_on_body_changed_callbacks(self, callback: Callable[[], None]):
     self._on_body_changed_callbacks.append(callback)
 
+  def clear_ui_callbacks(self):
+    self._offroad_transition_callbacks.clear()
+    self._engaged_transition_callbacks.clear()
+    self._on_body_changed_callbacks.clear()
+
   @property
   def engaged(self) -> bool:
     return self.started and (self.sm["selfdriveState"].enabled or self.sm["selfdriveStateSP"].mads.enabled)
@@ -331,6 +336,9 @@ class Device(DeviceSP):
 
   def add_interactive_timeout_callback(self, callback: Callable):
     self._interactive_timeout_callbacks.append(callback)
+
+  def clear_interactive_timeout_callbacks(self):
+    self._interactive_timeout_callbacks.clear()
 
   def update(self):
     self._start_brightness_thread()  # start thread after manager forks ui

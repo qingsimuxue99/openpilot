@@ -2,6 +2,7 @@ from importlib.resources import files
 import json
 import os
 import re
+import time
 from typing import TYPE_CHECKING
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.swaglog import cloudlog
@@ -159,6 +160,8 @@ class Multilang:
     self._translations: dict[str, str] = {}
     self._plurals: dict[str, list[str]] = {}
     self._plural_selector = PLURAL_SELECTORS.get('en', lambda n: 0)
+    self._reload_requested = False
+    self._last_language_sync = 0.0
     self._load_languages()
 
   @property
@@ -179,10 +182,40 @@ class Multilang:
       self._translations = {}
       self._plurals = {}
 
-  def change_language(self, language_code: str) -> None:
+  def change_language(self, language_code: str) -> bool:
+    if language_code not in self.codes:
+      cloudlog.warning(f"Ignoring unsupported language: {language_code}")
+      return False
     self._params.put("LanguageSetting", language_code, block=True)
-    self._language = language_code
-    self.setup()
+    if language_code != self._language:
+      self._language = language_code
+      self.setup()
+    self._reload_requested = True
+    return True
+
+  def sync_language(self) -> bool:
+    if self._params is None:
+      return False
+    now = time.monotonic()
+    if now - self._last_language_sync < 0.25:
+      return False
+    self._last_language_sync = now
+    try:
+      language_code = str(self._params.get("LanguageSetting")).removeprefix("main_")
+    except Exception:
+      return False
+    if language_code in self.codes and language_code != self._language:
+      self._language = language_code
+      self.setup()
+      self._reload_requested = True
+      cloudlog.info(f"External language change detected: {language_code}")
+      return True
+    return False
+
+  def consume_reload_request(self) -> bool:
+    requested = self._reload_requested
+    self._reload_requested = False
+    return requested
 
   def tr(self, text: str) -> str:
     return self._translations.get(text, text) or text

@@ -88,6 +88,14 @@ msgstr "全部时间"
 msgid "APN Setting"
 msgstr "APN 设置"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
+msgid "Acceleration Boost"
+msgstr "加速度增强"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
+msgid "Adds a small push on top of sunnypilot's own acceleration, stronger in Aggressive and gentler in Relaxed. Eases off in curves and when sunnypilot slows or stops. Never goes past your set speed, and lead-car following still comes first."
+msgstr "在 sunnypilot 原有加速基础上提供轻微加速增强；激进模式更强，舒适模式更柔和。弯道中或 sunnypilot 减速、停车时会自动减弱。不会超过设定车速，并始终优先跟随前车。"
+
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
 msgid "Acknowledge Excessive Actuation"
 msgstr "确认过度作动"
@@ -261,6 +269,18 @@ msgstr "大模型不可用，下次行程恢复。"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
 msgid "Big model unavailable, {} is driving until the next drive."
 msgstr "大模型不可用，{} 将继续驱动直到下次行程。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Blendful (Alpha)"
+msgstr "融合车道居中（Alpha）"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. Not available with the Default model."
+msgstr "在模型自身转向的基础上，向车道中心提供轻微修正；车道线清晰时修正更强。遇到障碍物时会让行。默认模型不支持。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Select a non-Default model to use Blendful."
+msgstr "请选择非默认模型以使用融合车道居中。"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 msgid "Block Lane Change: Road Edge Detection"

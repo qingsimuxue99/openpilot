@@ -5,7 +5,9 @@ import time
 from openpilot.cereal import messaging
 from openpilot.common.hardware import COMMA_HARDWARE
 from openpilot.common.realtime import Priority, config_realtime_process, set_core_affinity
+from openpilot.common.swaglog import cloudlog
 from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.multilang import multilang
 from openpilot.selfdrive.ui.layouts.main import MainLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
 
@@ -15,10 +17,17 @@ def main():
   config_realtime_process(0, Priority.CTRL_HIGH)
 
   gui_app.init_window("UI")
-  MainLayout()
+  main_layout = MainLayout()
 
   pm = messaging.PubMaster(['uiDebug'])
   for should_render, frame_time, cpu_time in gui_app.render():
+    if multilang.consume_reload_request():
+      cloudlog.info(f"Rebuilding UI in-process for language: {multilang.language}")
+      main_layout.close()
+      gui_app.reset_nav_stack()
+      main_layout = MainLayout()
+      continue
+
     extra_start = time.monotonic()
     ui_state.update()
 

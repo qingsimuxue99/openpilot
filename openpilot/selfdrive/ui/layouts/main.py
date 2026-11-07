@@ -54,6 +54,12 @@ class MainLayout(Widget):
     if not self._onboarding_window.completed:
       gui_app.push_widget(self._onboarding_window)
 
+  def close(self):
+    device.clear_interactive_timeout_callbacks()
+    ui_state.clear_ui_callbacks()
+    for layout in set(self._layouts.values()):
+      layout.hide_event()
+
   def _render(self, _):
     self._handle_onroad_transition()
     self._render_main_content()
