@@ -136,6 +136,7 @@ class AmapNaviServ:
     self.atc_flag = False
     self.dynamicBlindRange = 0
     self.dynamicBlindDistance = 0
+    self.keepStandstillBlind = True
     self.disableBlindSpot = False
     self.laneAsBlind = True
     self.frame = 0
@@ -191,6 +192,7 @@ class AmapNaviServ:
 
       self.dynamicBlindRange = unified_params.get_int("DynamicBlindRange")
       self.dynamicBlindDistance = unified_params.get_int("DynamicBlindDistance")
+      self.keepStandstillBlind = unified_params.get_bool("LidarKeepStandstillBlind")
       self.disableBlindSpot = unified_params.get_bool("DisableBlindSpot")
       self.laneAsBlind = unified_params.get_bool("LaneMergeToBlindspot")
       # 实测数据日志开关：关掉时立即关闭文件句柄
@@ -464,9 +466,13 @@ class AmapNaviServ:
     self.packet_handler.expire_corners()
     self.blind_mask = self._dynamic_blind_mask()
 
+    # 静止屏蔽由 LidarKeepStandstillBlind 控制：默认保留，只有显式关掉才在
+    # 车速为 0 时清盲区（停车/等灯时侧方来车仍要能被看到）。
+    standstill_mask = self.shared_data.standstill and not self.keepStandstillBlind
+
     for corner in CORNERS:
       active = self.packet_handler.object_detected[corner]
-      if self.blind_mask[corner] or self.shared_data.standstill:
+      if self.blind_mask[corner] or standstill_mask:
         active = False
       self.corner_counters[corner].update(active)
 
