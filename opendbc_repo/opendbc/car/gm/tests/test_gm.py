@@ -866,6 +866,33 @@ class TestGMInterface:
     car_state.update(parsers)
     assert "BCMGeneralPlatformStatus" not in parsers[Bus.pt].vl
 
+  def test_sascm_sdgm_body_messages_stay_on_pt_bus(self):
+    cp = SimpleNamespace(
+      carFingerprint=CAR.BUICK_BABYENCLAVE,
+      networkLocation=structs.CarParams.NetworkLocation.fwdCamera,
+      flags=GMFlags.SASCM.value | GMFlags.HAS_BSM.value,
+      transmissionType=structs.CarParams.TransmissionType.automatic,
+      deprecated=SimpleNamespace(enableGasInterceptor=False),
+      enableGasInterceptorDEPRECATED=False,
+      enableBsm=True,
+    )
+
+    param_sp = structs.CarParamsSP()
+    car_state = GMCarState(cp, param_sp)
+    parsers = car_state.get_can_parsers(cp, param_sp)
+    body_messages = {
+      "BCMTurnSignals",
+      "BCMDoorBeltStatus",
+      "BCMGeneralPlatformStatus",
+      "ASCMSteeringButton",
+      "BCMBlindSpotMonitor",
+    }
+
+    assert body_messages <= set(parsers[Bus.pt].vl)
+    assert body_messages.isdisjoint(parsers[Bus.cam].vl)
+
+    car_state.update(parsers)
+
   def test_volt_ascm_cam_parser_includes_optional_aeb_cmd(self):
     cam_parser = GMCarState.get_can_parsers(SimpleNamespace(
       carFingerprint=CAR.CHEVROLET_VOLT_ASCM,
