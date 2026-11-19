@@ -1,8 +1,13 @@
 import pyray as rl
 from enum import IntEnum
+from pathlib import Path
+import time
 import openpilot.cereal.messaging as messaging
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.widgets import DialogResult, Widget
+from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
+from openpilot.common.params import UnknownKeyName
 from openpilot.selfdrive.ui.layouts.sidebar import Sidebar, SIDEBAR_WIDTH
 from openpilot.selfdrive.ui.layouts.home import HomeLayout
 from openpilot.selfdrive.ui.layouts.settings.settings import SettingsLayout, PanelType
@@ -31,6 +36,9 @@ class MainLayout(Widget):
     self._sidebar = Sidebar()
     self._current_mode = MainState.HOME
     self._prev_onroad = False
+    self._cold_boot_dialog = None
+    self._cold_boot_acknowledged = False
+    self._cold_boot_started_at = time.monotonic()
 
     # Initialize layouts
     self._home_layout = HomeLayout()
@@ -61,8 +69,60 @@ class MainLayout(Widget):
       layout.hide_event()
 
   def _render(self, _):
+    self._maybe_show_cold_boot_dialog()
     self._handle_onroad_transition()
     self._render_main_content()
+
+  def _clear_cold_boot_required(self):
+    try:
+      ui_state.params.put_bool("PandaColdBootRequired", False, block=False)
+    except UnknownKeyName:
+      pass
+    try:
+      Path("/data/panda_cold_boot_required").unlink(missing_ok=True)
+    except OSError:
+      pass
+
+  def _cold_boot_required(self):
+    # A healthy Panda is authoritative. This also clears stale markers left by
+    # an older release or an interrupted recovery.
+    if ui_state.sm.seen["pandaStates"] and ui_state.sm.alive["pandaStates"]:
+      self._clear_cold_boot_required()
+      return False
+
+    # Do not show a recovery dialog during the normal startup window while
+    # pandad is still waiting for the internal Panda bootstub.
+    if time.monotonic() - self._cold_boot_started_at < 30.0:
+      return False
+
+    try:
+      return ui_state.params.get_bool("PandaColdBootRequired")
+    except UnknownKeyName:
+      try:
+        return Path("/data/panda_cold_boot_required").read_text(encoding="utf-8").strip() == "1"
+      except OSError:
+        return False
+
+  def _maybe_show_cold_boot_dialog(self):
+    required = self._cold_boot_required()
+    if not required:
+      self._cold_boot_acknowledged = False
+      return
+    if self._cold_boot_dialog is not None or self._cold_boot_acknowledged or ui_state.started:
+      return
+
+    message = (
+      "<h2>" + tr("Panda firmware recovery required") + "</h2>"
+      "<p>" + tr("Disconnect the C3XL from power for at least 10 seconds, then power it on again. A normal reboot will not work.") + "</p>"
+    )
+    self._cold_boot_dialog = ConfirmDialog(
+      message, tr("OK"), rich=True, cancel_text="", callback=self._on_cold_boot_dialog_closed
+    )
+    gui_app.push_widget(self._cold_boot_dialog)
+
+  def _on_cold_boot_dialog_closed(self, _result: DialogResult):
+    self._cold_boot_dialog = None
+    self._cold_boot_acknowledged = True
 
   def _setup_callbacks(self):
     self._sidebar.set_callbacks(on_settings=self._on_settings_clicked,

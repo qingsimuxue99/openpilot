@@ -13,6 +13,18 @@ uint32_t microsecond_timer_get(void) {
 #include "opendbc/safety/safety.h"
 #include "opendbc/safety/ignition.h"
 
+// GM safety may emit its own periodic CAN frames. The real panda provides this
+// symbol; the host-side test library only needs a sink for those frames.
+void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
+  (void)to_push;
+  (void)bus_number;
+  (void)skip_tx_hook;
+}
+
+void can_set_checksum(CANPacket_t *packet) {
+  (void)packet;
+}
+
 bool safety_config_valid() {
   if (current_safety_config.rx_checks_len <= 0) {
     printf("missing RX checks\n");

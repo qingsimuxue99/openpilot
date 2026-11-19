@@ -5,7 +5,8 @@ import unittest
 from opendbc.car import DT_CTRL
 from opendbc.car.structs import CarParams
 from opendbc.car.volkswagen.carcontroller import HCAMitigation
-from opendbc.car.volkswagen.values import CAR, CarControllerParams as CCP, FW_QUERY_CONFIG, NetworkLocation, WMI, resolve_network_location
+from opendbc.car.volkswagen.interface import CarInterface
+from opendbc.car.volkswagen.values import CAR, CarControllerParams as CCP, FW_QUERY_CONFIG, NetworkLocation, VolkswagenFlags, WMI, resolve_network_location
 from opendbc.car.volkswagen.fingerprints import FW_VERSIONS
 
 Ecu = CarParams.Ecu
@@ -44,6 +45,20 @@ class TestVolkswagenNetworkLocationOverride(unittest.TestCase):
 
 
 class TestVolkswagenPlatformConfigs(unittest.TestCase):
+  def test_flag_values_are_unique(self):
+    values = [flag.value for flag in VolkswagenFlags.__members__.values()]
+    assert len(values) == len(set(values))
+
+  def test_mqb_evo_params(self):
+    cp = CarInterface.get_non_essential_params(CAR.AUDI_A3_MK4)
+    assert cp.flags & VolkswagenFlags.MQB_EVO
+    assert cp.flags & VolkswagenFlags.MQB_EVO_GEN2
+    assert cp.safetyConfigs[0].safetyModel == CarParams.SafetyModel.volkswagenMqbEvo
+    assert cp.safetyConfigs[0].safetyParam == 2  # MEB_ALT_CRC, no DISABLE_RADAR
+    assert cp.openpilotLongitudinalControl is False
+    assert cp.pcmCruise is True
+    assert cp.dashcamOnly is False
+
   def test_spare_part_fw_pattern(self):
     # Relied on for determining if a FW is likely VW
     for platform, ecus in FW_VERSIONS.items():

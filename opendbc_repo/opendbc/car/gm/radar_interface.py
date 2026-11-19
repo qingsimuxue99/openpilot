@@ -87,6 +87,8 @@ class RadarInterface(RadarInterfaceBase):
         # From driver's pov, left is positive
         self.pts[targetId].yRel = math.sin(cpt['TrkAzimuth'] * CV.DEG_TO_RAD) * distance
         self.pts[targetId].vRel = cpt['TrkRangeRate']
+        self.pts[targetId].deprecated.aRel = float('nan')
+        self.pts[targetId].deprecated.yvRel = float('nan')
 
     for oldTarget in list(self.pts.keys()):
       if oldTarget not in currentTargets:

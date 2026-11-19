@@ -1,3 +1,5 @@
+import math
+
 from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.interfaces import CarStateBase
@@ -56,8 +58,8 @@ class CarState(CarStateBase):
       return self.update_pq(pt_cp, cam_cp, ext_cp)
     elif self.CP.flags & VolkswagenFlags.MLB:
       return self.update_mlb(pt_cp, cam_cp, ext_cp, alt_cp)
-    elif self.CP.flags & VolkswagenFlags.MEB:
-      return self.update_meb(pt_cp, cam_cp, ext_cp)
+    elif self.CP.flags & (VolkswagenFlags.MEB | VolkswagenFlags.MQB_EVO):
+      return self.update_meb(pt_cp, cam_cp, alt_cp, ext_cp)
     else:
       return self.update_mqb(pt_cp, cam_cp, ext_cp)
 
@@ -154,6 +156,8 @@ class CarState(CarStateBase):
     # vEgo obtained from Bremse_1 vehicle speed rather than Bremse_3 wheel speeds because Bremse_3 isn't present on NSF
     ret.vEgoRaw = pt_cp.vl["Bremse_1"]["BR1_Rad_kmh"] * CV.KPH_TO_MS
     ret.vEgo, ret.aEgo = self.update_speed_kf(ret.vEgoRaw)
+    if self.CP.flags & VolkswagenFlags.KOMBI_PRESENT:
+      ret.vEgoCluster = pt_cp.vl["Kombi_01"]["KBI_angez_Geschw"] * CV.KPH_TO_MS
     ret.standstill = ret.vEgoRaw == 0
 
     # Update EPS position and state info. For signed values, VW sends the sign in a separate signal.
@@ -238,7 +242,7 @@ class CarState(CarStateBase):
     self.frame += 1
     return ret, ret_sp
 
-  def update_meb(self, pt_cp, cam_cp, ext_cp) -> tuple[structs.CarState, structs.CarStateSP]:
+  def update_meb(self, pt_cp, cam_cp, alt_cp, ext_cp) -> tuple[structs.CarState, structs.CarStateSP]:
     ret = structs.CarState()
     ret_sp = structs.CarStateSP()
 
@@ -267,7 +271,8 @@ class CarState(CarStateBase):
     hca_status = self.CCP.hca_status_values.get(pt_cp.vl["QFK_01"]["LatCon_HCA_Status"])
     ret.steerFaultTemporary, ret.steerFaultPermanent = self.update_hca_state(hca_status, in_drive)
 
-    ret.carFaultedNonCritical = cam_cp.vl["EA_01"]["EA_Funktionsstatus"] in (3, 4, 5, 6)
+    if not (self.CP.flags & VolkswagenFlags.MQB_EVO_GEN2):
+      ret.carFaultedNonCritical = alt_cp.vl["EA_01"]["EA_Funktionsstatus"] in (3, 4, 5, 6)
 
     ret.gasPressed = pt_cp.vl["Motor_51"]["Accel_Pedal_Pressure"] > 0
     ret.brakePressed = bool(pt_cp.vl["Motor_14"]["MO_Fahrer_bremst"])
@@ -283,11 +288,15 @@ class CarState(CarStateBase):
     ret.espActive = bool(pt_cp.vl["ESP_21"]["ESP_Eingriff"])
 
     self.acc_type = ext_cp.vl["ACC_18"]["ACC_Typ"]
-    self.esp_standstill = bool(pt_cp.vl["ESC_50"]["Standstill"])
-    if self.CP.flags & VolkswagenFlags.MEB_GEN2:
-      self.esp_hold_confirmation = pt_cp.vl["VMM_02"]["HMS_Status"] == 1
+    if self.CP.flags & VolkswagenFlags.MQB_EVO:
+      self.esp_standstill = bool(pt_cp.vl["ESC_50"]["Standstill"])
+      self.esp_hold_confirmation = bool(pt_cp.vl["ESP_21"]["ESP_Haltebestaetigung"])
     else:
-      self.esp_hold_confirmation = self.esp_standstill
+      self.esp_standstill = pt_cp.vl["ESC_50"]["Motion_State"] == 3
+      if self.CP.flags & VolkswagenFlags.MEB_GEN2:
+        self.esp_hold_confirmation = pt_cp.vl["VMM_02"]["HMS_Status"] == 1
+      else:
+        self.esp_hold_confirmation = self.esp_standstill
     self.travel_assist_available = bool(cam_cp.vl["TA_01"]["Travel_Assist_Available"])
     ret.stockFcw = bool(ext_cp.vl["AWV_03"]["FCW_Active"])
     ret.stockAeb = bool(ext_cp.vl["AWV_03"]["AEB_Active"])
@@ -298,7 +307,11 @@ class CarState(CarStateBase):
 
     tsk_faulted = pt_cp.vl["Motor_51"]["TSK_Status"] in (6, 7)
     engine_off = pt_cp.vl["Motor_54"]["Engine_On"] == 0
-    long_control_inhibit = pt_cp.vl["VMM_02"]["Long_Control_Inhibit"] == 2
+    # Long_Control_Inhibit is currently identified only in the MEB DBC, not in the MQB EVO one.
+    # bool() is required: CP.flags is an int, so "& IntFlag" returns an IntFlag instance and the
+    # False case (MQB EVO) would leak that object into the capnp bool field carNotReady.
+    long_control_inhibit = (bool(self.CP.flags & VolkswagenFlags.MEB)
+                            and pt_cp.vl.get("VMM_02", {}).get("Long_Control_Inhibit", 0) == 2)
     ret.accFaulted = (self.update_acc_fault(tsk_faulted, engine_off, long_control_inhibit) or
                       ext_cp.vl["AWV_03"]["AWV_Unavailable"] == 1)  # AEB unavailable (i.e. radar covered)
 
@@ -419,7 +432,7 @@ class CarState(CarStateBase):
   def get_can_parsers(CP, CP_SP):
     if CP.flags & VolkswagenFlags.PQ:
       return CarState.get_can_parsers_pq(CP)
-    elif CP.flags & VolkswagenFlags.MEB:
+    elif CP.flags & (VolkswagenFlags.MEB | VolkswagenFlags.MQB_EVO):
       return CarState.get_can_parsers_meb(CP)
 
     # manually configure some optional and variable-rate/edge-triggered messages
@@ -461,9 +474,18 @@ class CarState(CarStateBase):
     cam_messages = []
     if CP.networkLocation == NetworkLocation.gateway:
       cam_messages.append(("AWV_03", 1)) # Front Collision Detection (1 Hz when inactive, 50 Hz when active)
+    else:
+      # Both are optional camera-side signals. TA_01 can be absent on Gen2
+      # variants, and LDW_02 is intermittent while the camera bus is waking up.
+      # Ignore only their liveness checks; still parse their values when present.
+      cam_messages += [("TA_01", math.nan), ("LDW_02", math.nan)]
+
+    alt_messages = []
+    if not (CP.flags & VolkswagenFlags.MQB_EVO_GEN2):
+      alt_messages.append(("EA_01", 1))  # Emergency Assist status is on the alt/powertrain bus
 
     return {
       Bus.pt: CANParser(DBC[CP.carFingerprint][Bus.pt], pt_messages, CanBus(CP).pt),
       Bus.cam: CANParser(DBC[CP.carFingerprint][Bus.pt], cam_messages, CanBus(CP).cam),
-      Bus.alt: CANParser(DBC[CP.carFingerprint][Bus.pt], [], CanBus(CP).alt),
+      Bus.alt: CANParser(DBC[CP.carFingerprint][Bus.pt], alt_messages, CanBus(CP).alt),
     }

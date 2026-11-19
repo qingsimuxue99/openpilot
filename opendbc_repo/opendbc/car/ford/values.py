@@ -46,12 +46,12 @@ class FordSafetyFlags(IntFlag):
 
 
 class FordFlags(IntFlag):
-  # Detected flags
-  HAS_BSM = 2  # blind spot monitoring
-
   # Static flags
   CANFD = 1
   ALT_STEER_ANGLE = 2
+
+  # Detected flags
+  HAS_BSM = 4  # blind spot monitoring
 
 
 class RADAR:

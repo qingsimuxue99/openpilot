@@ -1057,6 +1057,10 @@ msgstr "載入中"
 msgid "LTE"
 msgstr "LTE"
 
+#: openpilot/sunnypilot/selfdrive/selfdrived/events.py
+msgid "Lane Change Unavailable: Road Edge"
+msgstr "無法變道：偵測到道路邊緣"
+
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Lane Departure Detected"
 msgstr ""

@@ -257,6 +257,7 @@ class TestVolkswagenMebSafetyBase(common.CarSafetyTest, common.CurvatureSteering
 class TestVolkswagenMebSafety(TestVolkswagenMebSafetyBase):
   DBC = "vw_meb_generated"
   SAFETY_MODEL = CarParams.SafetyModel.volkswagenMeb
+  SAFETY_PARAM = VolkswagenSafetyFlags.LONG_CONTROL
 
   TX_MSGS = [[MSG_HCA_03, 0], [MSG_LDW_02, 0], [MSG_ACC_19, 0], [MSG_ACC_18, 0],
              [MSG_TA_01, 0], [MSG_KLR_01, 0], [MSG_KLR_01, 2]]
@@ -351,7 +352,35 @@ class TestVolkswagenMebSafety(TestVolkswagenMebSafetyBase):
 class TestVolkswagenMebGen2Safety(TestVolkswagenMebSafety):
   DBC = "vw_meb_2024_generated"
 
+  SAFETY_PARAM = VolkswagenSafetyFlags.LONG_CONTROL | VolkswagenSafetyFlags.MEB_ALT_CRC
+
+
+class TestVolkswagenMqbEvoStockSafety(TestVolkswagenMebSafety):
+  DBC = "vw_mqbevo"
+  SAFETY_MODEL = CarParams.SafetyModel.volkswagenMqbEvo
+  SAFETY_PARAM = VolkswagenSafetyFlags.LONG_CONTROL
+
+
+class TestVolkswagenMqbEvoGen2StockSafety(TestVolkswagenMqbEvoStockSafety):
+  DBC = "vw_mqbevo_2024"
+  SAFETY_PARAM = VolkswagenSafetyFlags.LONG_CONTROL | VolkswagenSafetyFlags.MEB_ALT_CRC
+
+
+class TestVolkswagenMqbEvoLateralOnlySafety(TestVolkswagenMebSafetyBase):
+  DBC = "vw_mqbevo_2024"
+  SAFETY_MODEL = CarParams.SafetyModel.volkswagenMqbEvo
   SAFETY_PARAM = VolkswagenSafetyFlags.MEB_ALT_CRC
+
+  TX_MSGS = [[MSG_HCA_03, 0], [MSG_GRA_ACC_01, 0], [MSG_KLR_01, 0], [MSG_KLR_01, 2],
+             [MSG_GRA_ACC_01, 2], [MSG_LDW_02, 0]]
+  FWD_BLACKLISTED_ADDRS = {0: [MSG_KLR_01], 2: [MSG_HCA_03, MSG_LDW_02]}
+  RELAY_MALFUNCTION_ADDRS = {0: (MSG_HCA_03, MSG_LDW_02), 2: (MSG_KLR_01,)}
+
+  def test_stock_longitudinal_tx_blocked(self):
+    self.safety.set_controls_allowed(True)
+    self.assertFalse(self._tx(self._accel_msg(0.0)))
+
+
 # ZAS_Kl_15=1
 class TestVolkswagenMebIgnition(common.SafetyTestBase):
   DBC = "vw_meb_generated"

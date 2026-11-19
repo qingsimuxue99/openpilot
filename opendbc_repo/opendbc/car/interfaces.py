@@ -8,7 +8,7 @@ from typing import Any
 from collections.abc import Callable
 from functools import cache
 
-from opendbc.car import DT_CTRL, apply_hysteresis, gen_empty_fingerprint, scale_rot_inertia_per_mass, scale_tire_stiffness_per_mass
+from opendbc.car import Bus, DT_CTRL, apply_hysteresis, gen_empty_fingerprint, scale_rot_inertia_per_mass, scale_tire_stiffness_per_mass
 from opendbc.car import structs
 from opendbc.car.can_definitions import CanData, CanRecvCallable, CanSendCallable
 from opendbc.car.common.basedir import BASEDIR
@@ -193,6 +193,10 @@ class CarInterfaceBase(ABC, CarInterfaceBaseSP):
     return ret
 
   @staticmethod
+  def pre_init(CP: structs.CarParams, CP_SP: structs.CarParamsSP, can_recv: CanRecvCallable, can_send: CanSendCallable):
+    """Called before the car is set up, can adjust CarParams (e.g. dashcamOnly)"""
+
+  @staticmethod
   def init(CP: structs.CarParams, CP_SP: structs.CarParamsSP, can_recv: CanRecvCallable, can_send: CanSendCallable):
     """Used to disable longitudinal ECUs as needed"""
 
@@ -269,8 +273,11 @@ class CarInterfaceBase(ABC, CarInterfaceBaseSP):
     # get CarState
     ret, ret_sp = self.CS.update(self.can_parsers)
 
-    ret.canValid = all(cp.can_valid for cp in self.can_parsers.values())
-    ret.canTimeout = any(cp.bus_timeout for cp in self.can_parsers.values())
+    # Loopback only appears after openpilot starts transmitting and must not
+    # gate car validity at startup (notably GM camera-harness cars).
+    live_parsers = [cp for bus, cp in self.can_parsers.items() if bus != Bus.loopback]
+    ret.canValid = all(cp.can_valid for cp in live_parsers)
+    ret.canTimeout = any(cp.bus_timeout for cp in live_parsers)
 
     if ret.vEgoCluster == 0.0 and not self.v_ego_cluster_seen:
       ret.vEgoCluster = ret.vEgo

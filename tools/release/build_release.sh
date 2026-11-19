@@ -5,8 +5,13 @@ set -x
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 cd "$DIR"
 
-BUILD_DIR=/data/openpilot
+BUILD_DIR="${BUILD_DIR:-/data/openpilot}"
 SOURCE_DIR="$(git rev-parse --show-toplevel)"
+
+if [ "$BUILD_DIR" = "$SOURCE_DIR" ]; then
+  echo "BUILD_DIR must be different from SOURCE_DIR"
+  exit 1
+fi
 
 export PYTHONPATH="$BUILD_DIR:$BUILD_DIR/msgq_repo:$BUILD_DIR/opendbc_repo:$BUILD_DIR/rednose_repo:$BUILD_DIR/teleoprtc_repo:$BUILD_DIR/tinygrad_repo"
 

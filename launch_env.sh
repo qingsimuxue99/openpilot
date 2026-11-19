@@ -18,6 +18,10 @@ export QCOM_PRIORITY=12
 # C3XL panel runs at ~31.6Hz; targeting 60 causes constant false FPS warnings.
 export FPS=30
 
+# C3XL has no usable cabin camera. Probing camera 2 floods the kernel with
+# CAM-HFI/CAM-SYNC errors and starves modeld of frames during startup.
+export DISABLE_DRIVER=1
+
 if [ -z "$AGNOS_VERSION" ]; then
   export AGNOS_VERSION="20.2-c3xl"
 fi

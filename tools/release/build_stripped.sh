@@ -63,7 +63,7 @@ master commit: $GIT_HASH
 
 # should be no submodules or LFS files
 git submodule status
-if [ ! -z "$(git lfs ls-files)" ]; then
+if git lfs version >/dev/null 2>&1 && [ ! -z "$(git lfs ls-files)" ]; then
   echo "LFS files detected!"
   exit 1
 fi
@@ -81,7 +81,9 @@ if [ ! -z "$BRANCH" ]; then
   echo "[-] Pushing to $BRANCH T=$SECONDS"
   # Reset hooks since releases exclude .venv
   git config --local core.hooksPath .git/hooks
-  git lfs update --force
+  if git lfs version >/dev/null 2>&1; then
+    git lfs update --force
+  fi
   # uploading the larger pack is faster than spending CPU to optimize it
   git -c pack.window=0 -c pack.depth=0 -c pack.compression=0 push -f origin "tmp:$BRANCH"
 fi

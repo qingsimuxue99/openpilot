@@ -199,6 +199,19 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
+  "Buick Baby Enclave 2020-23": {
+    "platform": "BUICK_BABYENCLAVE",
+    "make": "Buick",
+    "brand": "gm",
+    "model": "Baby Enclave",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023"
+    ],
+    "package": "Driver Assist Package"
+  },
   "Buick LaCrosse 2017-19": {
     "platform": "BUICK_LACROSSE",
     "make": "Buick",
@@ -210,6 +223,28 @@
       "2019"
     ],
     "package": "Driver Confidence Package 2"
+  },
+  "Buick LaCrosse ASCM Harness 2017-19": {
+    "platform": "BUICK_LACROSSE_ASCM",
+    "make": "Buick",
+    "brand": "gm",
+    "model": "LaCrosse ASCM Harness",
+    "year": [
+      "2017",
+      "2018",
+      "2019"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Buick LaCrosse US ASCM Harness 2019": {
+    "platform": "BUICK_LACROSSE_ASCM_19US",
+    "make": "Buick",
+    "brand": "gm",
+    "model": "LaCrosse US ASCM Harness",
+    "year": [
+      "2019"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Buick Regal Essence 2018": {
     "platform": "BUICK_REGAL",
@@ -231,16 +266,19 @@
     ],
     "package": "Adaptive Cruise Control (ACC)"
   },
-  "Cadillac CT6 Non-ACC 2017-18": {
-    "platform": "CADILLAC_CT6_NON_ACC_1ST_GEN",
+  "Cadillac CT6 No-ACC 2016-20": {
+    "platform": "CADILLAC_CT6_CC",
     "make": "Cadillac",
     "brand": "gm",
-    "model": "CT6 Non-ACC",
+    "model": "CT6 No-ACC",
     "year": [
+      "2016",
       "2017",
-      "2018"
+      "2018",
+      "2019",
+      "2020"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Cadillac Escalade 2017": {
     "platform": "CADILLAC_ESCALADE",
@@ -249,6 +287,16 @@
     "model": "Escalade",
     "year": [
       "2017"
+    ],
+    "package": "Driver Assist Package"
+  },
+  "Cadillac Escalade ASCM Harness 2018": {
+    "platform": "CADILLAC_ESCALADE_ASCM",
+    "make": "Cadillac",
+    "brand": "gm",
+    "model": "Escalade ASCM Harness",
+    "year": [
+      "2018"
     ],
     "package": "Driver Assist Package"
   },
@@ -272,6 +320,16 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & LKAS"
   },
+  "Cadillac Escalade ESV Platinum ASCM Harness 2019": {
+    "platform": "CADILLAC_ESCALADE_ESV_2019_ASCM",
+    "make": "Cadillac",
+    "brand": "gm",
+    "model": "Escalade ESV Platinum ASCM Harness",
+    "year": [
+      "2019"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & LKAS"
+  },
   "Cadillac XT4 2023": {
     "platform": "CADILLAC_XT4",
     "make": "Cadillac",
@@ -282,82 +340,117 @@
     ],
     "package": "Driver Assist Package"
   },
-  "Cadillac XT5 Non-ACC 2018": {
-    "platform": "CADILLAC_XT5_NON_ACC_1ST_GEN",
+  "Cadillac XT4 No-ACC 2023": {
+    "platform": "CADILLAC_XT4_CC",
     "make": "Cadillac",
     "brand": "gm",
-    "model": "XT5 Non-ACC",
+    "model": "XT4 No-ACC",
     "year": [
-      "2018"
+      "2023"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Bolt EUV 2022-23": {
-    "platform": "CHEVROLET_BOLT_EUV",
+  "Cadillac XT5 2022": {
+    "platform": "CADILLAC_XT5",
+    "make": "Cadillac",
+    "brand": "gm",
+    "model": "XT5",
+    "year": [
+      "2022"
+    ],
+    "package": "Driver Assist Package"
+  },
+  "Cadillac XT5 No-ACC 2022": {
+    "platform": "CADILLAC_XT5_CC",
+    "make": "Cadillac",
+    "brand": "gm",
+    "model": "XT5 No-ACC",
+    "year": [
+      "2022"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Cadillac XT6 2020": {
+    "platform": "CADILLAC_XT6",
+    "make": "Cadillac",
+    "brand": "gm",
+    "model": "XT6",
+    "year": [
+      "2020"
+    ],
+    "package": "Driver Assist Package"
+  },
+  "Chevrolet Blazer 2019-25": {
+    "platform": "CHEVROLET_BLAZER",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Bolt EUV",
+    "model": "Blazer",
+    "year": [
+      "2019",
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
+    ],
+    "package": "Driver Assist Package"
+  },
+  "Chevrolet Bolt EV & EUV ACC 2022-23": {
+    "platform": "CHEVROLET_BOLT_ACC_2022_2023",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Bolt EV & EUV ACC",
     "year": [
       "2022",
       "2023"
     ],
-    "package": "Premier or Premier Redline Trim, without Super Cruise Package"
+    "package": "Premier or Premier Redline Trim without Super Cruise Package"
   },
-  "Chevrolet Bolt EUV LT Non-ACC 2022-23": {
-    "platform": "CHEVROLET_BOLT_NON_ACC_2ND_GEN",
+  "Chevrolet Bolt EV & EUV ACC w Pedal 2022-23": {
+    "platform": "CHEVROLET_BOLT_ACC_2022_2023_PEDAL",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Bolt EUV LT Non-ACC",
+    "model": "Bolt EV & EUV ACC w Pedal",
     "year": [
       "2022",
       "2023"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Bolt EV 2022-23": {
-    "platform": "CHEVROLET_BOLT_EUV",
+  "Chevrolet Bolt EV & EUV No-ACC 2022-23": {
+    "platform": "CHEVROLET_BOLT_CC_2022_2023",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Bolt EV",
+    "model": "Bolt EV & EUV No-ACC",
     "year": [
       "2022",
       "2023"
     ],
-    "package": "2LT Trim with Adaptive Cruise Control Package"
+    "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Bolt EV LT Non-ACC 2022-23": {
-    "platform": "CHEVROLET_BOLT_NON_ACC_2ND_GEN",
+  "Chevrolet Bolt EV No-ACC 2017": {
+    "platform": "CHEVROLET_BOLT_CC_2017",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Bolt EV LT Non-ACC",
-    "year": [
-      "2022",
-      "2023"
-    ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
-  },
-  "Chevrolet Bolt EV Non-ACC 2017": {
-    "platform": "CHEVROLET_BOLT_NON_ACC",
-    "make": "Chevrolet",
-    "brand": "gm",
-    "model": "Bolt EV Non-ACC",
+    "model": "Bolt EV No-ACC",
     "year": [
       "2017"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Bolt EV Non-ACC 2018-21": {
-    "platform": "CHEVROLET_BOLT_NON_ACC_1ST_GEN",
+  "Chevrolet Bolt EV No-ACC 2018-21": {
+    "platform": "CHEVROLET_BOLT_CC_2018_2021",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Bolt EV Non-ACC",
+    "model": "Bolt EV No-ACC",
     "year": [
       "2018",
       "2019",
       "2020",
       "2021"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Chevrolet Equinox 2019-22": {
     "platform": "CHEVROLET_EQUINOX",
@@ -372,35 +465,60 @@
     ],
     "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Equinox Non-ACC 2019-22": {
-    "platform": "CHEVROLET_EQUINOX_NON_ACC_3RD_GEN",
+  "Chevrolet Equinox No-ACC 2019-22": {
+    "platform": "CHEVROLET_EQUINOX_CC",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Equinox Non-ACC",
+    "model": "Equinox No-ACC",
     "year": [
       "2019",
       "2020",
       "2021",
       "2022"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Malibu Non-ACC 2016-23": {
-    "platform": "CHEVROLET_MALIBU_NON_ACC_9TH_GEN",
+  "Chevrolet Malibu 2019": {
+    "platform": "CHEVROLET_MALIBU_SDGM",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Malibu Non-ACC",
+    "model": "Malibu",
     "year": [
-      "2016",
+      "2019"
+    ],
+    "package": "SDGM Harness (Optional SASCM)"
+  },
+  "Chevrolet Malibu ASCM Harness 2017-19": {
+    "platform": "CHEVROLET_MALIBU_ASCM",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Malibu ASCM Harness",
+    "year": [
       "2017",
       "2018",
-      "2019",
-      "2020",
-      "2021",
-      "2022",
+      "2019"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Chevrolet Malibu Hybrid No-ACC 2017": {
+    "platform": "CHEVROLET_MALIBU_HYBRID_CC",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Malibu Hybrid No-ACC",
+    "year": [
+      "2017"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Chevrolet Malibu No-ACC 2023": {
+    "platform": "CHEVROLET_MALIBU_CC",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Malibu No-ACC",
+    "year": [
       "2023"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Chevrolet Malibu Premier 2017": {
     "platform": "CHEVROLET_MALIBU",
@@ -423,11 +541,22 @@
     ],
     "package": "Safety Package II"
   },
-  "Chevrolet Suburban Non-ACC 2016-20": {
-    "platform": "CHEVROLET_SUBURBAN_NON_ACC_11TH_GEN",
+  "Chevrolet Silverado 1500 No-ACC 2020-21": {
+    "platform": "CHEVROLET_SILVERADO_CC",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Suburban Non-ACC",
+    "model": "Silverado 1500 No-ACC",
+    "year": [
+      "2020",
+      "2021"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Chevrolet Suburban Premier 2016-20": {
+    "platform": "CHEVROLET_SUBURBAN",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Suburban Premier",
     "year": [
       "2016",
       "2017",
@@ -435,7 +564,49 @@
       "2019",
       "2020"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Chevrolet Suburban Premier ASCM Harness 2016-20": {
+    "platform": "CHEVROLET_SUBURBAN_ASCM",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Suburban Premier ASCM Harness",
+    "year": [
+      "2016",
+      "2017",
+      "2018",
+      "2019",
+      "2020"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & LKAS"
+  },
+  "Chevrolet Suburban Premier Camera Harness 2016-20": {
+    "platform": "CHEVROLET_SUBURBAN_CAMERA",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Suburban Premier Camera Harness",
+    "year": [
+      "2016",
+      "2017",
+      "2018",
+      "2019",
+      "2020"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & LKAS"
+  },
+  "Chevrolet Suburban Premier No-ACC 2016-20": {
+    "platform": "CHEVROLET_SUBURBAN_CC",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Suburban Premier No-ACC",
+    "year": [
+      "2016",
+      "2017",
+      "2018",
+      "2019",
+      "2020"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Chevrolet Trailblazer 2021-22": {
     "platform": "CHEVROLET_TRAILBLAZER",
@@ -448,16 +619,16 @@
     ],
     "package": "Adaptive Cruise Control (ACC)"
   },
-  "Chevrolet Trailblazer Non-ACC 2021-22": {
-    "platform": "CHEVROLET_TRAILBLAZER_NON_ACC_2ND_GEN",
+  "Chevrolet Trailblazer No-ACC 2021-22": {
+    "platform": "CHEVROLET_TRAILBLAZER_CC",
     "make": "Chevrolet",
     "brand": "gm",
-    "model": "Trailblazer Non-ACC",
+    "model": "Trailblazer No-ACC",
     "year": [
       "2021",
       "2022"
     ],
-    "package": "No Adaptive Cruise Control (Non-ACC)"
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Chevrolet Traverse 2022-23": {
     "platform": "CHEVROLET_TRAVERSE",
@@ -469,6 +640,17 @@
       "2023"
     ],
     "package": "RS, Premier, or High Country Trim"
+  },
+  "Chevrolet TRAX 2024-25": {
+    "platform": "CHEVROLET_TRAX",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "TRAX",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Chevrolet Volt 2017-18": {
     "platform": "CHEVROLET_VOLT",
@@ -490,6 +672,36 @@
       "2019"
     ],
     "package": "Adaptive Cruise Control (ACC) & LKAS"
+  },
+  "Chevrolet Volt ASCM Harness 2017-18": {
+    "platform": "CHEVROLET_VOLT_ASCM",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Volt ASCM Harness",
+    "year": [
+      "2017",
+      "2018"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
+  "Chevrolet Volt Camera Harness 2017-18": {
+    "platform": "CHEVROLET_VOLT_CAMERA",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Volt Camera Harness",
+    "year": [
+      "2017",
+      "2018"
+    ],
+    "package": "Flashed camera-forward integration with ACC"
+  },
+  "Chevrolet Volt No-ACC 2016-18 (OBD Harness)": {
+    "platform": "CHEVROLET_VOLT_CC",
+    "make": "Chevrolet",
+    "brand": "gm",
+    "model": "Volt No-ACC 2016-18 (OBD Harness)",
+    "year": [],
+    "package": "Redneck ACC"
   },
   "Chrysler Pacifica 2017-18": {
     "platform": "CHRYSLER_PACIFICA_2018",
@@ -1089,6 +1301,16 @@
     ],
     "package": "Adaptive Cruise Control (ACC)"
   },
+  "GMC Acadia ASCM Harness 2018": {
+    "platform": "GMC_ACADIA_ASCM",
+    "make": "GMC",
+    "brand": "gm",
+    "model": "Acadia ASCM Harness",
+    "year": [
+      "2018"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
   "GMC Sierra 1500 2020-21": {
     "platform": "CHEVROLET_SILVERADO",
     "make": "GMC",
@@ -1100,6 +1322,17 @@
     ],
     "package": "Driver Alert Package II"
   },
+  "GMC Sierra 1500 No-ACC 2020-21": {
+    "platform": "CHEVROLET_SILVERADO_CC",
+    "make": "GMC",
+    "brand": "gm",
+    "model": "Sierra 1500 No-ACC",
+    "year": [
+      "2020",
+      "2021"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
+  },
   "GMC Yukon 2019-20": {
     "platform": "GMC_YUKON",
     "make": "GMC",
@@ -1110,6 +1343,17 @@
       "2020"
     ],
     "package": "Adaptive Cruise Control (ACC) & LKAS"
+  },
+  "GMC Yukon No-ACC 2019-20": {
+    "platform": "GMC_YUKON_CC",
+    "make": "GMC",
+    "brand": "gm",
+    "model": "Yukon No-ACC",
+    "year": [
+      "2019",
+      "2020"
+    ],
+    "package": "Adaptive Cruise Control (ACC)"
   },
   "Haval H6 2019-26": {
     "platform": "GWM_HAVAL_H6",
@@ -1908,6 +2152,17 @@
     ],
     "package": "Smart Cruise Control (SCC)"
   },
+  "Hyundai Kona (without HDA II) 2024-25": {
+    "platform": "HYUNDAI_KONA_2ND_GEN",
+    "make": "Hyundai",
+    "brand": "hyundai",
+    "model": "Kona (without HDA II)",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Smart Cruise Control (SCC)"
+  },
   "Hyundai Kona Electric 2018-21": {
     "platform": "HYUNDAI_KONA_EV",
     "make": "Hyundai",
@@ -2075,6 +2330,18 @@
     ],
     "package": "All"
   },
+  "Hyundai Sonata (without HDA II) 2024-26": {
+    "platform": "HYUNDAI_SONATA_2024",
+    "make": "Hyundai",
+    "brand": "hyundai",
+    "model": "Sonata (without HDA II)",
+    "year": [
+      "2024",
+      "2025",
+      "2026"
+    ],
+    "package": "All"
+  },
   "Hyundai Sonata Hybrid 2020-23": {
     "platform": "HYUNDAI_SONATA_HYBRID",
     "make": "Hyundai",
@@ -2085,6 +2352,18 @@
       "2021",
       "2022",
       "2023"
+    ],
+    "package": "All"
+  },
+  "Hyundai Sonata Hybrid (without HDA II) 2024-26": {
+    "platform": "HYUNDAI_SONATA_2024",
+    "make": "Hyundai",
+    "brand": "hyundai",
+    "model": "Sonata Hybrid (without HDA II)",
+    "year": [
+      "2024",
+      "2025",
+      "2026"
     ],
     "package": "All"
   },
@@ -2151,6 +2430,17 @@
     ],
     "package": "All"
   },
+  "Hyundai Tucson Hybrid (without HDA II) 2025-26": {
+    "platform": "HYUNDAI_TUCSON_4TH_GEN",
+    "make": "Hyundai",
+    "brand": "hyundai",
+    "model": "Tucson Hybrid (without HDA II)",
+    "year": [
+      "2025",
+      "2026"
+    ],
+    "package": "Smart Cruise Control (SCC)"
+  },
   "Hyundai Tucson Plug-in Hybrid 2024": {
     "platform": "HYUNDAI_TUCSON_4TH_GEN",
     "make": "Hyundai",
@@ -2172,6 +2462,16 @@
     ],
     "package": "Smart Cruise Control (SCC)"
   },
+  "Hyundai Venue Non-SCC 2021": {
+    "platform": "HYUNDAI_VENUE_2021_NON_SCC",
+    "make": "Hyundai",
+    "brand": "hyundai",
+    "model": "Venue Non-SCC",
+    "year": [
+      "2021"
+    ],
+    "package": "No Smart Cruise Control (Non-SCC)"
+  },
   "Jeep Cherokee 2019-23": {
     "platform": "JEEP_CHEROKEE_5TH_GEN",
     "make": "Jeep",
@@ -2185,16 +2485,6 @@
       "2023"
     ],
     "package": "Adaptive Cruise Control (ACC)"
-  },
-  "Hyundai Venue Non-SCC 2021": {
-    "platform": "HYUNDAI_VENUE_2021_NON_SCC",
-    "make": "Hyundai",
-    "brand": "hyundai",
-    "model": "Venue Non-SCC",
-    "year": [
-      "2021"
-    ],
-    "package": "No Smart Cruise Control (Non-SCC)"
   },
   "Jeep Grand Cherokee 2016-18": {
     "platform": "JEEP_GRAND_CHEROKEE",
@@ -2241,6 +2531,17 @@
       "2023"
     ],
     "package": "Smart Cruise Control (SCC)"
+  },
+  "Kia Carnival Hybrid (with HDA II) 2025-26": {
+    "platform": "KIA_CARNIVAL_4TH_GEN",
+    "make": "Kia",
+    "brand": "hyundai",
+    "model": "Carnival Hybrid (with HDA II)",
+    "year": [
+      "2025",
+      "2026"
+    ],
+    "package": "Highway Driving Assist II"
   },
   "Kia Ceed 2019-21": {
     "platform": "KIA_CEED",
@@ -2540,6 +2841,16 @@
     "model": "Niro Plug-in Hybrid",
     "year": [
       "2022"
+    ],
+    "package": "Smart Cruise Control (SCC)"
+  },
+  "Kia Niro Plus EV 2024": {
+    "platform": "KIA_NIRO_EV",
+    "make": "Kia",
+    "brand": "hyundai",
+    "model": "Niro Plus EV",
+    "year": [
+      "2024"
     ],
     "package": "Smart Cruise Control (SCC)"
   },
@@ -4941,6 +5252,71 @@
       "2021",
       "2022",
       "2023"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Seat Leon 2020-25": {
+    "platform": "SEAT_LEON_MK4",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "Leon IV",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen Golf 2020-25": {
+    "platform": "VOLKSWAGEN_GOLF_MK8",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "Golf 8",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen MQBevo 2020-25": {
+    "platform": "VOLKSWAGEN_GOLF_MK8",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "MQBevo",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Audi RS3 2026": {
+    "platform": "AUDI_A3_MK4",
+    "make": "Audi",
+    "brand": "volkswagen",
+    "model": "RS3",
+    "year": [
+      "2026"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen MQBevo Gen 2 2026": {
+    "platform": "AUDI_A3_MK4",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "MQBevo Gen 2",
+    "year": [
+      "2026"
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   }

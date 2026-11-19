@@ -1,10 +1,12 @@
 import random
 import unittest
+from unittest.mock import patch
 
 from opendbc.car.structs import CarParams
 from opendbc.car.fw_versions import build_fw_dict
-from opendbc.car.ford.values import CAR, FW_QUERY_CONFIG, FW_PATTERN, get_platform_codes
+from opendbc.car.ford.values import CAR, FW_QUERY_CONFIG, FW_PATTERN, FordFlags, get_platform_codes
 from opendbc.car.ford.fingerprints import FW_VERSIONS
+from opendbc.car.ford.carstate import CarState
 from opendbc.testing import fuzzy_test, parameterized
 
 Ecu = CarParams.Ecu
@@ -135,3 +137,32 @@ class TestFordFW(unittest.TestCase):
     live_fw[(0x760, None)] = {b"M1MC-2D053-XX\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"}
     candidates = FW_QUERY_CONFIG.match_fw_to_car_fuzzy(live_fw, '', {expected_fingerprint: offline_fw})
     assert len(candidates) == 0, "Should not match new model year hint"
+
+class TestFordFlags(unittest.TestCase):
+  def test_detected_flags_do_not_alias_platform_flags(self):
+    assert FordFlags.HAS_BSM & FordFlags.ALT_STEER_ANGLE == 0
+    assert FordFlags.HAS_BSM & FordFlags.CANFD == 0
+
+  def test_has_bsm_does_not_enable_alt_steer_angle_parser(self):
+    counter_steps = []
+
+    class FakeCANParser:
+      def __init__(self, *args, **kwargs):
+        pass
+
+      def set_counter_step(self, *args):
+        counter_steps.append(args)
+
+    CP = CarParams(carFingerprint=CAR.FORD_EXPLORER_MK6, flags=FordFlags.HAS_BSM.value)
+    CP.safetyConfigs = [CarParams.SafetyConfig()]
+
+    with patch("opendbc.car.ford.carstate.CANParser", FakeCANParser):
+      CarState.get_can_parsers(CP, None)
+
+    assert counter_steps == []
+
+    CP.flags = FordFlags.ALT_STEER_ANGLE.value
+    with patch("opendbc.car.ford.carstate.CANParser", FakeCANParser):
+      CarState.get_can_parsers(CP, None)
+
+    assert counter_steps == [("Yaw_Data_FD1", 5)]

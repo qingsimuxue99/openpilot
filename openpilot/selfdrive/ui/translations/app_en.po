@@ -542,6 +542,31 @@ msgstr "DOWNLOAD"
 msgid "Dashcam Mode"
 msgstr ""
 
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "Dashcam Player"
+msgstr "Dashcam Player"
+
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "Play"
+msgstr "Play"
+
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "Previous"
+msgstr "Previous"
+
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "Next"
+msgstr "Next"
+
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "No recordings"
+msgstr "No recordings"
+
+#: openpilot/selfdrive/ui/widgets/dashcam_player.py
+msgid "Decode failed"
+msgstr "Decode failed"
+
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Dashcam mode"
 msgstr ""
@@ -994,6 +1019,34 @@ msgstr ""
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "INSTALL"
 msgstr "INSTALL"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Extract SecOC Key"
+msgstr "Extract SecOC Key"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "EXTRACT"
+msgstr "EXTRACT"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Only use this on supported 2021-2023 Toyota vehicles. Set the car to IGNITION ON / Not Ready to Drive with the engine off, turn off A/C, and do not stay in this mode for more than 5 minutes. Before retrying, run the engine for 5 minutes. Continue?"
+msgstr "Only use this on supported 2021-2023 Toyota vehicles. Set the car to IGNITION ON / Not Ready to Drive with the engine off, turn off A/C, and do not stay in this mode for more than 5 minutes. Before retrying, run the engine for 5 minutes. Continue?"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "EXTRACTING"
+msgstr "EXTRACTING"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "TSK Key Extraction Result"
+msgstr "TSK Key Extraction Result"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Retry"
+msgstr "Retry"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Return"
+msgstr "Return"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "IP Address"
@@ -2483,3 +2536,171 @@ msgstr ""
 #: openpilot/selfdrive/ui/widgets/prime.py
 msgid "✓ SUBSCRIBED"
 msgstr "✓ SUBSCRIBED"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Guided Honda/Acura EPS diagnostics, dry run, and firmware write. Offroad only. Every dangerous action requires a separate confirmation."
+msgstr "Guided Honda/Acura EPS diagnostics, dry run, and firmware write. Offroad only. Every dangerous action requires a separate confirmation."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Flashing the wrong firmware can permanently damage the EPS and disable power steering. Keep the vehicle stationary with stable power throughout. Do not disconnect power, turn off the ignition, or leave this screen while an operation is running."
+msgstr "Flashing the wrong firmware can permanently damage the EPS and disable power steering. Keep the vehicle stationary with stable power throughout. Do not disconnect power, turn off the ignition, or leave this screen while an operation is running."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Confirm the vehicle is stationary with ignition ON, engine OFF, A/C off, OBD connected, and a stable power supply. The first operation only reads EPS diagnostics and does not write firmware."
+msgstr "Confirm the vehicle is stationary with ignition ON, engine OFF, A/C off, OBD connected, and a stable power supply. The first operation only reads EPS diagnostics and does not write firmware."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "The dry run validates the image and walks the EPS security/erase sequence, but aborts before the first mutating command. It does not write firmware."
+msgstr "The dry run validates the image and walks the EPS security/erase sequence, but aborts before the first mutating command. It does not write firmware."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "FINAL CONFIRMATION: The next operation erases and writes EPS firmware. If the image is wrong, the EPS may be permanently bricked. Do not touch the vehicle or disconnect power. Write the selected firmware now?"
+msgstr "FINAL CONFIRMATION: The next operation erases and writes EPS firmware. If the image is wrong, the EPS may be permanently bricked. Do not touch the vehicle or disconnect power. Write the selected firmware now?"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Completed successfully."
+msgstr "Completed successfully."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Operation failed. Review the details before retrying."
+msgstr "Operation failed. Review the details before retrying."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "START"
+msgstr "START"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "DIAGNOSING"
+msgstr "DIAGNOSING"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "DRY RUNNING"
+msgstr "DRY RUNNING"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "FLASHING"
+msgstr "FLASHING"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "I Understand"
+msgstr "I Understand"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Select EPS firmware"
+msgstr "Select EPS firmware"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "CAN bus 1 (recommended)"
+msgstr "CAN bus 1 (recommended)"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "CAN bus 0"
+msgstr "CAN bus 0"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Select EPS CAN bus"
+msgstr "Select EPS CAN bus"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Run diagnostic"
+msgstr "Run diagnostic"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Run dry run"
+msgstr "Run dry run"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "WRITE FIRMWARE"
+msgstr "WRITE FIRMWARE"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Continue to dry run"
+msgstr "Continue to dry run"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Retry diagnostic"
+msgstr "Retry diagnostic"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Continue"
+msgstr "Continue"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Retry dry run"
+msgstr "Retry dry run"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS Flash Result"
+msgstr "EPS Flash Result"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS flashing is only available while offroad."
+msgstr "EPS flashing is only available while offroad."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "An EPS operation is already running. Wait for it to finish."
+msgstr "An EPS operation is already running. Wait for it to finish."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS Firmware Flashing"
+msgstr "EPS Firmware Flashing"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Only Honda and Acura vehicles supported by this EPS tool should continue."
+msgstr "Only Honda and Acura vehicles supported by this EPS tool should continue."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "No reviewed EPS firmware images were found."
+msgstr "No reviewed EPS firmware images were found."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Select a reviewed EPS firmware image."
+msgstr "Select a reviewed EPS firmware image."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Select an EPS CAN bus."
+msgstr "Select an EPS CAN bus."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Run EPS Diagnostic"
+msgstr "Run EPS Diagnostic"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Firmware"
+msgstr "Firmware"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "CAN bus"
+msgstr "CAN bus"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Run EPS Dry Run"
+msgstr "Run EPS Dry Run"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Final EPS Write Confirmation"
+msgstr "Final EPS Write Confirmation"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS Diagnostic Result"
+msgstr "EPS Diagnostic Result"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS Dry Run Result"
+msgstr "EPS Dry Run Result"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "No reviewed firmware matches the detected EPS. UI flashing is blocked."
+msgstr "No reviewed firmware matches the detected EPS. UI flashing is blocked."
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Current EPS"
+msgstr "Current EPS"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "Not detected"
+msgstr "Not detected"
+
+#: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
+msgid "EPS flashing is only available on Honda and Acura vehicles."
+msgstr "EPS flashing is only available on Honda and Acura vehicles."

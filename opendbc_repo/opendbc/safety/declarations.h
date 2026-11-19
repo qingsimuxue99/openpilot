@@ -30,6 +30,7 @@
 #define SAFETY_FAW 26U
 #define SAFETY_BODY 27U
 #define SAFETY_HYUNDAI_CANFD 28U
+#define SAFETY_VOLKSWAGEN_MQBEVO 29U
 #define SAFETY_CHRYSLER_CUSW 30U
 #define SAFETY_PSA 31U
 #define SAFETY_RIVIAN 33U
@@ -331,6 +332,7 @@ extern CurvatureSteeringState curvature_state;
 
 // This flag allows AEB to be commanded from openpilot.
 #define ALT_EXP_ALLOW_AEB 16
+#define ALT_EXP_GM_REMAP_CANCEL_TO_DISTANCE 64
 
 extern int alternative_experience;
 
