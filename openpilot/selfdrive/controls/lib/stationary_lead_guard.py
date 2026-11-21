@@ -128,7 +128,14 @@ class StationaryLeadGuard:
       self.rejected += 1
       return {"present": False}
 
-    if vision is not None:
+    # 只有视觉确实参与了这次配对时才做互证。低速覆盖（potential_low_speed_lead）
+    # 产生的 lead 是 radar-only、modelProb=0，此时视觉 lead 的位置与本目标无关，
+    # 拿它去比会误杀真实静止前车。
+    try:
+      model_prob = float(lead.get("modelProb", 0.0) or 0.0)
+    except (TypeError, ValueError):
+      model_prob = 0.0
+    if vision is not None and model_prob > 0.4:
       try:
         vision_d = float(vision.x[0]) - RADAR_TO_CAMERA
         vision_y = -float(vision.y[0])
