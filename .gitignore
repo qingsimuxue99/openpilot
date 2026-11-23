@@ -149,3 +149,8 @@ opendbc_repo/opendbc/can/_can_native.cpp
 
 # uv 包安装缓存（约 150MB，/home 只有 100MB 故必须放 /data）
 .uv_cache/
+
+### 预编译标记文件（设置里「快速启动」开关生成，仅本机有效）
+### 存在即表示已编译过、开机跳过 build.py。绝不能进仓库，否则新设备
+### clone 后没有 .so 却跳过编译，会卡在 Native Params 不匹配的启动失败画面
+prebuilt
