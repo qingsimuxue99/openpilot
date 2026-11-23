@@ -14,21 +14,27 @@ USB3.__init__ 里的 libusb_reset_device()，把正在跑的模型打断；
 而"只读 VRAM"这条捷径会和推理的 bulk 传输抢带宽，实测会导致
 bulk IN 0x81 timeout，更严重时破坏内存（corrupted double-linked list → core dump）。
 
-定点换算
+数值编码
 --------
-AMD SMU metrics 表里温度/功率/活动率都是 Q10 定点（uint16 原始值），
-真实值 = (raw + 512) >> 10；AvgFanRpm / AvgFanPwm 不是 Q10，直接用原值。
-⚠️ 大佬那段 UI 代码是 `metrics.AvgTemperature[TEMP_HOTSPOT]` 直接赋值，
-   在他那套里没做 Q10 —— 照抄会显示成 41984°C 这种数，所以这里保留换算。
+不能想当然按 Q10 定点算：本机 SMU 14.0.2（Phoenix）的 metrics 表里，
+温度**直接就是 °C**、功率**直接就是 W**、频率**直接就是 MHz**、转速直接是 RPM。
+AMD 老平台才写 Q10（真实值 = raw / 1024）。所以统一走 smu_eng() 自适应：
+超过判定线才当 Q10 还原，否则原样用。
+
+⚠️ 血泪经验：这块表在**传输命令没真正生效**时，buffer 里是 palloc(zero=False)
+的随机显存残值。随机 uint16 除以 1024 有 93% 的概率落在 0~64 这个"看起来
+合理"的区间（所以曾经读到过 34W / 37°C 这种漂亮但完全虚假的数，且永不变化）。
+判断真假唯一的硬指标是 **MetricsCounter 必须逐次递增**。
 
 已知本机硬件特性
 ----------------
 这块是 APU（CPU+GPU 集成），未接独显：
-  * AverageSocketPower  = 0        ← 独显功率，无意义
-  * AvgApuSocketPower   = 有效值   ← 整个 SoC 封装功率，这才是要显示的"显卡功率"
-  * TEMP_EDGE / TEMP_HOTSPOT 部分机型未接，读回 0
-  * 可用温度槽位：TEMP_VR_MEM1 / TEMP_LIQUID0 / TEMP_LIQUID1 / TEMP_PLX
-所以温度取所有非零槽位，UI 侧按 EDGE → HOTSPOT → LIQUID0 优先挑。
+  * AverageSocketPower  = 有效值（整包功耗，33~40W 随负载变动）← 要显示的是它
+  * AvgApuSocketPower   = 本固件恒 0，不能用（老平台才是这个字段有效）
+  * TEMP_EDGE / TEMP_HOTSPOT / TEMP_MEM 全部有效（约 45~60°C，随负载变动）
+  * TEMP_LIQUID0 / LIQUID1 / PLX = 0（无液冷/无 PLX，不是坏值）
+  * AvgFanRpm / AvgFanPwm = 有效（风扇会随温度调整）
+  * AverageGfxclkFrequencyPostDs = 有效（约 770MHz）
 """
 from __future__ import annotations
 
@@ -45,6 +51,19 @@ def smuq10(value) -> int:
   return (int(value) + 512) >> 10
 
 
+def smu_eng(value, q10_above: int) -> int:
+  """把 SMU 表里的原始值还原成工程单位，自动兼容 Q10 定点 / 直接数值两种编码。
+
+  同一份 metrics 表在不同 PMFW 上编码不一样：本机（SMU 14.0.2 / Phoenix）
+  温度直接写 °C、功率直接写 W、频率直接写 MHz；而 AMD 老平台写 Q10 定点
+  （真实值 = raw / 1024）。判据：Q10 下 1 个工程单位 = 1024，所以正常读数
+  在 Q10 下必然 ≥1024；而直接编码的温度不会超过 200、功率不会超过 500。
+  超过判定线就按 Q10 还原，否则原样返回。
+  """
+  v = int(value)
+  return (v + 512) >> 10 if v > q10_above else v
+
+
 class EgpuMetricsReader:
   """在持有 eGPU 的进程内读取温度与功率。"""
 
@@ -59,6 +78,11 @@ class EgpuMetricsReader:
     self._temp_count = 0
     self._hwip = None
     self.last_error: str = ""
+    # SMU 命令的返回码（C2PMSG_82）。0 = 成功；非 0 = SMU 拒绝了该命令。
+    # 之前没读这个值，SMU 拒绝时完全静默，读到的只是冻结的旧缓冲区。
+    self.smu_status = None
+    # 实际使用的表号（排查用）
+    self.table_id = None
 
   # ---------- 内部 ----------
 
@@ -109,19 +133,53 @@ class EgpuMetricsReader:
       self.last_error = f"{type(e).__name__}: {e}"
       return False
 
-  def _read_table(self, timeout_ms: int = 200):
-    """读 metrics 表：发官方 SMU 消息刷新表，再从 VRAM 反序列化。"""
+  def _read_table(self, timeout_ms: int = 2000):
+    """读 metrics 表：发官方 SMU 消息刷新表，再从 VRAM 反序列化。
+
+    ⚠️⚠️ 表号必须用 TABLE_SMU_METRICS(=5)，不能用 SMU_TABLE_SMU_METRICS(=8)：
+       这是两套完全不同的常量。转移消息只认 PMFW 那套表号（5）；
+       传 8 时 SMU 照样回 "成功"(0)，但根本没往 DRAM 写任何东西，
+       缓冲区一直保持开机时那份快照 —— 这就是温度/功率永远不动的真正原因。
+    ⚠️ 必须带 read_back_arg=True 读回 SMU 响应码（C2PMSG_82）：
+       返回值 0=OK、171=传输中、255=失败。tinygrad 默认不读，失败时完全静默。
+    ⚠️ 不能只读 VRAM 不发命令，也不能在别的进程做：
+       前者会和推理的 bulk 传输抢带宽，把模型搞挂；后者连接口都 claim 不到。
+    """
     smu = self._dev.smu
     mod = smu.smu_mod
 
-    # ⚠️ 不能只读 VRAM 不发命令，也不能在别的进程做：
-    #    前者会和推理的 bulk 传输抢带宽，把模型搞挂；后者连接口都 claim 不到。
+    # PMFW 表号（转移消息专用）；老版本没有这个常量时退回通用表枚举
+    table_id = getattr(mod, "TABLE_SMU_METRICS", None)
+    if table_id is None:
+      table_id = getattr(mod, "SMU_TABLE_SMU_METRICS", 0)
+    self.table_id = table_id
+
+    pending = getattr(mod, "TABLE_TRANSFER_PENDING", 171)
+    failed = getattr(mod, "TABLE_TRANSFER_FAILED", 255)
+
     if self._hwip in ((13, 0, 6), (13, 0, 12), (13, 0, 15)):
-      smu._send_msg(mod.PPSMC_MSG_GetMetricsTable, mod.SMU_TABLE_SMU_METRICS,
-                    timeout=timeout_ms)
+      msg = mod.PPSMC_MSG_GetMetricsTable
     else:
-      smu._send_msg(mod.PPSMC_MSG_TransferTableSmu2Dram, mod.SMU_TABLE_SMU_METRICS,
-                    timeout=timeout_ms)
+      msg = mod.PPSMC_MSG_TransferTableSmu2Dram
+
+    status = None
+    try:
+      # 171 = SMU 还在传输中，等一下再问，最多 5 次
+      for _ in range(5):
+        status = smu._send_msg(msg, table_id, read_back_arg=True, timeout=timeout_ms)
+        if status != pending:
+          break
+        time.sleep(0.005)
+    except Exception as e:
+      self.smu_status = -1
+      self.last_error = f"send_msg: {type(e).__name__}: {e}"
+      return None
+
+    self.smu_status = -1 if status is None else status
+    if status == failed:
+      self.last_error = f"transfer failed, table_id={table_id}"
+      return None
+
     raw = bytearray(self._dev.vram.view(smu.driver_table_paddr,
                                         ctypes.sizeof(self._table_t))[:])
     return self._table_t.from_buffer(raw)
@@ -133,7 +191,10 @@ class EgpuMetricsReader:
     if not self._ensure():
       return None
     try:
-      m = self._read_table().SmuMetrics
+      table = self._read_table()
+      if table is None:
+        return None
+      m = table.SmuMetrics
 
       # --- 温度：遍历官方槽位，跳过未接的（值为 0）---
       temps: dict[str, int] = {}
@@ -144,21 +205,27 @@ class EgpuMetricsReader:
           raw = m.AvgTemperature[k]
           if raw == 0:
             continue
-          temps[name] = smuq10(raw)
+          temps[name] = smu_eng(raw, 200)
       except Exception:
         pass
 
-      # --- 功率：这颗是 APU，AvgApuSocketPower 才是封装功率 ---
-      def _safe(v, lo, hi):
+      # --- 功率 ---
+      def _safe(name, q10_above, lo, hi):
         try:
-          x = smuq10(v)
+          x = smu_eng(getattr(m, name, 0), q10_above)
         except Exception:
           return None
         return x if lo <= x <= hi else None
 
-      power = _safe(getattr(m, "AvgApuSocketPower", 0), 0, 1000)
-      power_dgpu = _safe(getattr(m, "AverageSocketPower", 0), 0, 1000)
-      activity = _safe(getattr(m, "AverageGfxActivity", 0), 0, 100)
+      # 本机（Phoenix APU，SMU 14.0.2）实测：AverageSocketPower 才是整包功耗
+      # （33~34W，随负载变动）；AvgApuSocketPower 在本固件里恒为 0，不能用。
+      power = _safe("AverageSocketPower", 500, 1, 500)
+      if power is None:
+        power = _safe("AvgApuSocketPower", 500, 1, 500)
+      power_dgpu = _safe("AvgApuSocketPower", 500, 1, 500)
+      activity = _safe("AverageGfxActivity", 200, 0, 100)
+      fan_rpm = _safe("AvgFanRpm", 6000, 1, 6000)
+      fan_pwm = _safe("AvgFanPwm", 200, 0, 255)
 
       # 诊断钩子：touch /tmp/egpu_dump_raw 后，下一次采样把整张表的**原始值**
       # 全量写到 /tmp/egpu_raw_dump.txt。用来核对哪些传感器真的有数据、
@@ -166,11 +233,12 @@ class EgpuMetricsReader:
       try:
         if os.path.exists("/tmp/egpu_dump_raw"):
           os.remove("/tmp/egpu_dump_raw")
-          lines = [f"hwip={self._hwip} table={self._table_t.__name__}"]
+          lines = [f"hwip={self._hwip} table={self._table_t.__name__} table_id={self.table_id} "
+                   f"smu_status={self.smu_status} last_error={self.last_error!r}"]
           for k, name in sorted(self._temp_index.items()):
             if k < self._temp_count:
               raw = m.AvgTemperature[k]
-              lines.append(f"  TEMP[{k:2d}] {name:18s} raw={raw:6d} q10={(raw + 512) >> 10}")
+              lines.append(f"  TEMP[{k:2d}] {name:18s} raw={raw:6d} eng={smu_eng(raw, 200)}")
           for f in ("AverageSocketPower", "AvgApuSocketPower", "AverageTotalBoardPower",
                     "AverageGfxActivity", "AverageUclkActivity", "AverageVcn0ActivityPercentage",
                     "AverageGfxclkFrequencyPostDs", "AverageMemclkFrequencyPostDs",
@@ -180,6 +248,8 @@ class EgpuMetricsReader:
               lines.append(f"  {f:32s} raw={getattr(m, f)}")
             except Exception as _fe:
               lines.append(f"  {f:32s} ERR {type(_fe).__name__}")
+          lines.append(f"  ==> 最终 UI 取值: temp={temps} power={power} activity={activity} "
+                       f"fan_rpm={fan_rpm} fan_pwm={fan_pwm}")
           with open("/tmp/egpu_raw_dump.txt", "w", encoding="utf-8") as _fh:
             _fh.write("\n".join(lines) + "\n")
       except Exception:
@@ -192,8 +262,8 @@ class EgpuMetricsReader:
         "power": power,            # APU 封装功率（本机实际有效值）
         "power_dgpu": power_dgpu,  # 独显功率（本机为 0）
         "gfx_activity": activity,
-        "fan_rpm": getattr(m, "AvgFanRpm", None),
-        "fan_pwm": getattr(m, "AvgFanPwm", None),
+        "fan_rpm": fan_rpm,
+        "fan_pwm": fan_pwm,
       }
     except Exception as e:
       self.last_error = f"{type(e).__name__}: {e}"

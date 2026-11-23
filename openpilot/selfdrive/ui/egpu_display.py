@@ -2,25 +2,25 @@
 
 大屏和小屏共用这一份阈值，避免两边各写一套导致数值漂移。
 
-阈值依据（这块卡的实际硬件情况，不是拍脑袋）：
+阈值依据（2026-11-23 用**真实活数据**重新标定；旧版按 34W/37°C 定的全套作废）：
   * 平台：AMD Phoenix 系 APU（SMU metrics HWIP = 14.0.2），核心 Tjmax = 100°C，
     默认 TDP 28W，cTDP 最高档一般到 45~54W。
-  * 实测基线：跑 openpilot 模型时恒为 TEMP_LIQUID0 = 37°C、AvgApuSocketPower = 34W。
-    也就是说 34W / 37°C 是「正常工作态」，不是高负载，告警线必须明显高于它。
-  * 温度用的是冷板（TEMP_LIQUID0），不是核心结温 —— 冷板普遍比核心低 15~25°C。
-    冷板 60°C 大致对应核心 80~85°C，已经踩到降频区，所以定 60°C 为过热线；
-    定到 85°C 那种核心告警温度就永远触发不了了。
-  * 功率 34W 已在默认 TDP 之上（正常 boost）。50W 说明明显超出常态负载，
-    60W 说明持续跑在 cTDP 上限，属于需要提醒的状态。
+  * 实测基线（跑 openpilot 大模型、坞站风扇约 1600RPM 时）：
+    TEMP_EDGE / TEMP_HOTSPOT / TEMP_MEM ≈ 51~59°C，AverageSocketPower ≈ 33~40W。
+    这才是「正常工作态」，属于青蓝档，绝不能被判成告警。
+  * 温度取的是核心 EDGE（die 边缘），与 Tjmax 100°C 同一参考系。
+    75°C 说明已经明显升温（正常巡航很少到），88°C 接近降频区，定为过热线。
+  * 功率常态 33~40W（默认 TDP 之上小幅 boost）。45W 说明持续大负载、
+    52W 已贴近 cTDP 上限，定为过热线。
 """
 
 import pyray as rl
 
-# 分档阈值：温度单位 °C（冷板），功率单位 W（整包封装）
-TEMP_WARN_C = 50
-TEMP_HOT_C = 60
-POWER_WARN_W = 50
-POWER_HOT_W = 60
+# 分档阈值：温度单位 °C（核心 EDGE），功率单位 W（整包封装）
+TEMP_WARN_C = 75
+TEMP_HOT_C = 88
+POWER_WARN_W = 45
+POWER_HOT_W = 52
 
 # 正常档 = 用户指定的青蓝色
 NORMAL_COLOR = rl.Color(64, 188, 255, 255)
