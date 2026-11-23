@@ -718,6 +718,20 @@ struct PeripheralState {
   }
 }
 
+struct ChestnutGpuState {
+  tempC @0 :Float32;
+  memoryTempC @1 :Float32;
+  powerDrawW @2 :Float32;
+  powerLimitW @3 :Float32;
+  gpuUsagePercent @4 :UInt8;
+  gpuClockMhz @5 :UInt16;
+  fanSpeedRpm @6 :UInt16;
+  pcieLtssm @7 :UInt8;
+  supplyVoltage @8 :UInt16;
+  supplyCurrent @9 :Int16;
+  supplyFault @10 :Bool;
+}
+
 struct RadarState @0x9a185389d6fdd05f {
   mdMonoTime @6 :UInt64;
   carStateMonoTime @11 :UInt64;
@@ -2744,6 +2758,7 @@ struct Event {
     navRouteNavd @125 :NavRoute;
     navInstructionCarrot @126 :NavInstruction;
     customReservedRawData1 @154 :Data;
+    chestnutGpuState @155 :ChestnutGpuState;
 
     # DO change the name of the field and struct
     # DON'T change the ID (e.g. @107)

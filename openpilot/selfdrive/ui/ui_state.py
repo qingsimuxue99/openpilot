@@ -71,6 +71,7 @@ class UIState:
         "lateralPlan",
         "customReservedRawData0",
         "customReservedRawData1",
+        "chestnutGpuState",
       ]
     )
 
@@ -122,6 +123,9 @@ class UIState:
     self.usbgpu_active: bool = False
     self.usbgpu_startup_failed: bool = False
     self.jetlink_badge = None
+    # eGPU 温度/功率：worker 采集后写到文件，这里读。
+    # 结构: {'temps': {...}, 'power': int|None, 'gfx_activity': int|None}
+    self.egpu_metrics: dict | None = None
 
     self.update_params()
 
@@ -180,6 +184,34 @@ class UIState:
     self.recording_audio = self._record_audio_param and self.started
     self.is_metric = realtime_params.is_metric
     self.always_on_dm = realtime_params.always_on_dm
+
+    # eGPU 温度/功率：复刻大佬 chestnut 方案 —— GPU 侧（precompiled_worker）
+    # 读 SMU 后直接发 chestnutGpuState 消息，这里订阅，不再落盘轮询。
+    # 转成渲染层原本就在用的 dict 结构，渲染代码无需改动。
+    # ⚠️ 只看 updated/valid，不看 alive：这个服务是低频采样 + 每帧重发，
+    # SubMaster 的 alive 判定按声明频率算，很容易误判成"掉线"，
+    # 一旦按 alive 清空，UI 就会一闪一闪。
+    if self.sm.updated["chestnutGpuState"]:
+      if self.sm.valid["chestnutGpuState"]:
+        e = self.sm["chestnutGpuState"]
+        temps: dict[str, int] = {}
+        if e.tempC > 0:
+          # worker 已按 EDGE -> HOTSPOT -> LIQUID0 挑好，这里放在 EDGE 供渲染层取
+          temps["TEMP_EDGE"] = int(round(e.tempC))
+        if e.memoryTempC > 0:
+          temps["TEMP_VR_MEM1"] = int(round(e.memoryTempC))
+        power = int(round(e.powerDrawW)) if e.powerDrawW > 0 else None
+        self.egpu_metrics = {
+          "ts": time.monotonic(),
+          "temps": temps,
+          "power": power,
+          "power_dgpu": power,
+          "gfx_activity": int(e.gpuUsagePercent),
+          "fan_rpm": int(e.fanSpeedRpm),
+        }
+      else:
+        # worker 明确报告采集失败（比如 SMU 超时），才清空
+        self.egpu_metrics = None
 
   def _update_status(self) -> None:
     if self.started and self.sm.updated["selfdriveState"]:
@@ -240,6 +272,7 @@ class UIState:
     self.usbgpu_active = self.params.get_bool("UsbGpuActive")
     self.usbgpu_startup_failed = self.params.get_bool("UsbGpuStartupFailed")
     self.usbgpu_recovery_badge = recovery_badge(read_egpu_recovery())
+    # eGPU 温度/功率改为订阅 chestnutGpuState（见 _update_state），这里不再读文件。
     from openpilot.common.jetlink_status import badge
     self.jetlink_badge = badge()
 

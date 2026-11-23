@@ -13,6 +13,7 @@ from openpilot.selfdrive.carrot.deceleration_source import (
 # from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar # 아이콘에 토크 적용: 토크바 미사용
 from openpilot.selfdrive.ui.mici.onroad import blend_colors
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+from openpilot.selfdrive.ui.egpu_display import egpu_stat_colors
 from openpilot.system.hardware.usbgpu import usbgpu_badge_state
 from openpilot.selfdrive.ui.big_model_badge import progress_info
 from openpilot.system.ui.lib.application import gui_app, FontWeight
@@ -30,6 +31,8 @@ from opendbc.car import ACCELERATION_DUE_TO_GRAVITY
 EventName = log.OnroadEvent.EventName
 
 # Constants
+# eGPU 铭牌第三行的阴影。主字与柔光颜色按温度/功率分档，见 egpu_display.py
+EGPU_STAT_SHADOW = rl.Color(0, 0, 0, 150)
 SET_SPEED_NA = 255
 KM_TO_MILE = 0.621371
 CRUISE_DISABLED_CHAR = '–'
@@ -323,7 +326,6 @@ class HudRenderer(Widget):
 
     self._draw_egpu_badge(rect)
 
-
   def _draw_egpu_badge(self, rect: rl.Rectangle) -> None:
     # Keep runtime state visible while the shared USB hub re-enumerates; a
     # transient missing sysfs sample must not hide loading or failure details.
@@ -372,6 +374,29 @@ class HudRenderer(Widget):
         "compile_pending": "待重启", "not_compiled": "待编译", "ready": "就绪",
       }.get(state, "")
 
+    # eGPU 温度/功率（第三行）。数据来自 worker 采集的 SMU 指标；
+    # 采集不可用时 metrics 为 None，这一行就不画。
+    metrics = getattr(ui_state, 'egpu_metrics', None)
+    stat_line = None
+    if metrics:
+      temps = metrics.get('temps') or {}
+      # 核心边缘温度优先（GPU 核心实际温度）；没有就用热点，再退到冷板
+      temp = temps.get('TEMP_EDGE')
+      if temp is None:
+        temp = temps.get('TEMP_HOTSPOT')
+      if temp is None:
+        temp = temps.get('TEMP_LIQUID0')
+      # 独显功率优先（dGPU 才是显卡）；没独显时用 APU 封装功率
+      power = metrics.get('power_dgpu') or metrics.get('power')
+      # 顺序按用户要求：功率在前、温度在后
+      parts = []
+      if power is not None:
+        parts.append(f"{power}W")
+      if temp is not None:
+        parts.append(f"{temp}°C")
+      if parts:
+        stat_line = " ".join(parts)
+
     # 主字或副字含中文时必须用带 CJK 字形的 DISPLAY 字体，否则会画成乱码。
     font = gui_app.font(FontWeight.DISPLAY) if not (text.isascii() and sub.isascii()) else self._font_semi_bold
 
@@ -379,12 +404,16 @@ class HudRenderer(Widget):
     # 造型、配色、右下角位置不变；宽度按最长文字自适应，长文案不裁字
     main_size, sub_size = 36, 26
     icon_box, pad_right = 108, 20
+    stat_size = 22
     text_w = max(measure_text_cached(font, text, main_size).x,
-                 measure_text_cached(font, sub, sub_size).x)
+                  measure_text_cached(font, sub, sub_size).x)
+    if stat_line:
+      text_w = max(text_w, measure_text_cached(self._font_semi_bold, stat_line, stat_size).x)
     # 固定宽度 255 = 图标区 108 + 最长副字（"下载 100%" ≈127）+ 右边距 20。
     # 外部 badge 文案长度不可控，命中更长时自动加宽，绝不裁字。
     card_w = max(255, icon_box + text_w + pad_right)
-    card_h = 108
+    # 有温度/功率行时卡片加高一行，容纳第三行文字。
+    card_h = 144 if stat_line else 108
     margin = 20
     card_x = rect.x + rect.width - card_w - margin
     card_y = rect.y + rect.height - card_h - margin
@@ -435,8 +464,23 @@ class HudRenderer(Widget):
     text_cx = card_x + (icon_box + (card_w - pad_right)) / 2
     main_w = measure_text_cached(font, text, main_size).x
     sub_w = measure_text_cached(font, sub, sub_size).x
-    rl.draw_text_ex(font, text, rl.Vector2(text_cx - main_w / 2, card_y + 16), main_size, 0, color)
-    rl.draw_text_ex(font, sub, rl.Vector2(text_cx - sub_w / 2, card_y + 66), sub_size, 0, color)
+    if stat_line:
+      # 三行：主字 16 / 副字 62 / 温度功率 104，整体在卡片内居中
+      rl.draw_text_ex(font, text, rl.Vector2(text_cx - main_w / 2, card_y + 14), main_size, 0, color)
+      rl.draw_text_ex(font, sub, rl.Vector2(text_cx - sub_w / 2, card_y + 60), sub_size, 0, color)
+      # 发光用同字号的 8 方向同心描边（放大字号会累积字位偏移，边缘多出半个字形）。
+      # 颜色按温度/功率分档：正常青蓝 / 偏高琥珀 / 过高红，阈值见 egpu_display.py。
+      # y 按 center_bottom 语义反算（draw_y = y + 6 - 字高），字顶仍是 card_y + 104。
+      stat_h = measure_text_cached(self._font_semi_bold, stat_line, stat_size).y
+      stat_color, stat_glow = egpu_stat_colors(temp, power)
+      draw_text_ui_style(stat_line, text_cx, card_y + 104 + stat_h - 6, stat_size,
+                         stat_color, font=self._font_semi_bold,
+                         border_width=3.0, border_color=stat_glow,
+                         shadow_offset=2.0, shadow_color=EGPU_STAT_SHADOW,
+                         align='center_bottom')
+    else:
+      rl.draw_text_ex(font, text, rl.Vector2(text_cx - main_w / 2, card_y + 16), main_size, 0, color)
+      rl.draw_text_ex(font, sub, rl.Vector2(text_cx - sub_w / 2, card_y + 66), sub_size, 0, color)
 
   def _update_cruise_speed_animation(self, cruise_text: str) -> None:
     if self._cruise_speed_text_last == cruise_text:

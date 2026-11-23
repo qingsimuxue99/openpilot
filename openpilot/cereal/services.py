@@ -35,6 +35,7 @@ _services: dict[str, tuple] = {
   "temperatureSensor": (True, 2., 200),
   "gpsNMEA": (True, 9.),
   "deviceState": (True, 2., 1),
+  "chestnutGpuState": (False, 10.),  # eGPU(GPU 侧 SMU) 遥测，不写盘
   "touch": (True, 20., 1),
   "can": (True, 100., 2053, QueueSize.BIG),  # decimation gives ~3 msgs in a full segment
   "controlsState": (True, 100., 10, QueueSize.MEDIUM),

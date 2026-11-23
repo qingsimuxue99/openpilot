@@ -764,6 +764,15 @@ function launch {
     echo "Native Params still do not match this checkout; not starting manager."
     show_startup_failure "Native Params do not match this checkout"
   fi
+  # eGPU 走 USB4/OCuLink，内核的 USB4 端口电源管理会反复尝试关闭端口
+  # （dmesg: "usb usb4-port1: cannot disable (err = -32)"），每次关闭都会切断
+  # eGPU 的 USB 隧道链路，表现为 eGPU 从 lsusb 里整个消失、openpilot 回落到
+  # 内部模型。把 usb4 端口和 xhci 控制器的 autosuspend 关掉来避免。
+  # 这是运行时设置，重启会丢，所以在开机环境里固化。
+  for _usb_p in /sys/bus/usb/devices/4-0:1.0/usb4-port1/power/control \
+                /sys/bus/platform/devices/*xhci*/power/control; do
+    [ -f "$_usb_p" ] && echo on > "$_usb_p" 2>/dev/null
+  done
   start_big_model_update
   if ! run_startup_command start_manager; then
     show_startup_failure "Manager failed to start"

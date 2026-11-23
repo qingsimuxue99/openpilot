@@ -113,6 +113,15 @@ def main():
       raise ValueError('precompiled checkpoint mismatch')
     run_model = jits['run_model'][(width, height)]
     device = jits['input_devices']['model']
+  # eGPU 温度/功率采集（复刻大佬 chestnut 方案）：在本进程内读 SMU，
+  # 通过 cereal 消息 chestnutGpuState 直接发给 UI，不再落盘轮询。
+  # 复用已创建的 Device 实例，不重新 open USB 设备。
+  from openpilot.selfdrive.modeld.egpu_metrics import EgpuMetricsReader, SAMPLE_EVERY_N
+  import openpilot.cereal.messaging as _egpu_messaging
+  _egpu_metrics = EgpuMetricsReader('AMD', device_obj=Device[device])
+  _egpu_pm = _egpu_messaging.PubMaster(['chestnutGpuState'])
+  _egpu_frame = 0
+  _egpu_data = None
   if Device[device].arch != manifest['gpu_arch']:
     raise ValueError('precompiled GPU architecture mismatch')
   if generic:
@@ -188,6 +197,24 @@ def main():
         control.write(b'1\n')
         control.flush()
         progress.mark('idle')
+        # 推理刚结束，SMU 已释放：这是唯一能读通 SMU 的窗口。
+        # 低频采样，避免干扰推理调度；采集失败只写 stderr，绝不影响推理。
+        # ⚠️ 绝不能 print 到 stdout —— stdout 是给父进程的 control pipe，
+        #    混入文本会破坏帧协议，modeld 会判成 worker 出错。
+        _egpu_frame += 1
+        # 采样低频（真读 SMU 有代价），发送每帧都做 —— 复刻大佬 modeld 的写法：
+        # 消息按固定频率持续发，UI 才能正常判活并平滑刷新，不会一闪一闪。
+        if _egpu_frame % SAMPLE_EVERY_N == 0:
+          try:
+            _egpu_data = _egpu_metrics.read()
+          except Exception as _e:
+            print('[EGPU-METRICS] read error:', type(_e).__name__, _e,
+                  file=sys.stderr, flush=True)
+        try:
+          EgpuMetricsReader.publish(_egpu_pm, _egpu_data)
+        except Exception:
+          # 遥测发不出去绝不能影响推理
+          pass
         # Timings include transfers/synchronization; these are not pure GPU
         # kernel durations. Keep the pipe protocol and the compiled graph intact.
         diagnostics.record(context={'gpu_arch': manifest['gpu_arch'], 'format': manifest['format'],
