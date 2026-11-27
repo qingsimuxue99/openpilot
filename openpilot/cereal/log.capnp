@@ -732,6 +732,20 @@ struct ChestnutGpuState {
   supplyFault @10 :Bool;
 }
 
+# carrot: 车道居中修正器状态（UI 左下角状态条）
+#   offsetCm  : 车辆相对车道几何中心的偏移（cm，左正右负）
+#   marginM   : 车身外缘到同侧车道线的距离（m）
+#               正 = 还剩多少；负 = 已越过线多少（不再 clamp 到 0）
+#   danger    : 危险度 = |offset| / limit，1.0 = 轮胎压线
+#   state     : 0=不可判 1=待命 2=修正中 3=压线
+struct LaneCenterState {
+  offsetCm @0 :Int16;
+  marginM @1 :Float32;
+  danger @2 :Float32;
+  state @3 :UInt8;
+  engaged @4 :Bool;
+}
+
 struct RadarState @0x9a185389d6fdd05f {
   mdMonoTime @6 :UInt64;
   carStateMonoTime @11 :UInt64;
@@ -2759,6 +2773,7 @@ struct Event {
     navInstructionCarrot @126 :NavInstruction;
     customReservedRawData1 @154 :Data;
     chestnutGpuState @155 :ChestnutGpuState;
+    laneCenterState @156 :LaneCenterState;
 
     # DO change the name of the field and struct
     # DON'T change the ID (e.g. @107)

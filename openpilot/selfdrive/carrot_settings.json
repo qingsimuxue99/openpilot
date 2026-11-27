@@ -94,7 +94,23 @@
               "zh": "居中校正",
               "params": [
                 "PathOffset",
-                "CameraYawTrimDeg"
+                "CameraYawTrimDeg",
+                "LatCenterGain",
+                "LatCenterTauMs",
+                "LatCenterFixTimeS",
+                "LatCenterMaxAccel",
+                "LatCenterMarginCm",
+                "LatCenterMarginPct",
+                "LatCenterMaxKappa",
+                "LatCenterRateLimit",
+                "LatCenterMinWidthCm",
+                "LatCenterMaxWidthCm",
+                "LatCenterMinProb",
+                "LatCenterMaxStd",
+                "LatCenterMinSpeed",
+                "LatCenterSign",
+                "LatCenterModelAgreeM",
+                "LatCenterAgreeDistM"
               ]
             },
             {
@@ -420,7 +436,8 @@
             "ShowLaneInfo",
             "ShowRadarInfo",
             "ShowRouteInfo",
-            "ShowPlotMode"
+            "ShowPlotMode",
+            "ShowLaneCenter"
           ]
         },
         {

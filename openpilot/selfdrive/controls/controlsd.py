@@ -21,6 +21,7 @@ from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature, get_l
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl, MIN_LATERAL_CONTROL_SPEED
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
+from openpilot.selfdrive.controls.lib.lane_center_estim import LaneCenterEstimator
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
@@ -68,7 +69,7 @@ class Controls:
                                    'liveCalibration', 'livePose', 'longitudinalPlan', 'carState', 'carOutput',
                                    'carrotMan', 'lateralPlan', 'radarState',
                                    'driverMonitoringState', 'onroadEvents', 'driverAssistance'], poll='selfdriveState')
-    self.pm = messaging.PubMaster(['carControl', 'controlsState'])
+    self.pm = messaging.PubMaster(['carControl', 'controlsState', 'laneCenterState'])
 
     self.steer_limited_by_safety = False
     self.curvature = 0.0
@@ -104,6 +105,48 @@ class Controls:
     elif self.CP.lateralTuning.which() == 'torque':
       self.LaC = LatControlTorque(self.CP, self.CI)
     self.carrot_controls = CarrotControls(self.CP)
+    # 车道宽度自适应回中修正器（默认关闭：LatCenterGain=0 ⇒ 输出恒为 0，行为不变）
+    self.center_estim = LaneCenterEstimator()
+
+  def _publish_lane_center_state(self):
+    """把修正器的状态发给 UI（左下角状态条）。
+
+    状态枚举（与 UI 端一致）：
+      0 = 不可判（车道线不可信 / 门控挡掉）
+      1 = 待命（数据可信，但没在修正）
+      2 = 修正中（正在把车拉回车道中心）
+      3 = 接近压线（danger ≥ 1，轮胎快压线了）
+    """
+    est = self.center_estim
+    if est is None:
+      return
+    # UI 显示用 display_valid（宽松门限）；修正仍用 est.valid（严格门限）
+    if not est.display_valid:
+      st = 0
+    elif est.danger >= 1.0:
+      st = 3
+    elif est.engaged:
+      st = 2
+    else:
+      st = 1
+
+    # off 是「车相对车道中心的偏移，左为正」（米），UI 要显示 cm
+    offset_cm = int(round(est.off * 100.0))
+    # 车身外缘到「同侧车道线」的剩余距离（m）：
+    #   limit = 车道半宽 - 0.9（0.9 = 车身半宽，伊兰特车宽约 1.8m）
+    #   limit - |off| 就是车身外缘离那条线的间隙
+    #   ★ 允许负值：负 = 已越过线多少米。
+    #     旧版 max(0.0, …) 把这个信息丢掉了 —— 压线时永远显示 0.00m，看不出越了多少。
+    margin_m = float(est.limit - abs(est.off))
+
+    msg = messaging.new_message('laneCenterState')
+    lc = msg.laneCenterState
+    lc.offsetCm = offset_cm
+    lc.marginM = margin_m
+    lc.danger = float(est.danger)
+    lc.state = st
+    lc.engaged = bool(est.engaged)
+    self.pm.send('laneCenterState', msg)
 
   def update(self):
     self.sm.update(15)
@@ -224,6 +267,20 @@ class Controls:
         new_desired_curvature = smooth_value(curvature, self.desired_curvature, lat_smooth_seconds)
     else:      
       new_desired_curvature = smooth_value(model_v2.action.desiredCurvature, self.desired_curvature, 0.1)
+
+    # ---- 车道宽度自适应回中修正（慢慢过渡，默认关闭 LatCenterGain=0）----
+    # 修正量叠加在「模型曲率」或「车道线 MPC 曲率」之上，两种模式都生效；
+    # 内部有中值+低通两级估计、速度前馈预测、滞回死区、变化率限幅与曲率/加速度双限幅，
+    # 且 clip_curvature 的 ISO jerk 限制再兜一层。
+    if self.center_estim is not None:
+      lane_change_active = (model_v2.meta.desire != log.Desire.none) or \
+                           (model_v2.meta.laneChangeState != LaneChangeState.off)
+      kappa_center = self.center_estim.update(model_v2, CS.vEgo,
+                                               lane_change_active=lane_change_active,
+                                               active=CC.latActive)
+      if CC.latActive:
+        new_desired_curvature = new_desired_curvature + kappa_center
+      self._publish_lane_center_state()
 
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
 

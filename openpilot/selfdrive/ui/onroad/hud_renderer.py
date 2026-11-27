@@ -1,3 +1,4 @@
+import math
 import time
 import pyray as rl
 from dataclasses import dataclass
@@ -210,6 +211,7 @@ class HudRenderer(Widget):
 
     self._hud_params_next_refresh_time = 0.0
     self._show_device_state = 0
+    self._show_lane_center = 0
     self._show_date_time = 0
     self._show_tpms = 1
     self._show_plot_mode = 0
@@ -245,6 +247,10 @@ class HudRenderer(Widget):
     self._show_tpms = show_tpms
     self._show_plot_mode = show_plot_mode
     self._longitudinal_personality = longitudinal_personality
+
+    # 车道居中状态条开关（独立 try：params 有键白名单，
+    # 未注册的键会抛 UnknownKeyName，不能牵连上面那批参数）
+    self._show_lane_center = self._read_lane_center_switch()
     self._hud_params_next_refresh_time = now if personality_read_failed else now + HUD_PARAM_REFRESH_INTERVAL
 
   def _update_state(self) -> None:
@@ -1134,6 +1140,216 @@ class HudRenderer(Widget):
         line_thickness=2,
       )
 
+  def _read_lane_center_switch(self) -> int:
+    """读「显示车道居中状态条」开关。
+
+    这台设备的 venv 缺构建依赖，params_pyx.so 无法重编，
+    所以新键在 params 白名单里注册了也读不了（get_int 会抛 UnknownKeyName）。
+    ⇒ 走三级降级：params/d 文件 → carrot_state 持久化 → catalog 默认值(0)。
+    """
+    # 1) params/d 目录（如果这台设备的 params 服务认这个键）
+    try:
+      with open("/data/params/d/ShowLaneCenter", encoding="utf-8") as f:
+        txt = f.read().strip()
+      if txt:
+        return int(float(txt))
+    except Exception:
+      pass
+
+    # 2) carrot_state 持久化（开机不被清理）
+    try:
+      with open("/data/carrot_state/lat_center_params.json", encoding="utf-8") as f:
+        import json
+        val = json.load(f).get("ShowLaneCenter")
+      if val is not None:
+        return int(float(val))
+    except Exception:
+      pass
+
+    # 3) Params API（能认这个键的设备走这里）
+    try:
+      return int(ui_state.params.get_int("ShowLaneCenter"))
+    except Exception:
+      pass
+
+    # 4) 默认关闭
+    return 0
+
+  def _draw_lane_center_bar(self, bx: int, by: int):
+    """车道居中修正器状态条（画在设备状态框上方）。
+
+    布局（285×34，白描边无底色，整条一个状态色）：
+      [方向盘图标] 左偏 65 cm  ● 修正中  0.08m
+    颜色：待命=淡蓝 / 修正中=翡翠绿 / 接近压线=橙 / 不可判=纯白
+    """
+    if self._show_lane_center <= 0:
+      return
+
+    sm = ui_state.sm
+    if not sm.alive.get("laneCenterState", False):
+      return
+    msg = sm["laneCenterState"]
+
+    state = int(msg.state)
+    if state == 2:      # 修正中
+      color = rl.Color(46, 204, 113, 255)    # 翡翠绿 #2ECC71
+    elif state == 3:    # 接近压线
+      color = rl.Color(239, 159, 39, 255)    # 橙 #EF9F27
+    elif state == 1:    # 待命
+      color = rl.Color(133, 183, 235, 255)   # 淡蓝 #85B7EB
+    else:               # 不可判
+      color = rl.Color(255, 255, 255, 255)   # 纯白
+
+    # ★ 尺寸按设备原生比例：CPU 卡是「标签 25px / 数值 40px」，
+    #   这里对应用「状态词 18px / 偏移数值 30px / 单位 17px / 米数 16px」，
+    #   否则在 6 寸屏上小到看不清（实拍图教训）。
+    bar_w = 475      # 与下方设备状态黑框同宽同左边缘（都是 bx-120 起、475 宽）
+    bar_h = 56
+    x0 = int(bx) - 120
+    y0 = int(by) - 270 - bar_h - 8     # 黑框顶上方 8px
+
+    # 白色描边框，无底色（完全透出路面画面）
+    # ★ 药丸形：roundness 在 raylib 里是「相对 min(宽,高) 的比例」，
+    #   0.5 × 56 = 28 = bar_h/2 ⇒ 两端是完整半圆，即标准胶囊/药丸。
+    #   原来 10/bar_h≈0.179（半径仅 10px）只是普通小圆角。
+    #   半径 28px 的半圆用 12 段会有明显多边形棱角 ⇒ 提到 28 段。
+    self._draw_round_box(x0, y0, bar_w, bar_h, rl.Color(0, 0, 0, 0),
+                          line_color=rl.WHITE,
+                          roundness=0.5,
+                          segments=28,
+                          line_thickness=2)
+
+    # ---- 方向盘图标：两条车道线 + 中间方向盘（随状态色）----
+    # ★ pyray 签名：draw_line 只有 5 参（无线宽）、draw_circle 实心、
+    #   draw_circle_lines 空心、draw_line_ex(Vector2, Vector2, width, color) 才有线宽。
+    #   坐标一律 int()。
+    ix = int(x0) + 10
+    iy = int(y0) + 28
+    # ★ 方向盘图标 = 两条车道线 + 方向盘（粗线圆 + 轮毂 + 两根辐条）
+    #   draw_ring 签名（实测）：(center, radius, thickness, startAngle, endAngle, ?, color)
+    #   用它画粗线空心圆，才能和 2.5px 的车道线线宽一致；
+    #   draw_circle_lines 的线宽固定 1px，画出来会明显偏细。
+    lane_w = 3.0
+    rl.draw_line_ex(rl.Vector2(ix + 4, iy - 22), rl.Vector2(ix + 4, iy + 22), lane_w, color)
+    rl.draw_line_ex(rl.Vector2(ix + 46, iy - 22), rl.Vector2(ix + 46, iy + 22), lane_w, color)
+    # 方向盘外圈：**用短线拼圆**。
+    #   draw_ring 的 pyray 签名不明确（实测 7 参，语义猜不准，实机上画不出来），
+    #   draw_circle_lines 线宽固定 1px 又跟 2.5px 的车道线不匹配 ⇒ 改为自己拼。
+    ring_r = 14.0
+    seg = 20
+    for i in range(seg):
+      a1 = 2.0 * math.pi * i / seg
+      a2 = 2.0 * math.pi * (i + 1) / seg
+      rl.draw_line_ex(
+        rl.Vector2(ix + 25 + ring_r * math.cos(a1), iy + ring_r * math.sin(a1)),
+        rl.Vector2(ix + 25 + ring_r * math.cos(a2), iy + ring_r * math.sin(a2)),
+        lane_w, color)
+    # 轮毂（实心）
+    rl.draw_circle(ix + 25, iy, 4.5, color)
+    # ★ B 方案：三辐条方向盘（经典样式，一眼能认出方向盘）
+    #   一根朝上 + 两根朝下斜，起点在轮毂、终点贴着轮圈内缘；
+    #   辐条线宽 2.0（比外圈 3.0 略细），28px 的圈里才不会糊成实心块。
+    spoke_w = 2.0
+    hub_x = ix + 25
+    hub_y = iy
+    for sx, sy in ((0, -13), (-11, 7), (11, 7)):
+      rl.draw_line_ex(rl.Vector2(hub_x, hub_y), rl.Vector2(hub_x + sx, hub_y + sy),
+                      spoke_w, color)
+
+    # ---- 文字（黑色描边＝黑影，保证亮路面上也读得清）----
+    base_y = int(y0) + bar_h - 13
+    shadow = rl.Color(0, 0, 0, 220)
+    font_d = self._font_display
+
+    if state == 0:
+      # 车道线不可信：不用占位符，四个字直接在条内居中
+      draw_text_ui_style("车道线不可信", x0 + bar_w // 2, base_y, 24, color,
+                          font=font_d, align="center_bottom",
+                          border_width=1.6, shadow_offset=0.0,
+                          border_color=shadow, shadow_color=shadow, y_offset=0.0)
+      return
+
+    offset_cm = int(msg.offsetCm)
+    # off 是「左正」，所以左偏为正；UI 统一写成「左偏 xx」
+    direction = "左偏" if offset_cm >= 0 else "右偏"
+    num_txt = str(abs(offset_cm))
+    unit_txt = "cm"
+    status_txt = {1: "待命", 2: "修正中", 3: "压线"}.get(state, "")
+    # 车身外缘到同侧车道线的距离：正 = 还剩多少；负 = 已越线多少
+    #   marginM 现在允许负值（controlsd 端不再 clamp 到 0），
+    #   所以「压线」状态能显示真实越线量，而不是一片「0.00m」。
+    margin_m = float(msg.marginM)
+    if margin_m < 0.0:
+      margin_txt = f"越线{abs(margin_m) * 100.0:.0f}cm"
+    else:
+      margin_txt = f"{margin_m:.2f}m"
+
+    # ★ 全条统一字号（用户要求）：方向字 / 数值 / cm / 状态词 / 离压线米数 一律同号。
+    #   旧版是 24 / 34 / 19 / 21 / 18 五种字号混排；数值 34 号又是「右对齐到固定 x」，
+    #   于是 3 位数（100+cm）向左长出去，直接压到「左偏」两个字上。
+    #   现在改成「实测宽度 + 左右分组」的动态排版：
+    #     左侧组从图标右侧往右排，右侧组从框右缘往左排，中间留白吸收位数变化；
+    #     若两组会撞车，就逐级降字号，直到放得下 ⇒ 任何位数都不会重叠。
+    icon_end = float(x0) + 62.0     # 图标右缘（车道线在 ix+46 = x0+56，再留 6px）
+    right_edge = float(x0 + bar_w) - 12.0
+    gap_dir = 8.0                   # 方向字 → 数值
+    gap_unit = 6.0                  # 数值 → cm
+    gap_dot = 14.0                  # cm → 状态点
+    gap_status = 14.0               # 状态点 → 状态词
+    gap_margin = 16.0               # 状态词 → 米数
+    dot_r = 4.5
+
+    def _measure(txt: str, size: int) -> float:
+      """量宽度，带兜底：测量函数万一抛异常/返回 0，就用字宽估算，绝不让 UI 每帧崩。"""
+      try:
+        w = measure_text_cached(font_d, txt, size).x
+        if w > 0.5:
+          return float(w)
+      except Exception:
+        pass
+      # 估算：CJK 约 1.24×字号，ASCII 约 0.62×字号（FONT_SCALE≈1.242 的经验值）
+      return float(sum(size * (1.24 if ord(c) > 127 else 0.62) for c in txt))
+
+    def _plan(size: int):
+      wd = _measure(direction, size)
+      # 数值按 3 位数预留（实际更长时按实际），这样 1~3 位数切换时 cm 位置纹丝不动
+      wn = max(_measure("888", size), _measure(num_txt, size))
+      wu = _measure(unit_txt, size)
+      ws = _measure(status_txt, size)
+      wm = _measure(margin_txt, size)
+      left_end = icon_end + gap_dir + wd + gap_dir + wn + gap_unit + wu
+      right_start = right_edge - wm - gap_margin - ws - gap_status - dot_r * 2.0 - gap_dot
+      return left_end, right_start, wd, wn, wu, ws, wm
+
+    size = 16
+    for cand in (24, 23, 22, 21, 20, 19, 18, 17, 16):
+      le, rs, *_ = _plan(cand)
+      if le <= rs:
+        size = cand
+        break
+    _le, _rs, w_dir, w_num, w_unit, w_status, w_margin = _plan(size)
+
+    def _put(txt: str, x: float, align: str = "left_bottom") -> None:
+      draw_text_ui_style(txt, x, base_y, size, color, font=font_d, align=align,
+                          border_width=1.5, shadow_offset=0.0,
+                          border_color=shadow, shadow_color=shadow, y_offset=0.0)
+
+    # 左侧组：方向字 → 数值 → 单位
+    cx = icon_end + gap_dir
+    _put(direction, cx)
+    cx += w_dir + gap_dir
+    # 数值在「3 位宽」预留槽内**右对齐**：1~3 位数都紧贴 cm，且 cm 与数字位置不跳
+    _put(num_txt, cx + w_num, align="right_bottom")
+    cx += w_num + gap_unit
+    _put(unit_txt, cx)
+
+    # 右侧组：从右缘往回排 米数 ← 状态词 ← 状态点，与左侧组永不重叠
+    mx = right_edge - w_margin
+    _put(margin_txt, mx)
+    sx = mx - gap_margin - w_status
+    _put(status_txt, sx)
+    rl.draw_circle(int(sx - gap_status - dot_r), int(base_y) - 8, dot_r, color)
+
   def _draw_carrot_device_state(self, bx: int, by: int):
     if self._show_device_state <= 0:
       return
@@ -1550,6 +1766,7 @@ class HudRenderer(Widget):
 
     self._draw_carrot_lower_status(bx, by)
     self._draw_carrot_speed_limit_box(bx, by, speed_limit_info)
+    self._draw_lane_center_bar(bx, by)
     self._draw_carrot_device_state(bx, by)
 
     self._draw_turn_info_hud(rect)
