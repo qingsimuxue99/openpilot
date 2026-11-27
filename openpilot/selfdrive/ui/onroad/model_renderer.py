@@ -1884,9 +1884,15 @@ class ModelRenderer(Widget):
     if len(left_y) == 0 or len(right_y) == 0:
       return
 
-    # 차량 중심에서 좌/우 차선까지 거리(m). openpilot 모델 +Y=좌측 이므로 우측은 부호 반전.
-    left_m = float(left_y[0])
-    right_m = -float(right_y[0])
+    # 차량 중심에서 좌/우 차선까지 거리(m).
+    # ★ laneLines 의 y 는 **오른쪽이 양수** (roadEdges 로 독립 검증:
+    #   좌로연 y=-4.7 / 우로연 y=+4.6, 차이 부호 100% 일치, 238739 프레임).
+    #   laneLines[1]=좌측차선(음수), laneLines[2]=우측차선(양수).
+    #   따라서 좌측거리 = -left_y, 우측거리 = +right_y.
+    #   (기존 코드는 좌정(+Y=좌측) 가정으로 두 부호를 반대로 쓰고 있었음
+    #    → total 이 항상 3.0 fallback 이 되고, L/R 표시가 반대로 나오는 버그)
+    left_m = -float(left_y[0])
+    right_m = float(right_y[0])
     # 한쪽 차선 인식이 약하면 기본 차선폭(3.0m)으로 반대쪽 추정.
     if probs[1] < 0.3 and probs[2] > 0.3:
       left_m = 3.0 - right_m
@@ -1956,8 +1962,19 @@ class ModelRenderer(Widget):
     # 하단 L/R/C + 편차(m) 텍스트 (경로 시작점 부근에 투영).
     if danger < 1.5:
       base = self._map_to_screen(3.0, float(path[0, 1]), float(path[0, 2]) + self._path_offset_z)
-      if base is not None:
-        tx, ty = base
-        white = rl.Color(255, 255, 255, 255)
-        draw_text_ui_style(dir_label, tx, ty - 56.0, 72, white, font=self._font_display, align="center", y_offset=0.0)
-        draw_text_ui_style(dist_str, tx, ty + 18.0, 52, white, font=self._font_display, align="center", y_offset=0.0)
+      if base is None:
+        # ★ 텔레 카메라(zoom 2.0)에서는 차량 앞 3m 지점이 화면 밖으로 투영되어
+        #   텍스트가 사라졌다. 가까운 지점으로 단계적으로 폴백하여
+        #   모든 카메라(广角/长焦/road)에서 항상 표시되도록 한다.
+        for fallback_x in (1.5, 0.8):
+          base = self._map_to_screen(fallback_x, float(path[0, 1]), float(path[0, 2]) + self._path_offset_z)
+          if base is not None:
+            break
+      if base is None:
+        # 그래도 화면 밖이면 화면 하단 중앙에 고정 배치.
+        clip = self._clip_region
+        base = (clip.x + clip.width / 2.0, clip.y + clip.height - 40.0)
+      tx, ty = base
+      white = rl.Color(255, 255, 255, 255)
+      draw_text_ui_style(dir_label, tx, ty - 56.0, 72, white, font=self._font_display, align="center", y_offset=0.0)
+      draw_text_ui_style(dist_str, tx, ty + 18.0, 52, white, font=self._font_display, align="center", y_offset=0.0)

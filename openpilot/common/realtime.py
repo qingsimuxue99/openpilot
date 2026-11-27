@@ -35,7 +35,18 @@ def drop_realtime() -> None:
 
 def set_core_affinity(cores: list[int]) -> None:
   if sys.platform == 'linux' and not PC:
-    os.sched_setaffinity(0, cores)
+    try:
+      os.sched_setaffinity(0, cores)
+    except OSError:
+      # 일부 장치/컨테이너 환경에서는 사용 가능한 CPU 코어 수가 제한되어 있다
+      # (예: cgroup cpuset 이 0-3 인데 CORE 6 을 요구하는 경우 → EINVAL).
+      # 바인딩 실패는 성능 저하일 뿐 프로세스 기동을 막을 이유가 없으므로
+      # 예외를 삼키고 그대로 진행한다(기동 불가로 프로세스가 죽는 것보다 훨씬 나음).
+      try:
+        import sys as _sys
+        print(f"[realtime] sched_setaffinity({cores}) failed, continuing without core pinning", file=_sys.stderr, flush=True)
+      except Exception:
+        pass
 
 
 def config_realtime_process(cores: int | list[int], priority: int) -> None:

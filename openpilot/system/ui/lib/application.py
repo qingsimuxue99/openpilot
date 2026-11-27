@@ -1045,6 +1045,24 @@ class GuiApplication:
 
         yield True
 
+        # 调试截屏钩子：ssh comma@<ip> "touch /tmp/shoot" -> 存 /tmp/shot_<ms>.png
+        # 必须放在 yield 之后、FBO 贴屏之前：这套 UI 是先渲染到 render_texture
+        # 再整张贴到屏幕上，在 widget 绘制中途抓屏幕只会拿到全黑的空缓冲；
+        # 读 FBO 纹理才是本帧完整画面（录屏走的也是这条路）。
+        if os.path.exists("/tmp/shoot"):
+          try:
+            os.remove("/tmp/shoot")
+            if render_texture is not None:
+              _shot_img = rl.load_image_from_texture(render_texture.texture)
+            else:
+              _shot_img = rl.load_image_from_screen()
+            _shot_path = f"/tmp/shot_{int(time.time() * 1000)}.png"
+            rl.export_image(_shot_img, _shot_path)
+            rl.unload_image(_shot_img)
+            print("[SHOOT] saved", _shot_path, file=sys.stderr, flush=True)
+          except Exception as _e:
+            print("[SHOOT] failed", type(_e).__name__, _e, file=sys.stderr, flush=True)
+
         if self._scale != 1.0:
           rl.rl_pop_matrix()
 

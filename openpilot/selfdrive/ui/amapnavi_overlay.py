@@ -588,12 +588,9 @@ def draw_bsd_panel(sm, rect: rl.Rectangle, font=None, show_lane_info: int | None
   # 调试用截屏钩子放在最前面：这样即使本次没有数据（面板不绘制）也能拍到画面。
   #   C3 上没有 ffmpeg/scrot 等截图命令，需要看真实画面时：
   #   ssh comma@<ip> "touch /tmp/shoot"  -> UI 把当前画面存成 /tmp/shot_<毫秒>.png
-  if os.path.exists(SHOOT_FLAG):
-    try:
-      os.remove(SHOOT_FLAG)
-      rl.take_screenshot(f"/tmp/shot_{int(time.time() * 1000)}.png")
-    except Exception:
-      pass
+  # 截屏钩子已上移到 system/ui/lib/application.py 的帧末（那里能拿到已完成
+  # 渲染的 FBO 纹理）。这里保留原说明：ssh comma@<ip> "touch /tmp/shoot"
+  # -> UI 把当前画面存成 /tmp/shot_<毫秒>.png
 
   view = read_amapnavi(sm)
   if view is None:
