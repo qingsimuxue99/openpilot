@@ -1961,20 +1961,30 @@ class ModelRenderer(Widget):
 
     # 하단 L/R/C + 편차(m) 텍스트 (경로 시작점 부근에 투영).
     if danger < 1.5:
-      base = self._map_to_screen(3.0, float(path[0, 1]), float(path[0, 2]) + self._path_offset_z)
+      # ★ 투영점이 **화면(rect) 안**에 있어야 실제로 보인다.
+      #   함정: _map_to_screen 의 경계 검사는 CLIP_MARGIN(500px) 만큼 확장된 clip 기준이라
+      #   화면 밖으로 최대 500px 까지 좌표를 그대로 돌려준다(None 이 아님).
+      #   ⇒ None 여부만 보고 판단하면 "화면 밖에 그려놓고 안 보이는" 상태가 된다.
+      #   (장초점 ROAD zoom1.1 에서 3m/1.5m/0.8m 투영이 전부 y=1711~4984 로 나와 실제로 사라졌음)
+      #   또한 이전 판의 폴백 좌표를 self._clip_region 으로 계산해 y≈1540(화면 높이 1080)에
+      #   찍혀 화면 밖이었던 것도 함께 수정: 화면 rect 기준으로 계산한다.
+      in_y = float(path[0, 1])
+      in_z = float(path[0, 2]) + self._path_offset_z
+      view = self._rect
+
+      base = None
+      for cand_x in (3.0, 1.5, 0.8):
+        pt = self._map_to_screen(cand_x, in_y, in_z)
+        if (pt is not None and view.x <= pt[0] <= view.x + view.width
+            and view.y <= pt[1] <= view.y + view.height):
+          base = pt
+          break
       if base is None:
-        # ★ 텔레 카메라(zoom 2.0)에서는 차량 앞 3m 지점이 화면 밖으로 투영되어
-        #   텍스트가 사라졌다. 가까운 지점으로 단계적으로 폴백하여
-        #   모든 카메라(广角/长焦/road)에서 항상 표시되도록 한다.
-        for fallback_x in (1.5, 0.8):
-          base = self._map_to_screen(fallback_x, float(path[0, 1]), float(path[0, 2]) + self._path_offset_z)
-          if base is not None:
-            break
-      if base is None:
-        # 그래도 화면 밖이면 화면 하단 중앙에 고정 배치.
-        clip = self._clip_region
-        base = (clip.x + clip.width / 2.0, clip.y + clip.height - 40.0)
+        # 화면 안으로 들어오는 투영점이 없으면(장초점·광각 공통) 화면 하단 중앙에 고정.
+        base = (view.x + view.width / 2.0, view.y + view.height - 80.0)
       tx, ty = base
+      # 글자 전체(위 72호 + 아래 52호)가 화면 안에 남도록 y 클램프.
+      ty = min(max(ty, view.y + 100.0), view.y + view.height - 60.0)
       white = rl.Color(255, 255, 255, 255)
       draw_text_ui_style(dir_label, tx, ty - 56.0, 72, white, font=self._font_display, align="center", y_offset=0.0)
       draw_text_ui_style(dist_str, tx, ty + 18.0, 52, white, font=self._font_display, align="center", y_offset=0.0)
