@@ -64,6 +64,14 @@ OPTIONAL_MODELS = (
 # plain http on a LAN, and integrity comes from the mandatory sha256 checks instead.
 MODEL_SCHEMES = ("http", "https")
 
+# 上游新模型（还没进本分支 OPTIONAL_MODELS）在模型库面板上的显示名。
+# 只用于 picker 的标题；不进 optional_manifests()，所以不影响 manifest 解析、
+# 也不参与模型选择 —— 名字表里查不到时面板会退回显示 model_id 那串长 id。
+EXTRA_LABELS = {
+  # Fairy Tale Model v1.1（上游 PR #39415，2026-11-22）
+  "e62c2ae933bd6d3e7a4b3c548a8b6b90ebf9aee7420bb9cbafbd2b2e1e9379bc": "Fairy Tale v1.1",
+}
+
 
 def manifest_from_dict(meta: dict):
   """Build a BigModelManifest from one of the dicts above (lazy: no import cycle)."""
@@ -84,7 +92,7 @@ def optional_manifests() -> list:
 
 def _picker_meta() -> tuple[dict[str, str], tuple[str, ...]]:
   """(sha -> short name, leading shas) collected from the pin and the optional models."""
-  labels: dict[str, str] = {}
+  labels: dict[str, str] = dict(EXTRA_LABELS)
   leading: list[str] = []
   for meta in (PINNED_MODEL, *OPTIONAL_MODELS):
     sha = meta.get("sha256")

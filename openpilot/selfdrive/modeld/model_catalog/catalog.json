@@ -115,5 +115,18 @@
     },
     "jetson_spec": "light-speed-2.json",
     "jetson_release": "light-speed-2-release.json"
+  },
+  "fairy-tale": {
+    "name": "Fairy Tale v1.1",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/fairy-tale/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr39415-fairy-tale-be5faae-e62c2ae9",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 764592225,
+      "sha256": "e62c2ae933bd6d3e7a4b3c548a8b6b90ebf9aee7420bb9cbafbd2b2e1e9379bc",
+      "url": "http://op.gitop.vip:82/egpu/models/fairy-tale/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "md-v3.json",
+    "jetson_release": "md-v3-release.json"
   }
 }

@@ -334,6 +334,12 @@ def _align_with_reviewed_catalog() -> None:
     from openpilot.common import big_model_catalog
     key = big_model_catalog.effective_id()
     sha = big_model_catalog.catalog()[key]['egpu']['sha256']
+    # A pick made during this boot lives in selection.json until a reboot freezes it
+    # into boot-selection.json, so effective_id() still names the OLD model. Aligning
+    # against that here reverted the user's switch within one second of making it -
+    # the picker polls this payload every second. Leave the newer pick alone.
+    if big_model_catalog.preferences()['selected'] != key:
+      return
     if model_catalog.selected_sha() == sha or _active_sha() != sha:
       return
     model_catalog.select(sha)
