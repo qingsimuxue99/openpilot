@@ -151,9 +151,8 @@ class UnifiedParams:
             #       不并入盲区(见 amap_navi.public_amap_navi 的说明)
             "XiaogeBlindSources": 95,
 
-            # 实线并入盲区：本分支(3xl) 的 CarState 没有车道线字段，
-            # 实线在语义上就是「该侧不允许变道」，因此并进 left/rightBlindspot。
-            # 0 = 只画黄色实线条、不拦截变道；1 = 拦截（默认）
+            # 兼容旧配置。实线现在写入 CarState.left/rightLaneLine，
+            # 由 desire_helper 的 LaneLineCheck 判据处理，不再并入盲区。
             "LaneMergeToBlindspot": 1,
 
             "LidarBsdDelayTime": 5,           # x0.1s -> 0.5s

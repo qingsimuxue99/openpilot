@@ -2,6 +2,8 @@ from openpilot.cereal import log, custom
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.carrot.amapnavi.remote_desire import RemoteLaneChangeCommand
+from openpilot.selfdrive.controls.lib.blindspot_state import blindspot_state
+from openpilot.selfdrive.controls.lib.lane_line_guard import LaneLineGuard
 from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeController, AutoLaneChangeMode
 from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_desire import LaneTurnController
 
@@ -30,6 +32,7 @@ class DesireHelper:
     self.lane_turn_controller = LaneTurnController(self)
     self.lane_turn_direction = TurnDirection.none
     self.remote_lane_change = RemoteLaneChangeCommand()
+    self.lane_line_guard = LaneLineGuard()
 
   @staticmethod
   def get_lane_change_direction(CS):
@@ -38,6 +41,7 @@ class DesireHelper:
   def update(self, carstate, lateral_active, lane_change_prob, left_edge_detected=False, right_edge_detected=False):
     self.alc.update_params()
     self.lane_turn_controller.update_params()
+    self.lane_line_guard.update_params()
     v_ego = carstate.vEgo
     # 外挂 App 的变道命令（真实转向灯优先，详见 remote_desire.py）
     remote_dir = self.remote_lane_change.update(carstate)
@@ -45,8 +49,14 @@ class DesireHelper:
     one_blinker = carstate.leftBlinker != carstate.rightBlinker or remote_dir != LaneChangeDirection.none
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
 
+    left_blindspot = blindspot_state(carstate, "left")
+    right_blindspot = blindspot_state(carstate, "right")
+    left_line_ok = self.lane_line_guard.side_ok(carstate, "left")
+    right_line_ok = self.lane_line_guard.side_ok(carstate, "right")
+
     # Lane turn controller update
-    self.lane_turn_controller.update_lane_turn(blindspot_left=carstate.leftBlindspot, blindspot_right=carstate.rightBlindspot,
+    self.lane_turn_controller.update_lane_turn(blindspot_left=left_blindspot or not left_line_ok,
+                                               blindspot_right=right_blindspot or not right_line_ok,
                                                left_blinker=carstate.leftBlinker, right_blinker=carstate.rightBlinker, v_ego=v_ego)
     self.lane_turn_direction = self.lane_turn_controller.get_turn_direction()
 
@@ -69,11 +79,16 @@ class DesireHelper:
                          ((carstate.steeringTorque > 0 and self.lane_change_direction == LaneChangeDirection.left) or
                           (carstate.steeringTorque < 0 and self.lane_change_direction == LaneChangeDirection.right))
 
-        blindspot_detected = ((carstate.leftBlindspot and self.lane_change_direction == LaneChangeDirection.left) or
-                              (carstate.rightBlindspot and self.lane_change_direction == LaneChangeDirection.right))
+        blindspot_detected = ((left_blindspot and self.lane_change_direction == LaneChangeDirection.left) or
+                              (right_blindspot and self.lane_change_direction == LaneChangeDirection.right))
 
         edge_detected = ((left_edge_detected and self.lane_change_direction == LaneChangeDirection.left) or
                          (right_edge_detected and self.lane_change_direction == LaneChangeDirection.right))
+
+        lane_line_blocked = self.lane_line_guard.blocked(
+          self.lane_change_direction == LaneChangeDirection.left,
+          self.lane_change_direction == LaneChangeDirection.right,
+          left_line_ok, right_line_ok, torque_applied)
 
         self.alc.update_lane_change(blindspot_detected, edge_detected, carstate.brakePressed, torque_applied)
 
@@ -81,7 +96,8 @@ class DesireHelper:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
           self.lane_change_timer = 0.0
-        elif (torque_applied or self.alc.auto_lane_change_allowed) and not self.alc.lane_change_blocked:
+        elif (torque_applied or self.alc.auto_lane_change_allowed) and not self.alc.lane_change_blocked and \
+             not lane_line_blocked:
           self.lane_change_state = LaneChangeState.laneChangeStarting
           self.lane_change_timer = 0.0
 
