@@ -37,6 +37,8 @@ MAP_JPEG_MAX_BYTES = 4 * 1024 * 1024
 SERVICE = "mrone-phone-navi"
 STATE_PATH = Path("/data/phone_navi_state.json")
 MAX_FRAME_BYTES = 16 * 1024 * 1024
+# App 断开后仍然重发多久（给重连留时间）；超过就停发并把导航标成无效
+CLIENT_GRACE_S = 30.0
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
@@ -178,12 +180,16 @@ def _handshake(conn: socket.socket, request: bytes) -> str | None:
 
 
 class CerealPublisher:
-  def __init__(self):
+  def __init__(self, client_active=None):
     self.pm = messaging.PubMaster(["navInstruction", "navRoute"])
     self.lock = threading.Lock()
     self.last_route: list[dict[str, float]] | None = None
     self.last_instruction: dict[str, Any] | None = None
     self.heartbeat_stop = threading.Event()
+    # 心跳只在"还有 App 连着"时重发。没有这个判断的话，App 关掉以后
+    # navInstruction 会一直以 1Hz 重发最后一条，UI 按消息时间判新鲜度就永远
+    # 不认为数据过期，右下角会一直显示几小时前的旧导航。
+    self._client_active = client_active or (lambda: True)
     threading.Thread(target=self._heartbeat, name="phone-nav-heartbeat", daemon=True).start()
 
   def publish_route(self, coordinates: list[dict[str, Any]]) -> None:
@@ -248,14 +254,23 @@ class CerealPublisher:
 
   def _heartbeat(self) -> None:
     last_route_at = 0.0
+    cleared = True
     while not self.heartbeat_stop.is_set():
       try:
-        if self.last_instruction is not None:
-          self.publish_instruction(self.last_instruction)
-        now = time.monotonic()
-        if self.last_route is not None and now - last_route_at >= 5.0:
-          self.publish_route(self.last_route)
-          last_route_at = now
+        if not self._client_active():
+          # App 已经断开：停止重发，并把最后一条导航标成无效（只发一次；
+          # 本来就没有导航数据时不用发）。
+          if not cleared or self.last_instruction is not None or self.last_route is not None:
+            cleared = True
+            self.clear()
+        else:
+          cleared = False
+          if self.last_instruction is not None:
+            self.publish_instruction(self.last_instruction)
+          now = time.monotonic()
+          if self.last_route is not None and now - last_route_at >= 5.0:
+            self.publish_route(self.last_route)
+            last_route_at = now
       except Exception:
         LOGGER.exception("phone navigation heartbeat failed")
       self.heartbeat_stop.wait(1.0)
@@ -269,7 +284,8 @@ class PhoneNaviServer:
     self.params = Params()
     self.device_id = str(self.params.get("DongleId") or "comma-device")
     self.hostname = socket.gethostname()
-    self.publisher = CerealPublisher()
+    self.last_client_at = 0.0
+    self.publisher = CerealPublisher(self._client_active)
     self.map_publisher = MapStreamPublisher()
     self.stop_event = threading.Event()
     self.clients_lock = threading.Lock()
@@ -289,6 +305,15 @@ class PhoneNaviServer:
     self.params.put_bool("NavigationEnabled", True, block=True)
     self.restore_state()
     threading.Thread(target=self.telemetry_loop, name="phone-nav-telemetry", daemon=True).start()
+
+  def _client_active(self) -> bool:
+    """最近是否还有 App 连着（断开后留 CLIENT_GRACE_S 的重连宽限）。"""
+    if getattr(self, "clients", None) or getattr(self, "v1_clients", None):
+      return True
+    return (time.monotonic() - getattr(self, "last_client_at", 0.0)) < CLIENT_GRACE_S
+
+  def _mark_client(self) -> None:
+    self.last_client_at = time.monotonic()
 
   def send_json(self, conn: socket.socket, payload: dict[str, Any]) -> None:
     with self.clients_lock:
@@ -463,6 +488,7 @@ class PhoneNaviServer:
   def _v2_control_loop(self, conn: socket.socket, app_version: str) -> None:
     with self.clients_lock:
       self.clients[conn] = threading.Lock()
+    self._mark_client()
     try:
       while not self.stop_event.is_set():
         opcode, data = _read_frame(conn)
@@ -494,12 +520,14 @@ class PhoneNaviServer:
     finally:
       with self.clients_lock:
         self.clients.pop(conn, None)
+      self._mark_client()   # 断开时刻也算一次活动：重连宽限从这里开始算
 
   def _v2_json_loop(self, conn: socket.socket, session_id: str, name: str) -> None:
     if self.v2.session_id != session_id:
       return
     with self.clients_lock:
       self.clients[conn] = threading.Lock()
+    self._mark_client()
     try:
       while not self.stop_event.is_set():
         opcode, data = _read_frame(conn)
@@ -525,6 +553,7 @@ class PhoneNaviServer:
     finally:
       with self.clients_lock:
         self.clients.pop(conn, None)
+      self._mark_client()   # 断开时刻也算一次活动：重连宽限从这里开始算
 
   def telemetry_loop(self) -> None:
     sm = messaging.SubMaster(["gpsLocation", "gpsLocationExternal"])
@@ -708,6 +737,7 @@ class PhoneNaviServer:
       with self.clients_lock:
         self.clients[conn] = threading.Lock()
         self.v1_clients.add(conn)
+      self._mark_client()
       LOGGER.warning("phone_navi client connected: %s", address)
       map_info = {"encoding": "jpeg", "width": MAP_WIDTH, "height": MAP_HEIGHT, "fps": 5}
       self.send_json(conn, {"type": "welcome", "protocol": 1, "device_id": self.device_id, "map": map_info})
@@ -765,6 +795,7 @@ class PhoneNaviServer:
       with self.clients_lock:
         self.clients.pop(conn, None)
         self.v1_clients.discard(conn)
+      self._mark_client()   # 断开时刻也算一次活动：重连宽限从这里开始算
       try:
         conn.close()
       except OSError:

@@ -39,7 +39,8 @@ class TestRoadLimit(unittest.TestCase):
   def test_sdi_limit_capped(self):
     """SDI 限速同样封顶 130。"""
     s = NaviState()
-    s.update({"nSdiType": 1, "nSdiSpeedLimit": 140, "nSdiDist": 500})
+    # SDI 与道路限速是同一帧下来的（update() 只在含 nRoadLimitSpeed 的帧里解析 SDI）
+    s.update({"nRoadLimitSpeed": 60, "nSdiType": 1, "nSdiSpeedLimit": 140, "nSdiDist": 500})
     self.assertEqual(s.xSpdLimit, 130)
 
   def test_non_positive_becomes_30(self):
@@ -176,6 +177,35 @@ class TestMisc(unittest.TestCase):
                 "tbt_turn_info", "navi_lat", "pos_road_name"):
       self.assertIn(key, snap)
     self.assertEqual(snap["sdi_type"], 1)
+
+
+class TestStaleNavigation(unittest.TestCase):
+  """App 断开后要清字段，否则 UI 会一直显示最后那次导航。"""
+
+  def test_clear_navigation_wipes_published_fields(self):
+    s = NaviState()
+    payload = {"nRoadLimitSpeed": 60, "nTBTTurnType": 6, "nTBTDist": 120,
+               "szTBTMainText": "右前方", "szPosRoadName": "丹梓大道",
+               "nGoPosDist": 1200, "nGoPosTime": 120,
+               "nSdiType": 1, "nSdiSpeedLimit": 70, "nSdiDist": 300}
+    for _ in range(6):                          # 道路限速要连续 6 帧才采纳
+      s.update(payload)
+    self.assertEqual(s.xTurnInfo, 4)            # 6 = 右岔路
+    self.assertEqual(s.nGoPosDist, 1200)
+    self.assertNotEqual(s.xSpdType, -1)         # SDI 生效中
+
+    s.clear_navigation()
+
+    self.assertEqual(s.xTurnInfo, -1)
+    self.assertEqual(s.xDistToTurn, 0)
+    self.assertEqual(s.szTBTMainText, "")
+    self.assertEqual(s.szPosRoadName, "")
+    self.assertEqual(s.nGoPosDist, 0)
+    self.assertEqual(s.nGoPosTime, 0)
+    self.assertEqual(s.xSpdType, -1)
+    self.assertEqual(s.nSdiType, -1)
+    # 道路限速保留（carrot 的 active_carrot 归零也不清它）
+    self.assertEqual(s.nRoadLimitSpeed, 60)
 
 
 if __name__ == "__main__":

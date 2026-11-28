@@ -284,6 +284,48 @@ class NaviState:
     now = time.monotonic() if now is None else now
     return self.valid and (now - self.last_rx) <= STALE_TIMEOUT
 
+  def clear_navigation(self):
+    """App 断开后把导航/TBT/SDI 字段清空。
+
+    对齐 carrot_serv 的 ``if active_carrot <= 1:`` 分支（那里也是把 xTurnInfo、
+    nGoPosDist、SDI 等一起清零）。消息本身要继续按 5Hz 发——心跳不能停，否则
+    SubMaster 会把进程判死；但内容必须是空的，因为 UI 判断新鲜度用的是"消息到达
+    时间"，字段不清就会一直画着几小时前的旧导航。
+    """
+    self.xSpdType = -1
+    self.xSpdLimit = 0
+    self.xSpdDist = 0
+    self.xTurnInfo = -1
+    self.xTurnInfoNext = -1
+    self.xDistToTurn = 0
+    self.xDistToTurnNext = 0
+    self.nTBTTurnType = -1
+    self.nTBTTurnTypeNext = -1
+    self.nTBTDist = 0
+    self.nTBTDistNext = 0
+    self.szTBTMainText = ""
+    self.szTBTMainTextNext = ""
+    self.szNearDirName = ""
+    self.szFarDirName = ""
+    self.nTBTNextRoadWidth = 0
+    self.nSdiType = -1
+    self.nSdiSpeedLimit = 0
+    self.nSdiSection = -1
+    self.nSdiDist = 0
+    self.nSdiBlockType = -1
+    self.nSdiBlockSpeed = 0
+    self.nSdiBlockDist = 0
+    self.nSdiPlusType = -1
+    self.nSdiPlusSpeedLimit = 0
+    self.nSdiPlusDist = 0
+    self.nSdiPlusBlockType = -1
+    self.nSdiPlusBlockSpeed = 0
+    self.nSdiPlusBlockDist = 0
+    self.nGoPosDist = 0
+    self.nGoPosTime = 0
+    self.szPosRoadName = ""
+    self.roadcate = 8
+
   def snapshot(self) -> dict:
     """给其它模块直接消费的扁平快照（不含 socket 细节）。"""
     return {
@@ -323,9 +365,14 @@ class NaviState:
       "phone_accuracy": self.phone_accuracy,
     }
 
-  def to_carrot_man(self, msg):
-    """把状态写进 CarrotMan capnp 消息。"""
-    msg.activeCarrot = 0
+  def to_carrot_man(self, msg, active: bool | None = None):
+    """把状态写进 CarrotMan capnp 消息。
+
+    active 决定 activeCarrot（carrot 用它表示"导航数据还有效"）：不传就按消息
+    时间自己判；App 断了就是 0。
+    """
+    fresh = self.is_fresh() if active is None else bool(active)
+    msg.activeCarrot = 1 if fresh else 0
     msg.nRoadLimitSpeed = int(self.nRoadLimitSpeed)
     msg.xSpdType = int(self.xSpdType)
     msg.xSpdLimit = int(self.xSpdLimit)
@@ -343,7 +390,7 @@ class NaviState:
     msg.xPosLon = float(self.vpPosPointLon)
     msg.xPosAngle = float(self.nPosAngle)
     msg.xPosSpeed = float(self.nPosSpeed)
-    msg.vehicleNaviActive = bool(self.is_fresh())
+    msg.vehicleNaviActive = bool(fresh)
     return msg
 
 
@@ -496,7 +543,11 @@ class CarrotManBridge:
     msg = self._messaging.new_message('carrotMan')
     msg.valid = True
     with self._lock:
-      self.state.to_carrot_man(msg.carrotMan)
+      fresh = self.state.is_fresh()
+      if not fresh:
+        # App 断了：心跳照发，但导航字段清空（见 clear_navigation 的说明）。
+        self.state.clear_navigation()
+      self.state.to_carrot_man(msg.carrotMan, active=fresh)
     self.pm.send('carrotMan', msg)
 
   def _write_stats(self):
