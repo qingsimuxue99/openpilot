@@ -26,6 +26,10 @@ class NavTurnSpeedLimiter:
                decel_mps2: float = DEFAULT_DECEL_MPS2) -> None:
     self.turn_speed_kph = float(turn_speed_kph)
     self.decel_mps2 = float(decel_mps2)
+    # 最近一次 update 的结果，给 UI/日志用：active 表示确实压低了 v_cruise，
+    # cap_mps 是被压到多少（未生效时为 0）。
+    self.active = False
+    self.cap_mps = 0.0
 
   def _target_mps(self, distance_m: float) -> float:
     target_mps = self.turn_speed_kph / 3.6
@@ -36,6 +40,8 @@ class NavTurnSpeedLimiter:
 
   def update(self, sm: Any, v_cruise_mps: float) -> float:
     """Return a possibly reduced cruise target in m/s."""
+    self.active = False
+    self.cap_mps = 0.0
     try:
       valid = getattr(sm, "valid", None)
       if not isinstance(valid, dict) or not valid.get("navInstruction", False):
@@ -57,6 +63,10 @@ class NavTurnSpeedLimiter:
         return v_cruise_mps
 
       target_mps = self._target_mps(distance_m)
-      return min(float(v_cruise_mps), target_mps)
+      if target_mps < float(v_cruise_mps):
+        self.active = True
+        self.cap_mps = target_mps
+        return target_mps
+      return float(v_cruise_mps)
     except (KeyError, TypeError, ValueError, AttributeError):
       return v_cruise_mps

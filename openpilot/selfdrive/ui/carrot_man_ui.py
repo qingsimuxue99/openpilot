@@ -29,6 +29,9 @@ from importlib.resources import as_file, files
 
 import pyray as rl
 
+from openpilot.common.constants import CV
+from openpilot.selfdrive.controls.lib.nav_turn_speed import NavTurnSpeedLimiter
+
 # ---- 日志（这些进程的 stdout 不进 journal，必须写文件才能看到）----
 LOG_FILE = "/tmp/carrot_man_ui.log"
 
@@ -218,6 +221,102 @@ def _fmt_dist(dist_m: int, metric: bool) -> str:
   return f"{int(ft)} ft" if ft < 1609 else f"{ft / 1609.344:.1f}mi"
 
 
+# ------------------------------------------------------------- 目标速度徽标
+# 规划器最终取的最小目标速度，以及是谁在限制它。longitudinalPlanSP 本身已经带 SP 侧
+# 速度域的 min（设定 / 视觉弯道 / 地图 / 限速辅助 / 红绿灯停止线）；导航转弯限速是在
+# SP 之后才压下去的，所以这里用同一份 NavTurnSpeedLimiter 再算一次包络（同一套常量，
+# 不会和规划器漂移）。
+TARGET_SOURCES = {
+  "cruise": "设定",
+  "sccVision": "弯道",
+  "sccMap": "地图",
+  "speedLimitAssist": "限速",
+  "trafficStop": "停止线",
+}
+KPH_TO_MPH = 0.621371
+BADGE_FONT_SIZE = 34
+BADGE_PAD_X = 22.0
+BADGE_PAD_Y = 8.0
+BADGE_GAP = 10.0            # 与导航框之间的间距
+BADGE_BG = rl.Color(255, 176, 32, 235)   # 与限速/警告同色系
+BADGE_FG = rl.Color(0, 0, 0, 255)
+
+_turn_limiter = NavTurnSpeedLimiter()
+
+
+def _target_speed(sm):
+  """返回 (显示单位的目标速度, 来源文案, 显示单位的设定速度)。
+
+  速度为 0 表示这个限制没有"目标速度"可言（跟车 / 模型 / 停止线），只报来源。
+  """
+  from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+  if sm is None or ui_state.status != UIStatus.ENGAGED or not ui_state.has_longitudinal_control:
+    return 0.0, "", 0.0
+  try:
+    cs = sm["carState"]
+    v_set_kph = float(cs.vCruiseCluster) or float(cs.vCruise)
+  except Exception:
+    return 0.0, "", 0.0
+  if v_set_kph <= 0.0:
+    return 0.0, "", 0.0
+
+  v_set = v_set_kph if ui_state.is_metric else v_set_kph * KPH_TO_MPH
+  conv = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
+
+  speed, label = 0.0, ""
+  if sm.alive.get("longitudinalPlanSP", False):
+    sp = sm["longitudinalPlanSP"]
+    v_target = float(sp.vTarget)
+    if v_target > 0.1:
+      src = str(sp.longitudinalPlanSource)
+      speed, label = v_target * conv, TARGET_SOURCES.get(src, src)
+
+  # 导航转弯：规划器是在 SP 取 min 之后再压的，这里用同一个限速器补算
+  try:
+    _turn_limiter.update(sm, v_set_kph * CV.KPH_TO_MS)
+    cap = _turn_limiter.cap_mps * conv
+    if _turn_limiter.active and (speed <= 0.0 or cap < speed - 0.05):
+      speed, label = cap, "转弯"
+  except Exception:
+    pass
+
+  # 加速度域（跟车 / 模型 / 停止线）接管时没有目标速度，只报原因
+  if sm.alive.get("longitudinalPlan", False):
+    accel_src = str(sm["longitudinalPlan"].longitudinalPlanSource)
+    if accel_src.startswith("lead"):
+      return 0.0, "跟车", v_set
+    if accel_src == "e2e":
+      return 0.0, "模型", v_set
+    if accel_src == "trafficStop":
+      return 0.0, "停止线", v_set
+  return speed, label, v_set
+
+
+def draw_target_speed_hud(rect, sm=None) -> None:
+  """导航框正上方的一枚橙色胶囊：谁把目标速度压到了设定速度以下。
+
+  只在 engaged 且目标确实低于设定速度时出现，平时不占屏。
+  """
+  speed, label, v_set = _target_speed(sm)
+  if not label:
+    return
+  if speed > 0.0 and speed >= v_set - 1.0:
+    return
+
+  text = f"目标 {round(speed)} {label}" if speed > 0.0 else f"减速 {label}"
+  font = _font_for([text])
+  text_w = _text_width(font, text, BADGE_FONT_SIZE)
+  text_h = rl.measure_text_ex(font, text, BADGE_FONT_SIZE, 0).y
+  box_w = text_w + BADGE_PAD_X * 2
+  box_h = text_h + BADGE_PAD_Y * 2
+  box_x = rect.x + rect.width - MARGIN_R - box_w
+  box_y = rect.y + rect.height - MARGIN_B - BOX_H - BADGE_GAP - box_h
+
+  rl.draw_rectangle_rounded(rl.Rectangle(box_x, box_y, box_w, box_h), 0.35, 8, BADGE_BG)
+  raw_draw_text_ex(font, text, rl.Vector2(box_x + BADGE_PAD_X, box_y + BADGE_PAD_Y),
+                   BADGE_FONT_SIZE, 0, BADGE_FG)
+
+
 def _arrow_tip(cx: float, cy: float, angle_deg: float, length: float, width: float, color) -> None:
   """画一个箭头尖。角度约定：0=上，90=右，180=下，270=左。
 
@@ -382,6 +481,7 @@ def safe_draw_carrot_man_hud(rect: rl.Rectangle, sm=None) -> None:
   global _draw_err_logged
   try:
     draw_carrot_man_hud(rect, sm)
+    draw_target_speed_hud(rect, sm)
   except Exception as e:
     if not _draw_err_logged:
       _draw_err_logged = True
