@@ -20,6 +20,7 @@ from openpilot.selfdrive.carrot.amapnavi.blindspot import (
   side_object_risky,
 )
 from openpilot.selfdrive.carrot.amapnavi.shared_state import BLINKER_LEFT, BLINKER_NONE, BLINKER_RIGHT
+from openpilot.selfdrive.carrot.amapnavi.remote_cmd_bridge import publish as publish_remote_cmd
 
 # 四个角的标识
 CORNERS = ("lf", "lb", "rf", "rb")
@@ -121,12 +122,21 @@ class PacketHandler:
     self.blinker_time = now
 
   def update_command(self, json_obj):
-    if "index" in json_obj:
-      self.shared_data.cmd_index = int(json_obj.get("index"))
-    if "cmd" in json_obj:
-      self.shared_data.remote_cmd = json_obj.get("cmd")
-      self.shared_data.remote_arg = json_obj.get("arg")
-      self._publish_cmd_file()
+    # App 有两条命令通道：老 4211 用 cmd/arg/index，carrot 7706 用
+    # carrotCmd/carrotArg/carrotIndex。两条都落同一个文件，controls 才能
+    # 收到；否则 App 发 carrotCmd 时这里完全不会触发。
+    cmd = json_obj.get("cmd", json_obj.get("carrotCmd"))
+    arg = json_obj.get("arg", json_obj.get("carrotArg"))
+    index = json_obj.get("index", json_obj.get("carrotIndex"))
+    if index is not None:
+      try:
+        self.shared_data.cmd_index = int(index)
+      except (TypeError, ValueError):
+        pass
+    if cmd is not None:
+      self.shared_data.remote_cmd = str(cmd)
+      self.shared_data.remote_arg = str(arg or "")
+      publish_remote_cmd(cmd, arg, index)
 
   def _publish_cmd_file(self):
     """把命令落盘，供 controls 侧的 desire_helper 读取。

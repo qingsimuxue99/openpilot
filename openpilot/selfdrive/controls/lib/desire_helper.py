@@ -45,9 +45,11 @@ class DesireHelper:
     v_ego = carstate.vEgo
     # 外挂 App 的变道命令（真实转向灯优先，详见 remote_desire.py）
     remote_dir = self.remote_lane_change.update(carstate)
+    remote_force = self.remote_lane_change.force
     blinker_dir = remote_dir if remote_dir != LaneChangeDirection.none else self.get_lane_change_direction(carstate)
     one_blinker = carstate.leftBlinker != carstate.rightBlinker or remote_dir != LaneChangeDirection.none
-    below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
+    # FORCELEFT/FORCERIGHT 供低速/静止测试，只跳过最低变道车速，其余安全检查不变
+    below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN and not remote_force
 
     left_blindspot = blindspot_state(carstate, "left")
     right_blindspot = blindspot_state(carstate, "right")

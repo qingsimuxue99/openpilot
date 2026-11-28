@@ -1,21 +1,15 @@
 """AmapNavi 外挂 App 的变道命令 -> DesireHelper 的桥接。
 
 数据流：
-  App --(UDP 4211)--> amapnavi 进程(protocol.update_command) --(写 JSON)-->
+  App --(UDP 4211 / 7706)--> amapnavi 进程(写入 JSON) -->
   本模块轮询 -> DesireHelper.update()
 
-之所以用文件而不是 cereal：DesireHelper 位于 controls 循环里，只拿到 carState，
-没有自己的 SubMaster，用文件传递是对 upstream 侵入最小的方式。
+DesireHelper 位于 controls 循环里，只拿得到 carState，没有自己的
+SubMaster，所以用文件传递命令，避免为一条命令去改 modeld 的订阅。
 
-设计目标：**尽量不改 upstream 文件**。所有轮询、去重、超时、优先级逻辑都放在
-本模块，``desire_helper.py`` 里只保留三处最小改动：
-  1) import 本模块
-  2) 构造阶段挂一个实例
-  3) update() 里取一次 remote_dir，参与 one_blinker 判断与方向选择
-
-语义（与 carrot 一致）：App 下发的 LANECHANGE 只当作「一次虚拟转向灯按键」，
-只产生变道请求；能否真正变道仍由 upstream 的速度/盲区/ALC/扭矩等条件决定，
-本模块不绕过任何安全检查。
+语义（与 carrot 一致）：App 下发的 LANECHANGE 只当作「一次虚拟转向灯
+按键」，只产生变道请求；能否真正变道仍由速度/盲区/ALC/扭矩等条件决定。
+FORCELEFT/FORCERIGHT 额外跳过最低变道车速，供低速/静止测试使用。
 """
 
 import json
@@ -27,7 +21,7 @@ from openpilot.common.realtime import DT_MDL
 
 LaneChangeDirection = log.LaneChangeDirection
 
-# App 下发的命令落盘位置（由 amapnavi 进程的 protocol.update_command() 写入）
+# App 下发的命令落盘位置（由 amapnavi 进程写入）
 REMOTE_CMD_FILE = os.getenv("AMAP_NAV_CMD", "/data/amapnav_cmd.json")
 # 一条命令维持多久（秒）：覆盖一次完整的变道请求过程
 REMOTE_HOLD_S = 3.0
@@ -47,8 +41,9 @@ class RemoteLaneChangeCommand:
     self.poll_frames = max(1, int(poll_frames))
 
     self._dir = _NONE
+    self._force = False
     self._timer = 0.0
-    self._index = None      # None = 还没读过；首读默认只同步索引，避免重放旧命令
+    self._index = None
     self._frame = 0
 
   # ---------------------------------------------------------------- 内部
@@ -64,16 +59,23 @@ class RemoteLaneChangeCommand:
 
     index = data.get("index")
     if index is None:
-      return
+      # 兼容没有 index 的旧 App：用文件 mtime 作为一次性索引
+      try:
+        index = int(os.path.getmtime(self.cmd_file) * 1000)
+      except OSError:
+        return
+    try:
+      index = int(index)
+    except (TypeError, ValueError):
+      pass
+
     if self._index is None:
-      # 首次读到：一般只记下索引，避免开机时把上次残留的老命令重放一遍。
-      # 但如果文件是刚写进来的（App 在这之前几秒内下发的），说明命令是新的，
-      # 照常执行 —— 否则设备/controls 每次重启后，App 发的第一条变道命令
-      # 都会被这里吞掉，要按第二次才有反应。
-      self._index = index
+      # 首次读到：只有文件是刚写入的才执行；旧命令只记索引不重放。
+      # 注意先检查 freshness 再记索引，否则同一 index 的新命令会被永久吞掉。
       if not self._is_fresh():
         return
-    elif index == self._index:       # 同一条命令不重复触发
+      self._index = index
+    elif index == self._index:
       return
     else:
       self._index = index
@@ -81,26 +83,32 @@ class RemoteLaneChangeCommand:
     if str(data.get("cmd", "")).upper() != "LANECHANGE":
       return
     arg = str(data.get("arg", "")).upper()
-    if arg == "LEFT":
+    if arg in ("LEFT", "FORCELEFT"):
       self._dir = LaneChangeDirection.left
-    elif arg == "RIGHT":
+    elif arg in ("RIGHT", "FORCERIGHT"):
       self._dir = LaneChangeDirection.right
     else:
       return
+    self._force = arg.startswith("FORCE")
     self._timer = self.hold_s
 
   def _is_fresh(self) -> bool:
-    """命令文件是不是刚写进来的（hold_s 以内），用来区分新命令和开机残留。"""
+    """命令文件是不是刚写进来的（hold_s 以内）。"""
     try:
       return (time.time() - os.path.getmtime(self.cmd_file)) <= self.hold_s
     except OSError:
       return False
 
   # ---------------------------------------------------------------- 对外
-  def update(self, carstate, dt: float = DT_MDL) -> int:
-    """推进一帧，返回本帧应采用的变道方向。
+  @property
+  def force(self) -> bool:
+    """当前远程命令是否要求跳过最低变道车速。"""
+    return self._force
 
-    真实转向灯优先（左/右单边点亮时），其次才是外挂命令；
+  def update(self, carstate, dt: float = DT_MDL) -> int:
+    """推进一步，返回本帧应采用的变道方向。
+
+    真实转向灯优先（已单边点亮时），其次才是外挂命令；
     都没有意图时返回 ``LaneChangeDirection.none``。
     """
     self._poll()
@@ -109,9 +117,12 @@ class RemoteLaneChangeCommand:
       self._timer = max(0.0, self._timer - dt)
       if self._timer == 0.0:
         self._dir = _NONE
+        self._force = False
 
     if carstate.leftBlinker and not carstate.rightBlinker:
+      self._force = False
       return LaneChangeDirection.left
     if carstate.rightBlinker and not carstate.leftBlinker:
+      self._force = False
       return LaneChangeDirection.right
     return self._dir
