@@ -23,6 +23,7 @@ from msgq.visionipc import VisionIpcServer
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.common.params import Params
+from openpilot.selfdrive.carrot.turn_types import TURN_TYPE_TEXT
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.phone_navi.v2_protocol import V2Protocol
 
@@ -313,16 +314,32 @@ class PhoneNaviServer:
       return "off ramp"
     return "turn"
 
-  @staticmethod
-  def _v2_modifier(value: dict[str, Any]) -> str:
+  # turn_type 明确表示"直行/通知"的码，其余未知码才退回方向文本匹配。
+  _V2_STRAIGHT_TURNS = frozenset((0, 51, 52, 53, 54, 55, 153, 154, 249))
+
+  @classmethod
+  def _v2_modifier(cls, value: dict[str, Any]) -> str:
+    """方向只能从 turn_type 推。
+
+    App 的 near/mid/far_direction 里放的是路名（"丹梓大道"/"聚龙山路"），
+    以前拿它们匹配 left/right/straight 永远不命中，TBT 方向就一直直行；
+    现在按 carrot 的 turn_type 映射表（TURN_TYPE_TEXT）取 modifier，
+    文本只在 turn_type 缺失时作为兜底。
+    """
+    try:
+      turn = int(value.get("turn_type"))
+    except (TypeError, ValueError):
+      turn = -1
+    known = TURN_TYPE_TEXT.get(turn)
+    if known is not None:
+      return known[1]
+    if turn in cls._V2_STRAIGHT_TURNS:
+      return "straight"
     for key in ("near_direction", "mid_direction", "far_direction"):
       text = str(value.get(key) or "").lower()
-      if "left" in text:
-        return "left"
-      if "right" in text:
-        return "right"
-      if "straight" in text:
-        return "straight"
+      for word in ("uturn", "left", "right", "straight"):
+        if word in text:
+          return word
     return "straight"
 
   def _v2_instruction_payload(self, value: dict[str, Any]) -> dict[str, Any]:

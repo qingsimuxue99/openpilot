@@ -23,6 +23,11 @@ import socket
 import threading
 import time
 
+# TBT 转向码 -> (maneuverType, maneuverModifier)。表本体放在轻量模块里，
+# 因为 phone_navi 也要用它推 TBT 方向，而那里不能导入本包
+# （``amapnavi/__init__`` 会拉起 opendbc / OpenCV）。
+from openpilot.selfdrive.carrot.turn_types import TURN_TYPE_TEXT
+
 # cereal / Params 在 CarrotManBridge 里延迟导入：NaviState 是纯解析逻辑，
 # 单独 import 本模块时不需要 capnp 环境（方便跑单元测试）。
 
@@ -51,26 +56,7 @@ TURN_TYPE_MAP = {
   153: 6, 154: 6, 249: 6,             # TG
 }
 
-# 与 carrot 的 turn_type_mapping 对应，供将来做 UI 提示时使用
-TURN_TYPE_TEXT = {
-  12: ("turn", "left"), 16: ("turn", "sharp left"),
-  13: ("turn", "right"), 19: ("turn", "sharp right"),
-  102: ("off ramp", "slight left"), 105: ("off ramp", "slight left"),
-  112: ("off ramp", "slight left"), 115: ("off ramp", "slight left"),
-  101: ("off ramp", "slight right"), 104: ("off ramp", "slight right"),
-  111: ("off ramp", "slight right"), 114: ("off ramp", "slight right"),
-  7: ("fork", "left"), 44: ("fork", "left"), 17: ("fork", "left"),
-  75: ("fork", "left"), 76: ("fork", "left"), 118: ("fork", "left"),
-  6: ("fork", "right"), 43: ("fork", "right"), 73: ("fork", "right"),
-  74: ("fork", "right"), 123: ("fork", "right"), 124: ("fork", "right"),
-  117: ("fork", "right"),
-  131: ("rotary", "slight right"), 132: ("rotary", "slight right"),
-  133: ("rotary", "right"), 134: ("rotary", "sharp right"), 135: ("rotary", "sharp right"),
-  136: ("rotary", "sharp left"), 137: ("rotary", "sharp left"), 138: ("rotary", "sharp left"),
-  139: ("rotary", "left"), 140: ("rotary", "slight left"), 141: ("rotary", "slight left"),
-  142: ("rotary", "straight"),
-  14: ("turn", "uturn"), 201: ("arrive", "straight"),
-}
+# 与 carrot 的 turn_type_mapping 对应，供将来做 UI 提示时使用（见 TURN_TYPE_TEXT 导入）
 
 
 def _i(value, default=0):
