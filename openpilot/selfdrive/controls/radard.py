@@ -19,8 +19,7 @@ from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 
 # 侧前目标（leadLeft / leadRight）：上游只填 leadOne/leadTwo，carrot 移植过来的
 # 前侧盲区与 UI 黄圈都依赖这两个字段，这里补上。没有点云时该模块返回 None，不影响原有逻辑。
-from openpilot.selfdrive.controls.lib.side_leads import (lead_is_off_path, model_path_polyline,
-                                                         side_leads)
+from openpilot.selfdrive.controls.lib.side_leads import side_leads
 
 
 # Default lead acceleration decay set to 50% at 1s
@@ -196,28 +195,6 @@ def get_custom_yrel(CP: structs.CarParams, CP_SP: structs.CarParamsSP, lead_dict
   return lead_dict
 
 
-def _reject_off_path_lead(lead_dict: dict[str, Any], polyline) -> dict[str, Any]:
-  """护栏过滤：把「远 + 明显偏离预测路径」的前车目标判成不存在。
-
-  弯道护栏 / 路边设施是静止的金属目标，雷达回波强；而视觉模型在两个 leadsV3
-  槽位里也会给出较高的 prob（实测中位 0.70），所以 get_lead 的视觉-雷达配对会
-  接受它，leadOne 和 leadTwo 同时变成同一个护栏目标，MPC 直接给到 ACCEL_MIN。
-  实测 11 条路线 60.9 万帧里有 2058 帧属于这种满刹，且集中在弯道（猛刹帧有
-  61.8% 发生在半径 <300m 的弯道上，不刹帧只有 48.1%）。
-
-  只靠 prob 过滤没有用。真正能分开的是几何：护栏在弯道外侧，到模型预测路径的
-  横向距离 dPath 稳定大于本车道半宽。判据见 side_leads.lead_is_off_path ——
-  只拦 12m 以外的目标，近距离一律放行，避免误杀 cut-in。
-  """
-  if not lead_dict.get("present"):
-    return lead_dict
-  try:
-    off = lead_is_off_path(polyline, lead_dict["dRel"], lead_dict["yRel"])
-  except Exception:
-    return lead_dict           # 判不了就不拦，宁可多看一个目标也不能漏刹
-  return {"present": False} if off else lead_dict
-
-
 class RadarD:
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParams, delay: float = 0.0):
     self.CP = CP
@@ -274,16 +251,6 @@ class RadarD:
       model_v_ego = sm['modelV2'].velocity.x[0]
     else:
       model_v_ego = self.v_ego
-    # 模型预测路径只算一次：leadOne/leadTwo 的护栏过滤和侧前目标筛选共用
-    model_x = model_y = ()
-    polyline = ()
-    try:
-      pos = sm['modelV2'].position
-      model_x, model_y = pos.x, pos.y
-      polyline = model_path_polyline(model_x, model_y)
-    except Exception:
-      pass
-
     leads_v3 = sm['modelV2'].leadsV3
     if len(leads_v3) > 1:
       for i in range(2):
@@ -294,12 +261,10 @@ class RadarD:
         else:
           self.lead_prob_filters[i].update(lead_prob)
 
-      self.radar_state.leadOne = _reject_off_path_lead(
-        get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
-                 self.CP, self.CP_SP, low_speed_override=True), polyline)
-      self.radar_state.leadTwo = _reject_off_path_lead(
-        get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
-                 self.CP, self.CP_SP, low_speed_override=False), polyline)
+      self.radar_state.leadOne = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
+                                          self.CP, self.CP_SP, low_speed_override=True)
+      self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
+                                          self.CP, self.CP_SP, low_speed_override=False)
 
     # *** 侧前目标（leadLeft / leadRight）***
     # 上游 radard 只填 leadOne/leadTwo，这两个字段一直是默认值，导致
@@ -307,6 +272,12 @@ class RadarD:
     # 没有点云的车：side_leads 返回 None，这里跳过赋值，字段保持 present=False，
     # 行为与改动前完全一致（不会误报，也不会抛异常）。
     # 横向判据用模型预测路径（dPath），不是车道宽——和 carrot 一致，弯道不会误判。
+    model_x = model_y = ()
+    try:
+      pos = sm['modelV2'].position
+      model_x, model_y = pos.x, pos.y
+    except Exception:
+      pass
     try:
       lead_left, lead_right = side_leads(self.tracks.values(), model_x, model_y)
       if lead_left is not None:

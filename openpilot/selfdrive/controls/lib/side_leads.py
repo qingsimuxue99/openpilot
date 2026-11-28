@@ -31,16 +31,6 @@ CENTER_HALF_WIDTH_M = 1.8        # |dPath| 小于此值算本车道
 SIDE_MAX_DPATH_M = 3.5           # 侧向目标不得离预测路径太远
 SIDE_MIN_DREL_M = 5.0            # 太近的不是「侧前」目标（那属于 leadOne/leadTwo）
 
-# ── leadOne / leadTwo 的护栏过滤（弯道护栏被当成前车猛刹）─────────────────
-# 只过滤「远 + 明显偏离预测路径」的目标：近距离一律保留，保证 cut-in 不被误杀。
-# 阈值来自实测（11 条路线 60.9 万帧前车帧）：
-#   dRel>=12 且 |dPath|>2.0  → 砍掉 100% 的护栏型误刹帧，
-#                              只损失 3.2% 的前车帧 / 11.2% 的猛刹帧
-#   若改用平坦阈值（不按距离分档）|dPath|>2.0，会砍掉 29.5% 的猛刹帧
-#   —— 那里面大量是低速本车道正常跟车，所以必须按距离分档
-LEAD_DPATH_GATE_MIN_DREL_M = 12.0   # 只对这么远以外的目标做横向门控
-LEAD_MAX_DPATH_M = 2.0              # 离预测路径超过此距离的不当前车
-
 
 # ---------------------------------------------------------------- dPath
 def model_path_polyline(model_x, model_y) -> tuple[tuple[float, float], ...]:
@@ -93,39 +83,6 @@ def d_path(polyline: tuple[tuple[float, float], ...], x: float, y: float) -> flo
       # 单位切向 = (dx, dy)/|seg|；法向分量 = -ty*ox + tx*oy，两边同乘 |seg|
       best_d = (-dy * ox + dx * oy) / math.sqrt(seg_sq)
   return best_d if best_sq < math.inf else float(y)
-
-
-def lead_is_off_path(polyline, d_rel, y_rel,
-                     min_drel: float = LEAD_DPATH_GATE_MIN_DREL_M,
-                     max_dpath: float = LEAD_MAX_DPATH_M) -> bool:
-  """这个前车目标是不是「冒充前车的护栏/邻道车」——是则返回 True。
-
-  弯道上护栏、路边设施会被雷达当成静止目标，而视觉模型在两个 leadsV3 槽位里都
-  给出较高的 prob（实测中位 0.70），于是 get_lead 的视觉-雷达配对会接受它，
-  leadOne / leadTwo 同时变成同一个护栏目标，MPC 直接给到 ACCEL_MIN 满刹。
-
-  只靠 prob 过滤没有用（模型很确信）。真正能区分的是**几何**：护栏在弯道外侧，
-  到模型预测路径的横向距离 dPath 会稳定地大于本车道半宽。
-
-  刻意按距离分档，而且只拦远处的目标：
-  * ``d_rel < min_drel`` 一律放行 —— 近距离的 cut-in / 跟车不能被误杀，
-    这是安全底线；MPC 对近距离目标有充分反应时间。
-  * ``d_rel >= min_drel`` 且 ``|dPath| > max_dpath`` 才拦 —— 实测这个组合
-    能覆盖全部护栏型误刹帧，同时只丢掉 3.2% 的前车帧。
-
-  拿不到模型路径时（polyline 为空）``d_path`` 会退回 y_rel，直路上等价；
-  路径异常短时也按 y_rel 判，行为不比改动前更激进。
-  """
-  try:
-    d = float(d_rel)
-    y = float(y_rel)
-  except (TypeError, ValueError):
-    return False
-  if not (math.isfinite(d) and math.isfinite(y)):
-    return False
-  if d < min_drel:
-    return False
-  return abs(d_path(polyline, d, y)) > max_dpath
 
 
 # ---------------------------------------------------------------- 选目标
