@@ -80,6 +80,12 @@ class RemoteLaneChangeCommand:
     if index == self._carrot_index:
       # Same command already consumed; suppress the legacy file path too.
       return True
+    if self._carrot_index is None:
+      # carrot_man 会一直以 5Hz 重发最后一条命令，所以进程刚起来时读到的那条可能是
+      # 几分钟前的旧命令（App 早就松手了）。第一次只记索引、不执行，等索引真正变化
+      # 才算新命令——与文件通道的 _is_fresh 同样的保护。
+      self._carrot_index = index
+      return True
     self._carrot_index = index
     self._apply(getattr(carrot_man, "carrotArg", ""))
     return True
