@@ -39,6 +39,10 @@ STATE_PATH = Path("/data/phone_navi_state.json")
 MAX_FRAME_BYTES = 16 * 1024 * 1024
 # App 断开后仍然重发多久（给重连留时间）；超过就停发并把导航标成无效
 CLIENT_GRACE_S = 30.0
+# 超过这么久没有收到 App 推进的数据就认为导航已经结束：停止重发并清空
+# （对齐 carrot-wip-merge 里 carrot_serv 的做法——没有数据就把 TBT/SDI 清零，
+#  否则 App 结束导航后 TCP 半开残留会让最后一条 TBT 一直挂在屏幕上）
+NAV_DATA_STALE_S = 5.0
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
@@ -285,6 +289,7 @@ class PhoneNaviServer:
     self.device_id = str(self.params.get("DongleId") or "comma-device")
     self.hostname = socket.gethostname()
     self.last_client_at = 0.0
+    self.last_rx_at = 0.0
     self.publisher = CerealPublisher(self._client_active)
     self.map_publisher = MapStreamPublisher()
     self.stop_event = threading.Event()
@@ -307,13 +312,28 @@ class PhoneNaviServer:
     threading.Thread(target=self.telemetry_loop, name="phone-nav-telemetry", daemon=True).start()
 
   def _client_active(self) -> bool:
-    """最近是否还有 App 连着（断开后留 CLIENT_GRACE_S 的重连宽限）。"""
+    """最近是否还有 App 在推进导航数据。
+
+    不能只看"有没有 TCP 连接对象"：App 被杀、切后台或结束导航后连接常常
+    半开残留，服务端收不到 FIN，于是会一直重发最后一条导航，右下角 TBT 就
+    永远不消失（carrot-wip-merge 的 carrot_serv 是数据停了就清零，这里对齐）。
+    收到过数据后，一切以"数据是否还在更新"为准；从没收到过数据时才退回
+    连接/重连宽限判断，保持原来的重连行为。
+    """
+    now = time.monotonic()
+    last_rx = getattr(self, "last_rx_at", 0.0)
+    if last_rx > 0.0:
+      return (now - last_rx) < NAV_DATA_STALE_S
     if getattr(self, "clients", None) or getattr(self, "v1_clients", None):
       return True
-    return (time.monotonic() - getattr(self, "last_client_at", 0.0)) < CLIENT_GRACE_S
+    return (now - getattr(self, "last_client_at", 0.0)) < CLIENT_GRACE_S
 
   def _mark_client(self) -> None:
     self.last_client_at = time.monotonic()
+
+  def _mark_rx(self) -> None:
+    self.last_client_at = time.monotonic()
+    self.last_rx_at = self.last_client_at
 
   def send_json(self, conn: socket.socket, payload: dict[str, Any]) -> None:
     with self.clients_lock:
@@ -479,8 +499,12 @@ class PhoneNaviServer:
       if mode in ("guiding", "off_route") and not self._v2_navigation_enabled:
         self.params.put_bool("NavigationEnabled", True, block=True)
         self._v2_navigation_enabled = True
-      elif mode == "idle" and not value.get("route_present", False):
-        self.publisher.clear()
+      elif mode == "idle":
+        # App 报"没在导航"就立刻清空：carrot-wip-merge 里 carrot_serv 也是
+        # 没有导航就清零，不能等 route_present 归零（高德常把路线信息留到
+        # 下一次导航），否则结束导航后 TBT 会一直挂着。
+        if self.publisher.last_instruction is not None or self.publisher.last_route is not None:
+          self.publisher.clear()
         if self._v2_navigation_enabled:
           self.params.put_bool("NavigationEnabled", False, block=True)
           self._v2_navigation_enabled = False
@@ -543,6 +567,7 @@ class PhoneNaviServer:
           continue
         try:
           result = self.v2.update_item(name, payload)
+          self._mark_rx()
           if result is not None:
             value, present = result
             self._on_v2_item(name, value, present)
@@ -765,6 +790,7 @@ class PhoneNaviServer:
           continue
         message_type = str(payload.get("type") or "")
         self.save_state(payload)
+        self._mark_rx()
         if message_type == "hello":
           self.send_json(conn, {"type": "helloAck", "protocol": 1, "map": map_info})
         elif message_type == "destination":
