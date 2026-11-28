@@ -93,6 +93,7 @@ class CruiseLayout(Widget):
     items = [
       self._toggles_layout._toggles["LongitudinalPersonality"],
       self._toggles_layout._toggles["IsMetric"],
+      self._toggles_layout._toggles["VisionOnlyLead"],
       self.scc_v_toggle,
       self.scc_m_toggle,
       self.sla_settings_button,
