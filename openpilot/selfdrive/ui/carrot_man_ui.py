@@ -340,6 +340,38 @@ def _read(sm):
   return data
 
 
+def _read_nav_instruction(sm):
+  """V2 模式下 carrotMan 只剩心跳，TBT 回退到 phone_navi 的 navInstruction。"""
+  if sm is None or not sm.valid.get("navInstruction", False):
+    return None
+  age = time.monotonic() - sm.recv_time.get("navInstruction", 0.0)
+  if age > CARROT_MAN_HIDE_S:
+    return None
+  ni = sm["navInstruction"]
+  main_text = str(getattr(ni, "maneuverPrimaryText", "") or "")
+  road_name = str(getattr(ni, "maneuverSecondaryText", "") or "")
+  if not main_text and not road_name:
+    return None
+  modifier = str(getattr(ni, "maneuverModifier", "") or "").lower()
+  if "left" in modifier:
+    turn_info = TURN_LEFT
+  elif "right" in modifier:
+    turn_info = TURN_RIGHT
+  elif "uturn" in modifier:
+    turn_info = TURN_UTURN
+  else:
+    turn_info = TURN_STRAIGHT
+  return {
+    "main_text": main_text,
+    "road_name": road_name,
+    "sdi_descr": "",
+    "turn_info": turn_info,
+    "turn_dist_m": int(getattr(ni, "maneuverDistance", 0) or 0),
+    "go_dist_m": int(getattr(ni, "distanceRemaining", 0) or 0),
+    "fresh": age < CARROT_MAN_STALE_S,
+  }
+
+
 # ------------------------------------------------------------------ 绘制
 _draw_err_logged = False
 _last_log = 0.0
@@ -361,6 +393,8 @@ def draw_carrot_man_hud(rect: rl.Rectangle, sm=None) -> None:
   global _last_log
 
   data = _read(sm)
+  if data is None:
+    data = _read_nav_instruction(sm)
   if data is None:
     return
 

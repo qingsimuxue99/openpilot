@@ -2,8 +2,9 @@
 把 App（导航）下发的道路限速接到 SP 的限速功能。
 
 数据链路：
-  App --UDP 7706--> carrot_man 进程 --> carrotMan cereal --> 本模块
-    --> SpeedLimitResolver --> longitudinalPlanSP --> UI 限速图标 / 限速辅助(SLA)
+  旧格式：App --UDP 7706--> carrot_man --> carrotMan --> 本模块
+  V2 格式：App --UDP 7714--> phone_navi --> navInstruction.speedLimit --> 本模块兜底
+  两条都 --> SpeedLimitResolver --> longitudinalPlanSP --> UI 限速图标 / 限速辅助(SLA)
 
 为什么单独一个源：SpeedLimitResolver 原本只有 car（车机相机识别）和 map
 （离线地图）两个源，车上没有相机识别、mapd 也没数据时限速功能一直是空的。
@@ -31,41 +32,57 @@ class AppLimitSource:
   """
 
   def __init__(self):
-    self.sm = messaging.SubMaster(['carrotMan'])
+    self.sm = messaging.SubMaster(['carrotMan', 'navInstruction'])
     self.limit_ms = 0.0      # 限速 (m/s)
     self.distance_m = 0.0    # 到限速点距离 (m)
     self._last_rx = 0.0
+    self._last_nav_rx = 0.0
+
+  def _clear(self) -> None:
+    self.limit_ms = 0.0
+    self.distance_m = 0.0
 
   def update(self) -> tuple[float, float]:
-    """取一次最新值，返回 (限速 m/s, 距离 m)；无效时 (0, 0)。"""
+    """取一次最新值，返回 (限速 m/s, 距离 m)；无效时 (0, 0)。
+
+    V2 模式下 App 不再通过 7706 发送 nRoadLimitSpeed/xSpdLimit，导航正文
+    改走 7714；phone_navi 会把 V2 speed 写入 navInstruction.speedLimit。
+    因此 carrotMan 没有新鲜导航数据时，用 navInstruction 作为兜底。
+    """
     self.sm.update(0)
+    now = time.monotonic()
 
     if self.sm.updated['carrotMan']:
-      self._last_rx = time.monotonic()
       cm = self.sm['carrotMan']
-
       sdi_kph = int(cm.xSpdLimit)
       road_kph = int(cm.nRoadLimitSpeed)
 
-      if not cm.vehicleNaviActive:
-        # App 断开：清掉限速，图标会退回灰色 ---
-        self.limit_ms = 0.0
-        self.distance_m = 0.0
-      elif sdi_kph > 0:
-        # SDI（区间/流动测速）更具体，带距离
-        self.limit_ms = sdi_kph * CV.KPH_TO_MS
-        self.distance_m = float(cm.xSpdDist)
-      elif road_kph > 0:
-        # 道路限速：当前就在限速路段，距离 0
-        self.limit_ms = road_kph * CV.KPH_TO_MS
-        self.distance_m = 0.0
-      else:
-        self.limit_ms = 0.0
-        self.distance_m = 0.0
+      if cm.vehicleNaviActive:
+        self._last_rx = now
+        if sdi_kph > 0:
+          # SDI（区间/流动测速）更具体，带距离
+          self.limit_ms = sdi_kph * CV.KPH_TO_MS
+          self.distance_m = float(cm.xSpdDist)
+        elif road_kph > 0:
+          # 道路限速：当前就在限速路段，距离 0
+          self.limit_ms = road_kph * CV.KPH_TO_MS
+          self.distance_m = 0.0
+        else:
+          self._clear()
+        return self.limit_ms, self.distance_m
+      # V2/心跳模式：carrotMan 仍然存在，但不再携带导航限速，继续看 navInstruction。
 
-    elif self._last_rx and time.monotonic() - self._last_rx > STALE_TIMEOUT:
-      self.limit_ms = 0.0
-      self.distance_m = 0.0
+    if self.sm.updated['navInstruction'] and self.sm.valid['navInstruction']:
+      limit_ms = float(self.sm['navInstruction'].speedLimit)
+      if limit_ms > 0.0:
+        self._last_nav_rx = now
+        self.limit_ms = limit_ms
+        self.distance_m = 0.0
+        return self.limit_ms, self.distance_m
+
+    last_rx = max(self._last_rx, self._last_nav_rx)
+    if last_rx and now - last_rx > STALE_TIMEOUT:
+      self._clear()
 
     return self.limit_ms, self.distance_m
 

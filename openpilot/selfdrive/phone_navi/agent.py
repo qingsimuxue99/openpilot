@@ -352,7 +352,15 @@ class PhoneNaviServer:
 
   def _on_v2_item(self, name: str, value: Any, present: bool) -> None:
     if not present:
-      if name == "route":
+      if name == "speed":
+        # 清掉限速；重发当前 guidance 时不再带 speedLimit，capnp 默认 0。
+        self._v2_speed_limit_mps = -1.0
+        if self._v2_guidance is not None:
+          try:
+            self.publisher.publish_instruction(self._v2_instruction_payload(self._v2_guidance))
+          except Exception:
+            LOGGER.exception("phone_navi v2 speed clear failed")
+      elif name == "route":
         self.publisher.clear()
       return
     if not isinstance(value, dict):
