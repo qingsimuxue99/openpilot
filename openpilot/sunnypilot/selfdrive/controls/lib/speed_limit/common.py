@@ -27,3 +27,4 @@ class Mode(IntEnumBase):
   information = 1
   warning = 2
   assist = 3
+  auto = 4    # 自动：限速一变就直接接管设定速度，不需要用户按 +/- 确认

@@ -277,6 +277,106 @@ class TestSpeedLimitAssist(OpenpilotTestCase):
       elif initial_state in ACTIVE_STATES:
         assert self.sla.state in ACTIVE_STATES
 
+  def _enable_auto_mode(self):
+    self.params.put("SpeedLimitMode", int(Mode.auto), block=True)
+    self.sla.auto_mode = True
+    self.sla.enabled = True
+
+  def test_auto_mode_from_param_engages_without_confirmation(self):
+    """设置页切到 Auto 后，不需要按 +/- 就直接接管道路限速"""
+    self.params.put("SpeedLimitMode", int(Mode.auto), block=True)
+
+    for _ in range(int(1. / DT_MDL)):
+      self.sla.update(True, False, SPEED_LIMITS['city'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                      SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.auto_mode and self.sla.enabled
+    assert self.sla.state in ACTIVE_STATES
+    assert self.sla.is_enabled and self.sla.is_active
+    assert self.sla.output_v_target == SPEED_LIMITS['city']
+
+  def test_auto_mode_pcm_long_engages_without_confirmation(self):
+    self._enable_auto_mode()
+
+    for _ in range(int(3. / DT_MDL)):
+      self.sla.update(True, False, SPEED_LIMITS['city'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                      SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.state in ACTIVE_STATES
+    assert self.sla.output_v_target == SPEED_LIMITS['city']
+
+  def test_auto_mode_pcm_long_keeps_active_on_low_speed_limit_change(self):
+    self._enable_auto_mode()
+    self.initialize_active_state(self.pcm_long_max_set_speed)
+    self.sla.speed_limit_prev = SPEED_LIMITS['highway']
+
+    # 65 -> 35 mph（低于 CST），assist 模式下需要按键确认，auto 模式应继续接管
+    self.sla.update(True, False, SPEED_LIMITS['highway'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                    SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert not self.sla.apply_confirm_speed_threshold
+    assert self.sla.state in ACTIVE_STATES
+    assert self.sla.output_v_target == SPEED_LIMITS['city']
+
+  def test_assist_mode_pcm_long_low_speed_limit_change_goes_preactive(self):
+    """assist 模式行为保持不变：低于 CST 的限速变化仍退回 preActive 等按键"""
+    self.initialize_active_state(self.pcm_long_max_set_speed)
+    self.sla.speed_limit_prev = SPEED_LIMITS['highway']
+
+    self.sla.update(True, False, SPEED_LIMITS['highway'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                    SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.apply_confirm_speed_threshold
+    assert self.sla.state == SpeedLimitAssistState.preActive
+
+  def test_auto_mode_non_pcm_long_disabled_to_active(self):
+    self.sla.pcm_op_long = False
+    self._enable_auto_mode()
+
+    for _ in range(int(1. / DT_MDL)):
+      self.sla.update(True, False, SPEED_LIMITS['city'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                      SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.state in ACTIVE_STATES
+    assert self.sla.output_v_target == SPEED_LIMITS['city']
+
+  def test_assist_mode_non_pcm_long_disabled_to_preactive(self):
+    """assist 模式行为保持不变：非 PCM long 也要按键确认才接管"""
+    self.sla.pcm_op_long = False
+
+    for _ in range(int(1. / DT_MDL)):
+      self.sla.update(True, False, SPEED_LIMITS['city'], 0, self.pcm_long_max_set_speed, SPEED_LIMITS['city'],
+                      SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.state == SpeedLimitAssistState.preActive
+
+  def test_auto_mode_non_pcm_long_inactive_to_active_on_speed_limit_change(self):
+    self.sla.pcm_op_long = False
+    self._enable_auto_mode()
+    self.initialize_active_state(SPEED_LIMITS['city'])
+    self.sla.state = SpeedLimitAssistState.inactive
+    self.sla.speed_limit_prev = SPEED_LIMITS['highway']
+
+    self.sla.update(True, False, SPEED_LIMITS['city'], 0, SPEED_LIMITS['city'], SPEED_LIMITS['city'],
+                    SPEED_LIMITS['city'], True, 0, self.events_sp)
+
+    assert self.sla.state in ACTIVE_STATES
+    assert self.sla.output_v_target == SPEED_LIMITS['city']
+
+  def test_auto_mode_keeps_inactive_after_manual_cruise_change(self):
+    """自动模式下用户手动改设定速度仍可覆盖，不会被立即抢回去（限速不变时保持 inactive）"""
+    self._enable_auto_mode()
+    self.initialize_active_state(self.pcm_long_max_set_speed)
+
+    self.sla.update(True, False, SPEED_LIMITS['city'], 0, SPEED_LIMITS['highway'], SPEED_LIMITS['city'],
+                    SPEED_LIMITS['city'], True, 0, self.events_sp)
+    assert self.sla.state == SpeedLimitAssistState.inactive
+
+    for _ in range(int(2. / DT_MDL)):
+      self.sla.update(True, False, SPEED_LIMITS['city'], 0, SPEED_LIMITS['highway'], SPEED_LIMITS['city'],
+                      SPEED_LIMITS['city'], True, 0, self.events_sp)
+    assert self.sla.state == SpeedLimitAssistState.inactive
+
 
 class TestButtonStateTrackerSLAIntegration(OpenpilotTestCase):
 

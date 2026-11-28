@@ -1888,6 +1888,10 @@ msgid "Assist: Adjusts the vehicle's cruise speed based on the current road's sp
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/speed_limit_settings.py
+msgid "Auto: Automatically follows the current road's speed limit without pressing the +/- buttons."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/speed_limit_settings.py
 msgid "None: No Offset"
 msgstr ""
 

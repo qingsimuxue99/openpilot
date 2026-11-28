@@ -26,6 +26,8 @@ SpeedLimitSource = custom.LongitudinalPlanSP.SpeedLimit.Source
 
 ACTIVE_STATES = (SpeedLimitAssistState.active, SpeedLimitAssistState.adapting)
 ENABLED_STATES = (SpeedLimitAssistState.preActive, SpeedLimitAssistState.pending, *ACTIVE_STATES)
+# 会接管设定速度的模式：assist 要用户按 +/- 确认，auto 直接接管
+ASSIST_MODES = (Mode.assist, Mode.auto)
 
 DISABLED_GUARD_PERIOD = 0.5  # secs.
 # secs. Time to wait after activation before considering temp deactivation signal.
@@ -62,7 +64,8 @@ class SpeedLimitAssist:
     self.pre_active_timer = 0
     self.is_metric = self.params.get_bool("IsMetric")
     set_speed_limit_assist_availability(self.CP, self.CP_SP, self.params)
-    self.enabled = self.params.get("SpeedLimitMode", return_default=True) == Mode.assist
+    self.auto_mode = self.params.get("SpeedLimitMode", return_default=True) == Mode.auto
+    self.enabled = self.params.get("SpeedLimitMode", return_default=True) in ASSIST_MODES
     self.long_enabled = False
     self.long_enabled_prev = False
     self.is_enabled = False
@@ -144,7 +147,8 @@ class SpeedLimitAssist:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
       self.is_metric = self.params.get_bool("IsMetric")
       set_speed_limit_assist_availability(self.CP, self.CP_SP, self.params)
-      self.enabled = self.params.get("SpeedLimitMode", return_default=True) == Mode.assist
+      self.auto_mode = self.params.get("SpeedLimitMode", return_default=True) == Mode.auto
+      self.enabled = self.params.get("SpeedLimitMode", return_default=True) in ASSIST_MODES
 
   def update_buttons(self, release_toggle: int) -> None:
     released = self._release_toggle_prev ^ release_toggle
@@ -192,6 +196,11 @@ class SpeedLimitAssist:
 
   @property
   def apply_confirm_speed_threshold(self) -> bool:
+    # 自动模式：任何限速都直接接管，不再要求用户按 +/- 确认
+    # （assist 模式在限速低于 CST 时会退回 preActive 等按键）
+    if self.auto_mode:
+      return False
+
     # below CST: always require user confirmation
     if self.v_cruise_cluster_below_confirm_speed_threshold:
       return True
@@ -221,6 +230,10 @@ class SpeedLimitAssist:
         self.state = SpeedLimitAssistState.active
     else:
       self.state = SpeedLimitAssistState.pending
+
+  def _auto_confirm(self) -> bool:
+    # 自动模式：只要有限速就直接算作"已确认"，不需要用户按 +/- 或把设定速度调到目标值
+    return bool(self.auto_mode and self._has_speed_limit)
 
   def _update_non_pcm_long_confirmed_state(self) -> bool:
     if self.target_set_speed_confirmed:
@@ -265,7 +278,7 @@ class SpeedLimitAssist:
 
         # PENDING
         elif self.state == SpeedLimitAssistState.pending:
-          if self.target_set_speed_confirmed:
+          if self.target_set_speed_confirmed or self._auto_confirm():
             self._update_confirmed_state()
           elif self.speed_limit_changed:
             self.state = SpeedLimitAssistState.preActive
@@ -273,7 +286,7 @@ class SpeedLimitAssist:
 
         # PRE_ACTIVE
         elif self.state == SpeedLimitAssistState.preActive:
-          if self.target_set_speed_confirmed:
+          if self.target_set_speed_confirmed or self._auto_confirm():
             self._update_confirmed_state()
           elif self.pre_active_timer <= 0:
             # Timeout - session ended
@@ -281,7 +294,9 @@ class SpeedLimitAssist:
 
         # INACTIVE
         elif self.state == SpeedLimitAssistState.inactive:
-          pass
+          if self.speed_limit_changed and self._auto_confirm():
+            # 自动模式：手动改过设定速度后，限速再变时重新接管
+            self._update_confirmed_state()
 
     # DISABLED
     elif self.state == SpeedLimitAssistState.disabled:
@@ -291,7 +306,7 @@ class SpeedLimitAssist:
           self.long_engaged_timer = int(DISABLED_GUARD_PERIOD / DT_MDL)
 
         elif self.long_engaged_timer <= 0:
-          if self.target_set_speed_confirmed:
+          if self.target_set_speed_confirmed or self._auto_confirm():
             self._update_confirmed_state()
           elif self._has_speed_limit:
             self.state = SpeedLimitAssistState.preActive
@@ -325,7 +340,7 @@ class SpeedLimitAssist:
 
         # PRE_ACTIVE
         elif self.state == SpeedLimitAssistState.preActive:
-          if self._update_non_pcm_long_confirmed_state():
+          if self._update_non_pcm_long_confirmed_state() or self._auto_confirm():
             self.state = SpeedLimitAssistState.active
           elif self.pre_active_timer <= 0:
             # Timeout - session ended
@@ -333,7 +348,10 @@ class SpeedLimitAssist:
 
         # INACTIVE
         elif self.state == SpeedLimitAssistState.inactive:
-          if self.speed_limit_changed:
+          if self.speed_limit_changed and self._auto_confirm():
+            # 自动模式：限速一变就直接接管，不进 preActive 等按键
+            self._update_confirmed_state()
+          elif self.speed_limit_changed:
             self.state = SpeedLimitAssistState.preActive
             self.pre_active_timer = int(PRE_ACTIVE_GUARD_PERIOD[self.pcm_op_long] / DT_MDL)
           elif self._update_non_pcm_long_confirmed_state():
@@ -347,7 +365,7 @@ class SpeedLimitAssist:
           self.long_engaged_timer = int(DISABLED_GUARD_PERIOD / DT_MDL)
 
         elif self.long_engaged_timer <= 0:
-          if self._update_non_pcm_long_confirmed_state():
+          if self._update_non_pcm_long_confirmed_state() or self._auto_confirm():
             self.state = SpeedLimitAssistState.active
           elif self._has_speed_limit:
             self.state = SpeedLimitAssistState.preActive
