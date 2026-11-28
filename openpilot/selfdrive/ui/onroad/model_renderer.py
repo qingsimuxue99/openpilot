@@ -16,6 +16,12 @@ CLIP_MARGIN = 500
 MIN_DRAW_DISTANCE = 10.0
 MAX_DRAW_DISTANCE = 100.0
 
+# lead 来源配色：雷达匹配保持黄光晕/红箭头，纯视觉用蓝色
+LEAD_RADAR_GLOW = (218, 202, 37, 255)
+LEAD_RADAR_CHEVRON = (201, 34, 49)
+LEAD_VISION_GLOW = (64, 156, 255, 255)
+LEAD_VISION_CHEVRON = (30, 120, 255)
+
 STOCK_PATH_GRADIENT = Gradient(
   start=(0.0, 1.0),
   end=(0.0, 0.0),
@@ -35,6 +41,7 @@ class LeadVehicle:
   glow: list[tuple[float, float]] = field(default_factory=list)
   chevron: list[tuple[float, float]] = field(default_factory=list)
   fill_alpha: int = 0
+  is_radar: bool = True
 
 
 class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
@@ -157,7 +164,8 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
         z = self._path.raw_points[idx, 2] if idx < len(self._path.raw_points) else 0.0
         point = self._map_to_screen(d_rel, -y_rel + self._camera_offset, z + self._path_offset_z)
         if point:
-          self._lead_vehicles[i] = self._update_lead_vehicle(d_rel, v_rel, point, self._rect)
+          self._lead_vehicles[i] = self._update_lead_vehicle(
+            d_rel, v_rel, point, self._rect, is_radar=bool(getattr(lead_data, "radar", False)))
 
   def _update_model(self, lead, path_x_array):
     """Update model visualization data based on model message"""
@@ -231,7 +239,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       stops=gradient_stops,
     )
 
-  def _update_lead_vehicle(self, d_rel, v_rel, point, rect):
+  def _update_lead_vehicle(self, d_rel, v_rel, point, rect, is_radar: bool = True):
     speed_buff, lead_buff = 10.0, 40.0
 
     # Calculate fill alpha
@@ -253,7 +261,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     glow = [(x + (sz * 1.35) + g_xo, y + sz + g_yo), (x, y - g_yo), (x - (sz * 1.35) - g_xo, y + sz + g_yo)]
     chevron = [(x + (sz * 1.25), y + sz), (x, y), (x - (sz * 1.25), y + sz)]
 
-    return LeadVehicle(glow=glow, chevron=chevron, fill_alpha=int(fill_alpha))
+    return LeadVehicle(glow=glow, chevron=chevron, fill_alpha=int(fill_alpha), is_radar=is_radar)
 
   def _draw_lane_lines(self):
     """Draw lane lines and road edges"""
@@ -294,8 +302,10 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       if not lead.glow or not lead.chevron:
         continue
 
-      rl.draw_triangle_fan(lead.glow, len(lead.glow), rl.Color(218, 202, 37, 255))
-      rl.draw_triangle_fan(lead.chevron, len(lead.chevron), rl.Color(201, 34, 49, lead.fill_alpha))
+      glow_color = LEAD_RADAR_GLOW if lead.is_radar else LEAD_VISION_GLOW
+      chevron_color = LEAD_RADAR_CHEVRON if lead.is_radar else LEAD_VISION_CHEVRON
+      rl.draw_triangle_fan(lead.glow, len(lead.glow), rl.Color(*glow_color))
+      rl.draw_triangle_fan(lead.chevron, len(lead.chevron), rl.Color(*chevron_color, lead.fill_alpha))
 
   @staticmethod
   def _get_path_length_idx(pos_x_array: np.ndarray, path_distance: float) -> int:
