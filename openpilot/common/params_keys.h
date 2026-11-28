@@ -153,6 +153,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"PairingEmail", {PERSISTENT, STRING}},
     {"PairingProvider", {PERSISTENT, STRING}},
     {"Version", {PERSISTENT, STRING}},
+  {"VisionOnlyLead", {PERSISTENT | BACKUP, BOOL}},
 
     // --- sunnypilot params --- //
     {"AccelBoostSP", {PERSISTENT | BACKUP, BOOL, "1"}},

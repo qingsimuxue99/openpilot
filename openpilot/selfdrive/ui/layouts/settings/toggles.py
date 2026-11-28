@@ -35,7 +35,11 @@ DESCRIPTIONS = {
   'RecordFront': tr_noop("Upload data from the driver facing camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
-}
+  "VisionOnlyLead": tr_noop(
+    "Ignore radar targets when selecting the lead vehicle and use the vision model only. " +
+    "Radar-based side blind spot detection is unaffected."
+  ),
+  }
 
 
 class TogglesLayout(Widget):
@@ -61,7 +65,14 @@ class TogglesLayout(Widget):
         "metric.png",
         False,
       ),
-    }
+
+      "VisionOnlyLead": (
+        lambda: tr("Vision Only Lead"),
+        DESCRIPTIONS["VisionOnlyLead"],
+        "eye_open.png",
+        False,
+      ),
+      }
 
     self._long_personality_setting = multiple_button_item(
       lambda: tr("Driving Personality"),

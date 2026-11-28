@@ -205,6 +205,13 @@ class RadarD:
     self.kalman_params = KalmanParams(DT_MDL)
     self.lead_prob_filters = [FirstOrderFilter(0.0, 0.2, DT_MDL) for _ in range(2)]
 
+    # 纯视觉前车开关：打开后 leadOne/leadTwo 不使用雷达 track。
+    # 雷达 track 仍然保留，leadLeft/leadRight（侧前盲区）不受影响。
+    self.params = Params()
+    self.vision_only_lead = False
+    self._param_frame = 0
+    self._refresh_vision_only_lead()
+
     self.v_ego = 0.0
     self.v_ego_hist = deque([0.0], maxlen=int(round(delay / DT_MDL))+1)
     self.last_v_ego_frame = -1
@@ -214,8 +221,21 @@ class RadarD:
 
     self.ready = False
 
+  def _refresh_vision_only_lead(self) -> None:
+    try:
+      self.vision_only_lead = self.params.get_bool("VisionOnlyLead")
+    except Exception:
+      # 参数键缺失（旧 params_keys.h）时保持雷达参与，不影响原行为
+      self.vision_only_lead = False
+
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
+
+    # 设置页可能在中途切换，1Hz 刷新一次即可，避免每帧读文件
+    self._param_frame += 1
+    if self._param_frame >= 20:
+      self._param_frame = 0
+      self._refresh_vision_only_lead()
 
     if sm.recv_frame['carState'] != self.last_v_ego_frame:
       self.v_ego = sm['carState'].vEgo
@@ -261,9 +281,12 @@ class RadarD:
         else:
           self.lead_prob_filters[i].update(lead_prob)
 
-      self.radar_state.leadOne = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
+      # 纯视觉模式下传空 track 字典：get_lead 会自动走 modelV2 的视觉路径；
+      # self.tracks 仍保留给下面的 side_leads 使用。
+      lead_tracks = {} if self.vision_only_lead else self.tracks
+      self.radar_state.leadOne = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
                                           self.CP, self.CP_SP, low_speed_override=True)
-      self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
+      self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
                                           self.CP, self.CP_SP, low_speed_override=False)
 
     # *** 侧前目标（leadLeft / leadRight）***

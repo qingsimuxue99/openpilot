@@ -2741,3 +2741,11 @@ msgstr "未检测到"
 #: openpilot/selfdrive/ui/layouts/settings/eps_flash.py
 msgid "EPS flashing is only available on Honda and Acura vehicles."
 msgstr "EPS 刷写仅适用于本田和讴歌车辆。"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Vision Only Lead"
+msgstr "纯视觉前车"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Ignore radar targets when selecting the lead vehicle and use the vision model only. Radar-based side blind spot detection is unaffected."
+msgstr "选择前车时忽略雷达目标，只使用视觉模型。基于雷达的侧向盲区检测不受影响。"

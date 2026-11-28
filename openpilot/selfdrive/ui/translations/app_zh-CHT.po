@@ -2476,3 +2476,11 @@ msgstr ""
 #: openpilot/selfdrive/ui/widgets/prime.py
 msgid "✓ SUBSCRIBED"
 msgstr "✓ 已訂閱"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Vision Only Lead"
+msgstr "純視覺前車"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Ignore radar targets when selecting the lead vehicle and use the vision model only. Radar-based side blind spot detection is unaffected."
+msgstr "選擇前車時忽略雷達目標，只使用視覺模型。基於雷達的側向盲區偵測不受影響。"
