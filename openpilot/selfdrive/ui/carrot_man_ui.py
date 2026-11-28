@@ -234,9 +234,9 @@ TARGET_SOURCES = {
   "trafficStop": "停止线",
 }
 KPH_TO_MPH = 0.621371
-BADGE_FONT_SIZE = 34
-BADGE_PAD_X = 22.0
-BADGE_PAD_Y = 8.0
+BADGE_FONT_SIZE = 55
+BADGE_PAD_X = 35.0
+BADGE_PAD_Y = 14.0
 BADGE_GAP = 10.0            # 与导航框之间的间距
 BADGE_BG = rl.Color(255, 176, 32, 235)   # 与限速/警告同色系
 BADGE_FG = rl.Color(0, 0, 0, 255)
