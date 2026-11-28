@@ -223,20 +223,20 @@ struct CarState {
   seatbeltUnlatched @25 :Bool;  # driver seatbelt
 
   # lane line type/colour: -1 unknown, 0 dashed, 1 solid, +10 white, +20 yellow, +30 blue
-  leftLaneLine @74 :Int16 = -1;
-  rightLaneLine @75 :Int16 = -1;
-  laneLineInfoMonoTime @112 :UInt64;
+  leftLaneLine @62 :Int16 = -1;
+  rightLaneLine @63 :Int16 = -1;
+  laneLineInfoMonoTime @64 :UInt64;
 
   # blindspot sensors
   leftBlindspot @33 :Bool;  # Is there something blocking the left lane change
   rightBlindspot @34 :Bool; # Is there something blocking the right lane change
 
   # split blindspot sources: OEM stays in left/rightBlindspot, external goes to *Onnx
-  leftBlindspotOem @95 :Bool;
-  rightBlindspotOem @96 :Bool;
-  leftBlindspotOnnx @97 :Bool;
-  rightBlindspotOnnx @98 :Bool;
-  blindspotSplitSourcesValid @99 :Bool;
+  leftBlindspotOem @65 :Bool;
+  rightBlindspotOem @66 :Bool;
+  leftBlindspotOnnx @67 :Bool;
+  rightBlindspotOnnx @68 :Bool;
+  blindspotSplitSourcesValid @69 :Bool;
 
   fuelGauge @41 :Float32; # battery or fuel tank level from [0.0, 1.0]
   charging @43 :Bool;
