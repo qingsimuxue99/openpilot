@@ -305,6 +305,10 @@ class PhoneNaviServer:
     self._v2_guidance: dict[str, Any] | None = None
     self._v2_guidance_next: dict[str, Any] | None = None
     self._v2_navigation_enabled = False
+    # App 有没有明确报过导航状态；以及当前是不是在导航。
+    # 结束导航后高德/App 还会吐几包残留 guidance，必须挡住，否则 TBT 会闪回。
+    self._v2_status_seen = False
+    self._v2_navigating = False
     self.state = self.load_state()
     Path("/data/phone_navi_active").touch()
     self.params.put_bool("NavigationEnabled", True, block=True)
@@ -430,6 +434,12 @@ class PhoneNaviServer:
         return
       return
 
+    # App 已经明确报过"没在导航"：忽略迟到/残留的引导数据，避免 TBT 闪回。
+    # 对齐 carrot-wip-merge：carrot_serv 在 active_carrot<=1 时根本不发布 TBT。
+    if self._v2_status_seen and not self._v2_navigating and \
+        name in ("guidance_current", "guidance_next", "route", "speed"):
+      return
+
     if name == "route":
       self._v2_route_remaining_m = float(value.get("remain_distance_m") or 0.0)
       self._v2_route_remaining_s = float(value.get("remain_time_sec") or 0.0)
@@ -496,13 +506,23 @@ class PhoneNaviServer:
 
     if name == "navigation_status":
       mode = str(value.get("mode") or "")
-      if mode in ("guiding", "off_route") and not self._v2_navigation_enabled:
-        self.params.put_bool("NavigationEnabled", True, block=True)
-        self._v2_navigation_enabled = True
+      self._v2_status_seen = True
+      if mode in ("guiding", "off_route"):
+        self._v2_navigating = True
+        if not self._v2_navigation_enabled:
+          self.params.put_bool("NavigationEnabled", True, block=True)
+          self._v2_navigation_enabled = True
       elif mode == "idle":
         # App 报"没在导航"就立刻清空：carrot-wip-merge 里 carrot_serv 也是
         # 没有导航就清零，不能等 route_present 归零（高德常把路线信息留到
         # 下一次导航），否则结束导航后 TBT 会一直挂着。
+        self._v2_navigating = False
+        # 清掉缓存，后续迟到包的 republish 路径也不会再把旧 TBT 发出来
+        self._v2_guidance = None
+        self._v2_guidance_next = None
+        self._v2_route_remaining_m = 0.0
+        self._v2_route_remaining_s = 0.0
+        self._v2_speed_limit_mps = -1.0
         if self.publisher.last_instruction is not None or self.publisher.last_route is not None:
           self.publisher.clear()
         if self._v2_navigation_enabled:
