@@ -20,8 +20,7 @@ from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 # 侧前目标（leadLeft / leadRight）：上游只填 leadOne/leadTwo，carrot 移植过来的
 # 前侧盲区与 UI 黄圈都依赖这两个字段，这里补上。没有点云时该模块返回 None，不影响原有逻辑。
 from openpilot.selfdrive.controls.lib.side_leads import (lead_is_off_path, model_path_polyline,
-                                                          side_leads)
-from openpilot.selfdrive.controls.lib.stationary_lead_guard import StationaryLeadGuard
+                                                         side_leads)
 
 
 # Default lead acceleration decay set to 50% at 1s
@@ -229,8 +228,6 @@ class RadarD:
     self.tracks: dict[int, Track] = {}
     self.kalman_params = KalmanParams(DT_MDL)
     self.lead_prob_filters = [FirstOrderFilter(0.0, 0.2, DT_MDL) for _ in range(2)]
-    # 新增：静止目标确认闸（独立模块，upstream 合并不会冲突）
-    self.stationary_guard = StationaryLeadGuard()
 
     self.v_ego = 0.0
     self.v_ego_hist = deque([0.0], maxlen=int(round(delay / DT_MDL))+1)
@@ -268,9 +265,6 @@ class RadarD:
         self.tracks[ids] = Track(ids, v_lead, self.kalman_params)
       self.tracks[ids].update(rpt[0], rpt[1], rpt[2], v_lead)
 
-    # 更新静止目标确认闸所需的 track 历史
-    self.stationary_guard.observe(self.tracks)
-
     # *** publish radarState ***
     self.radar_state_valid = sm.all_checks()
     self.radar_state = log.RadarState.new_message()
@@ -301,28 +295,12 @@ class RadarD:
         else:
           self.lead_prob_filters[i].update(lead_prob)
 
-      # 转向角用于弯道加长静止确认时间；yawRate 在这批车上一直是 0，不能用。
-      steer_deg = 0.0
-      try:
-        steer_deg = float(sm['carState'].steeringAngleDeg)
-        try:
-          steer_deg -= float(sm['liveParameters'].angleOffsetDeg)
-        except Exception:
-          pass
-      except Exception:
-        pass
-      radar_available = len(self.tracks) > 0 and not getattr(self.CP, "radarUnavailable", False)
-
-      lead1 = _reject_off_path_lead(
+      self.radar_state.leadOne = _reject_off_path_lead(
         get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
                  self.CP, self.CP_SP, low_speed_override=True), polyline)
-      self.radar_state.leadOne = self.stationary_guard.filter(
-        lead1, leads_v3[0], steer_deg, radar_available=radar_available)
-      lead2 = _reject_off_path_lead(
+      self.radar_state.leadTwo = _reject_off_path_lead(
         get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
                  self.CP, self.CP_SP, low_speed_override=False), polyline)
-      self.radar_state.leadTwo = self.stationary_guard.filter(
-        lead2, leads_v3[1], steer_deg, radar_available=radar_available)
 
     # *** 侧前目标（leadLeft / leadRight）***
     # 上游 radard 只填 leadOne/leadTwo，这两个字段一直是默认值，导致
