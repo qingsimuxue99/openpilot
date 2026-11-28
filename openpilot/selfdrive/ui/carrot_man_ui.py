@@ -276,7 +276,7 @@ def _target_speed(sm):
     _turn_limiter.update(sm, v_set_kph * CV.KPH_TO_MS)
     cap = _turn_limiter.cap_mps * conv
     if _turn_limiter.active and (speed <= 0.0 or cap < speed - 0.05):
-      speed, label = cap, "转弯"
+      speed, label = cap, "分叉" if _turn_limiter.reason == "fork" else "转弯"
   except Exception:
     pass
 
@@ -451,13 +451,16 @@ def _read_nav_instruction(sm):
   road_name = str(getattr(ni, "maneuverSecondaryText", "") or "")
   if not main_text and not road_name:
     return None
+  maneuver_type = str(getattr(ni, "maneuverType", "") or "").lower()
   modifier = str(getattr(ni, "maneuverModifier", "") or "").lower()
-  if "left" in modifier:
+  if maneuver_type == "rotary":
+    turn_info = TURN_ROUNDABOUT
+  elif "uturn" in modifier:
+    turn_info = TURN_UTURN
+  elif "left" in modifier:
     turn_info = TURN_LEFT
   elif "right" in modifier:
     turn_info = TURN_RIGHT
-  elif "uturn" in modifier:
-    turn_info = TURN_UTURN
   else:
     turn_info = TURN_STRAIGHT
   return {
