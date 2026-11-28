@@ -24,6 +24,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.common.params import Params
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
+from openpilot.selfdrive.phone_navi.v2_protocol import V2Protocol
 
 LOGGER = logging.getLogger("phone_navi")
 DISCOVERY_PORT = 7705
@@ -44,6 +45,17 @@ def _safe_json(data: bytes) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
   except Exception:
     return None
+
+
+def _local_ip() -> str:
+  probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  try:
+    probe.connect(("8.8.8.8", 80))
+    return str(probe.getsockname()[0])
+  except OSError:
+    return ""
+  finally:
+    probe.close()
 
 
 def _recv_exact(conn: socket.socket, length: int) -> bytes:
@@ -261,7 +273,16 @@ class PhoneNaviServer:
     self.stop_event = threading.Event()
     self.clients_lock = threading.Lock()
     self.clients: dict[socket.socket, threading.Lock] = {}
+    self.v1_clients: set[socket.socket] = set()
     self.last_location: dict[str, Any] | None = None
+    self.v2 = V2Protocol()
+    self.local_ip = _local_ip()
+    self._v2_speed_limit_mps = -1.0
+    self._v2_route_remaining_m = 0.0
+    self._v2_route_remaining_s = 0.0
+    self._v2_guidance: dict[str, Any] | None = None
+    self._v2_guidance_next: dict[str, Any] | None = None
+    self._v2_navigation_enabled = False
     self.state = self.load_state()
     Path("/data/phone_navi_active").touch()
     self.params.put_bool("NavigationEnabled", True, block=True)
@@ -275,6 +296,210 @@ class PhoneNaviServer:
       return
     with send_lock:
       _send_json(conn, payload)
+
+  @staticmethod
+  def _v2_turn_type(value: dict[str, Any]) -> str:
+    try:
+      turn = int(value.get("turn_type"))
+    except (TypeError, ValueError):
+      return "turn"
+    if 131 <= turn <= 142:
+      return "rotary"
+    if turn == 201:
+      return "arrive"
+    if turn in (6, 7, 17, 43, 44, 73, 74, 75, 76, 117, 118, 123, 124):
+      return "fork"
+    if turn in (101, 102, 104, 105, 111, 112, 114, 115):
+      return "off ramp"
+    return "turn"
+
+  @staticmethod
+  def _v2_modifier(value: dict[str, Any]) -> str:
+    for key in ("near_direction", "mid_direction", "far_direction"):
+      text = str(value.get(key) or "").lower()
+      if "left" in text:
+        return "left"
+      if "right" in text:
+        return "right"
+      if "straight" in text:
+        return "straight"
+    return "straight"
+
+  def _v2_instruction_payload(self, value: dict[str, Any]) -> dict[str, Any]:
+    distance = float(value.get("distance_m") or 0.0)
+    time_remaining = float(value.get("time_sec") or 0.0)
+    payload: dict[str, Any] = {
+      "maneuverPrimaryText": str(value.get("main_text") or ""),
+      "maneuverSecondaryText": str(value.get("road_name") or ""),
+      "maneuverDistance": distance,
+      "maneuverType": self._v2_turn_type(value),
+      "maneuverModifier": self._v2_modifier(value),
+      "distanceRemaining": self._v2_route_remaining_m or distance,
+      "timeRemaining": self._v2_route_remaining_s or time_remaining,
+      "timeRemainingTypical": self._v2_route_remaining_s or time_remaining,
+      "showFull": True,
+    }
+    if self._v2_speed_limit_mps >= 0:
+      payload["speedLimit"] = self._v2_speed_limit_mps
+    if self._v2_guidance_next is not None:
+      nxt = self._v2_guidance_next
+      payload["allManeuvers"] = [{
+        "distance": float(nxt.get("distance_m") or 0.0),
+        "type": self._v2_turn_type(nxt),
+        "modifier": self._v2_modifier(nxt),
+      }]
+    return payload
+
+  def _on_v2_item(self, name: str, value: Any, present: bool) -> None:
+    if not present:
+      if name == "route":
+        self.publisher.clear()
+      return
+    if not isinstance(value, dict):
+      if name == "lane_ahead" and isinstance(value, list):
+        return
+      return
+
+    if name == "route":
+      self._v2_route_remaining_m = float(value.get("remain_distance_m") or 0.0)
+      self._v2_route_remaining_s = float(value.get("remain_time_sec") or 0.0)
+      if not self._v2_navigation_enabled:
+        self.params.put_bool("NavigationEnabled", True, block=True)
+        self._v2_navigation_enabled = True
+      coordinates = []
+      for point in value.get("polyline") or []:
+        if not isinstance(point, dict):
+          continue
+        lat, lon = point.get("lat"), point.get("lon")
+        if lat is None or lon is None:
+          continue
+        coordinates.append({"latitude": float(lat), "longitude": float(lon)})
+      if len(coordinates) >= 2:
+        try:
+          self.publisher.publish_route(coordinates)
+        except ValueError:
+          pass
+      return
+
+    if name == "speed":
+      limit = value.get("road_limit_kph")
+      if limit is None and isinstance(value.get("sdi"), dict):
+        limit = value["sdi"].get("speed_limit_kph")
+      try:
+        self._v2_speed_limit_mps = float(limit) * 0.2777778 if limit is not None else -1.0
+      except (TypeError, ValueError):
+        self._v2_speed_limit_mps = -1.0
+      if self._v2_guidance is not None:
+        try:
+          self.publisher.publish_instruction(self._v2_instruction_payload(self._v2_guidance))
+        except Exception:
+          LOGGER.exception("phone_navi v2 speed republish failed")
+      return
+
+    if name == "guidance_current":
+      self._v2_guidance = value
+      try:
+        self.publisher.publish_instruction(self._v2_instruction_payload(value))
+      except Exception:
+        LOGGER.exception("phone_navi v2 guidance publish failed")
+      return
+
+    if name == "guidance_next":
+      self._v2_guidance_next = value
+      if self._v2_guidance is not None:
+        try:
+          self.publisher.publish_instruction(self._v2_instruction_payload(self._v2_guidance))
+        except Exception:
+          LOGGER.exception("phone_navi v2 next guidance publish failed")
+      return
+
+    if name == "vehicle":
+      self.last_location = {
+        "type": "vehicleLocation",
+        "latitude": float(value.get("lat") or 0.0),
+        "longitude": float(value.get("lon") or 0.0),
+        "bearingDeg": float(value.get("heading_deg") or 0.0),
+        "speed": float(value.get("speed_kph") or 0.0) / 3.6,
+        "source": "carrot_navi_v2",
+      }
+      return
+
+    if name == "navigation_status":
+      mode = str(value.get("mode") or "")
+      if mode in ("guiding", "off_route") and not self._v2_navigation_enabled:
+        self.params.put_bool("NavigationEnabled", True, block=True)
+        self._v2_navigation_enabled = True
+      elif mode == "idle" and not value.get("route_present", False):
+        self.publisher.clear()
+        if self._v2_navigation_enabled:
+          self.params.put_bool("NavigationEnabled", False, block=True)
+          self._v2_navigation_enabled = False
+
+  def _v2_control_loop(self, conn: socket.socket, app_version: str) -> None:
+    with self.clients_lock:
+      self.clients[conn] = threading.Lock()
+    try:
+      while not self.stop_event.is_set():
+        opcode, data = _read_frame(conn)
+        if opcode == 0x8:
+          break
+        if opcode == 0x9:
+          _send_frame(conn, 0xA, data)
+          continue
+        if opcode != 0x1:
+          continue
+        payload = _safe_json(data)
+        if payload is None:
+          continue
+        try:
+          message_type = str(payload.get("type") or "")
+          if message_type == "requirements_query":
+            self.send_json(conn, self.v2.negotiate(payload, app_version))
+          elif message_type == "manifest_applied":
+            self.v2.apply_manifest(payload)
+        except ValueError as exc:
+          self.send_json(conn, {
+            "type": "protocol_error",
+            "protocol_version": 2,
+            "code": "invalid_request",
+            "message": str(exc),
+          })
+    except (ConnectionError, OSError, ValueError, struct.error):
+      pass
+    finally:
+      with self.clients_lock:
+        self.clients.pop(conn, None)
+
+  def _v2_json_loop(self, conn: socket.socket, session_id: str, name: str) -> None:
+    if self.v2.session_id != session_id:
+      return
+    with self.clients_lock:
+      self.clients[conn] = threading.Lock()
+    try:
+      while not self.stop_event.is_set():
+        opcode, data = _read_frame(conn)
+        if opcode == 0x8:
+          break
+        if opcode == 0x9:
+          _send_frame(conn, 0xA, data)
+          continue
+        if opcode != 0x1:
+          continue
+        payload = _safe_json(data)
+        if payload is None:
+          continue
+        try:
+          result = self.v2.update_item(name, payload)
+          if result is not None:
+            value, present = result
+            self._on_v2_item(name, value, present)
+        except ValueError:
+          continue
+    except (ConnectionError, OSError, ValueError, struct.error):
+      pass
+    finally:
+      with self.clients_lock:
+        self.clients.pop(conn, None)
 
   def telemetry_loop(self) -> None:
     sm = messaging.SubMaster(["gpsLocation", "gpsLocationExternal"])
@@ -296,7 +521,8 @@ class PhoneNaviServer:
       }
       self.last_location = location
       with self.clients_lock:
-        clients = list(self.clients.items())
+        clients = [(conn, send_lock) for conn, send_lock in self.clients.items()
+                   if conn in self.v1_clients]
       for conn, _ in clients:
         try:
           self.send_json(conn, location)
@@ -310,7 +536,18 @@ class PhoneNaviServer:
     sock.bind(("", DISCOVERY_PORT))
     sock.settimeout(1.0)
     LOGGER.warning("phone_navi discovery listening on UDP %d", DISCOVERY_PORT)
+    last_beacon = 0.0
     while not self.stop_event.is_set():
+      # Carrot Navi v2 App listens for the receiver address on UDP 7705.
+      now = time.monotonic()
+      if now - last_beacon >= 1.0:
+        last_beacon = now
+        if self.local_ip:
+          try:
+            beacon = json.dumps({"ip": self.local_ip, "navi_debug": 0}).encode("utf-8")
+            sock.sendto(beacon, ("255.255.255.255", DISCOVERY_PORT))
+          except OSError:
+            pass
       try:
         data, address = sock.recvfrom(4096)
       except socket.timeout:
@@ -420,11 +657,32 @@ class PhoneNaviServer:
           return
         request.extend(chunk)
       path = _handshake(conn, bytes(request))
-      if path is None or not path.startswith("/api/phone-navi/v1"):
+      if path is None:
         return
       conn.settimeout(None)
+
+      # Carrot Navi v2: control + JSON item sockets
+      if path.startswith("/api/navi/ws/v2/control/"):
+        app_version = path.rstrip("/").rsplit("/", 1)[-1]
+        LOGGER.warning("phone_navi v2 control connected: %s (%s)", address, app_version)
+        self._v2_control_loop(conn, app_version)
+        return
+      if path.startswith("/api/navi/ws/v2/json/"):
+        parts = [part for part in path.split("/") if part]
+        if len(parts) >= 7:
+          session_id, name = parts[-2], parts[-1]
+          LOGGER.warning("phone_navi v2 json connected: %s/%s", address, name)
+          self._v2_json_loop(conn, session_id, name)
+        return
+      if path.startswith("/api/navi/ws/v2/image/") or path.startswith("/api/navi/ws/v2/render/"):
+        # The v2 manifest disables image/render streams on this branch.
+        return
+      if not path.startswith("/api/phone-navi/v1"):
+        return
+
       with self.clients_lock:
         self.clients[conn] = threading.Lock()
+        self.v1_clients.add(conn)
       LOGGER.warning("phone_navi client connected: %s", address)
       map_info = {"encoding": "jpeg", "width": MAP_WIDTH, "height": MAP_HEIGHT, "fps": 5}
       self.send_json(conn, {"type": "welcome", "protocol": 1, "device_id": self.device_id, "map": map_info})
@@ -481,6 +739,7 @@ class PhoneNaviServer:
     finally:
       with self.clients_lock:
         self.clients.pop(conn, None)
+        self.v1_clients.discard(conn)
       try:
         conn.close()
       except OSError:
