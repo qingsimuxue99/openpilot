@@ -23,8 +23,6 @@ import socket
 import threading
 import time
 
-from openpilot.selfdrive.carrot.amapnavi.remote_cmd_bridge import publish as publish_remote_cmd
-
 # cereal / Params 在 CarrotManBridge 里延迟导入：NaviState 是纯解析逻辑，
 # 单独 import 本模块时不需要 capnp 环境（方便跑单元测试）。
 
@@ -418,8 +416,6 @@ class CarrotManBridge:
         continue
       with self._lock:
         self.state.update(obj)
-        if "carrotCmd" in obj:
-          publish_remote_cmd(obj.get("carrotCmd"), obj.get("carrotArg"), obj.get("carrotIndex"))
         self.rx_frames += 1
         if self.remote_addr is None:
           print(f"[carrot_man] app connected from {addr[0]}:{addr[1]}")

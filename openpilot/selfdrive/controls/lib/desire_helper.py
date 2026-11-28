@@ -38,13 +38,14 @@ class DesireHelper:
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
 
-  def update(self, carstate, lateral_active, lane_change_prob, left_edge_detected=False, right_edge_detected=False):
+  def update(self, carstate, lateral_active, lane_change_prob, left_edge_detected=False, right_edge_detected=False,
+             carrot_man=None):
     self.alc.update_params()
     self.lane_turn_controller.update_params()
     self.lane_line_guard.update_params()
     v_ego = carstate.vEgo
     # 外挂 App 的变道命令（真实转向灯优先，详见 remote_desire.py）
-    remote_dir = self.remote_lane_change.update(carstate)
+    remote_dir = self.remote_lane_change.update(carstate, carrot_man)
     remote_force = self.remote_lane_change.force
     blinker_dir = remote_dir if remote_dir != LaneChangeDirection.none else self.get_lane_change_direction(carstate)
     one_blinker = carstate.leftBlinker != carstate.rightBlinker or remote_dir != LaneChangeDirection.none
