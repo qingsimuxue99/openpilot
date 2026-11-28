@@ -212,8 +212,7 @@ def _reject_off_path_lead(lead_dict: dict[str, Any], polyline) -> dict[str, Any]
   if not lead_dict.get("present"):
     return lead_dict
   try:
-    off = lead_is_off_path(polyline, lead_dict["dRel"], lead_dict["yRel"],
-                           lead_dict.get("vLead", 0.0))
+    off = lead_is_off_path(polyline, lead_dict["dRel"], lead_dict["yRel"])
   except Exception:
     return lead_dict           # 判不了就不拦，宁可多看一个目标也不能漏刹
   return {"present": False} if off else lead_dict

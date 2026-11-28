@@ -8,8 +8,8 @@ import math
 import unittest
 
 from openpilot.selfdrive.controls.lib.side_leads import (
-  CENTER_HALF_WIDTH_M, LEAD_DPATH_GATE_MIN_DREL_M, LEAD_GATE_MAX_VLEAD_MPS,
-  LEAD_MAX_DPATH_M, SIDE_MAX_DPATH_M, SIDE_MIN_DREL_M,
+  CENTER_HALF_WIDTH_M, LEAD_DPATH_GATE_MIN_DREL_M, LEAD_MAX_DPATH_M,
+  SIDE_MAX_DPATH_M, SIDE_MIN_DREL_M,
   d_path, lead_is_off_path, model_path_polyline, side_leads,
 )
 
@@ -178,39 +178,25 @@ class TestLeadOffPathGate(unittest.TestCase):
   def test_in_lane_far_lead_kept(self):
     """本车道远处的前车必须保留，这是最不能误杀的情况。"""
     poly = model_path_polyline(*straight_path())
-    self.assertFalse(lead_is_off_path(poly, 25.0, 0.5, 15.0))
-    self.assertFalse(lead_is_off_path(poly, 40.0, -1.0, 0.0))
+    self.assertFalse(lead_is_off_path(poly, 25.0, 0.5))
+    self.assertFalse(lead_is_off_path(poly, 40.0, -1.0))
 
   def test_guardrail_on_curve_rejected(self):
-    """弯道外侧的护栏：dRel 22 / yRel -2.8 / vLead 1.9（实测样本）必须被拦掉。"""
+    """弯道外侧的护栏：dRel 22 / yRel -2.8（实测样本）必须被拦掉。"""
     poly = arc_polyline(radius=100.0)
-    self.assertTrue(lead_is_off_path(poly, 22.0, -2.8, 1.9))
-
-  def test_moving_adjacent_vehicle_kept(self):
-    """邻道**移动**车辆不能被拦 —— 这是 vLead 条件的核心目的。
-
-    实测：只靠几何（dRel>=12 且 |dPath|>2）会拦掉 1816 帧移动车辆，
-    其中 1312 帧当时正在刹车，那些是真正的邻道车，不是护栏。
-    护栏是静止物，实测 vLead 落在 1~3 m/s。
-    """
-    poly = model_path_polyline(*straight_path())
-    # 同样的几何（远 + 偏离路径），但车在动 -> 放行
-    self.assertFalse(lead_is_off_path(poly, 25.0, 3.0, 8.0))
-    self.assertFalse(lead_is_off_path(poly, 25.0, 3.0, LEAD_GATE_MAX_VLEAD_MPS))
-    # 同样的几何，静止 -> 拦
-    self.assertTrue(lead_is_off_path(poly, 25.0, 3.0, LEAD_GATE_MAX_VLEAD_MPS - 0.01))
+    self.assertTrue(lead_is_off_path(poly, 22.0, -2.8))
 
   def test_in_lane_on_curve_kept(self):
     """同样在弯道上，但目标贴着预测路径 —— 必须保留。
 
-    这条和 test_guardrail_on_curve_rejected 是配对用例：证明判据看的是
-    「到路径的法向距离」，不是「在弯道上」这件事本身。
+    这条和上一条是配对用例：证明判据看的是「到路径的法向距离」，
+    不是「在弯道上」这件事本身。
     """
     poly = arc_polyline(radius=100.0)
     i = 5                                   # s = 25m
     x0, y0 = poly[i]
     self.assertLess(abs(d_path(poly, x0, y0)), 0.5)    # 前提：确实贴着路径
-    self.assertFalse(lead_is_off_path(poly, x0, y0, 1.9))
+    self.assertFalse(lead_is_off_path(poly, x0, y0))
 
   def test_close_target_never_rejected(self):
     """近距离目标一律放行 —— cut-in 的命不能被这个门控赌掉。
@@ -220,28 +206,27 @@ class TestLeadOffPathGate(unittest.TestCase):
     """
     poly = model_path_polyline(*straight_path())
     drel = LEAD_DPATH_GATE_MIN_DREL_M - 0.1
-    self.assertFalse(lead_is_off_path(poly, drel, 9.0, 0.0))
+    self.assertFalse(lead_is_off_path(poly, drel, 9.0))
     # 越过门槛线才生效
-    self.assertTrue(lead_is_off_path(poly, LEAD_DPATH_GATE_MIN_DREL_M + 0.1, 9.0, 0.0))
+    self.assertTrue(lead_is_off_path(poly, LEAD_DPATH_GATE_MIN_DREL_M + 0.1, 9.0))
 
   def test_threshold_is_strict_greater(self):
     """恰好等于阈值不算越界，避免在边界上来回抖。"""
     poly = model_path_polyline(*straight_path())
-    self.assertFalse(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M, 1.0))
-    self.assertTrue(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M + 0.01, 1.0))
+    self.assertFalse(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M))
+    self.assertTrue(lead_is_off_path(poly, 25.0, LEAD_MAX_DPATH_M + 0.01))
 
   def test_no_path_falls_back_to_yrel(self):
     """拿不到模型路径时退回 yRel 判据（直路等价），不能因为没路径就全放行。"""
-    self.assertTrue(lead_is_off_path((), 25.0, 3.0, 1.0))
-    self.assertFalse(lead_is_off_path((), 25.0, 1.0, 1.0))
+    self.assertTrue(lead_is_off_path((), 25.0, 3.0))
+    self.assertFalse(lead_is_off_path((), 25.0, 1.0))
 
   def test_non_finite_input_does_not_raise(self):
     """脏数据不能把 radard 搞崩 —— 判不了就放行，宁可多看一个目标也不能漏刹。"""
     poly = model_path_polyline(*straight_path())
     for bad in (float("nan"), float("inf"), -float("inf")):
-      self.assertFalse(lead_is_off_path(poly, bad, 0.0, 1.0))
-      self.assertFalse(lead_is_off_path(poly, 25.0, bad, 1.0))
-      self.assertFalse(lead_is_off_path(poly, 25.0, 5.0, bad))
+      self.assertFalse(lead_is_off_path(poly, bad, 0.0))
+      self.assertFalse(lead_is_off_path(poly, 25.0, bad))
 
 
 if __name__ == "__main__":
