@@ -102,6 +102,8 @@ class DesireHelper:
              not lane_line_blocked:
           self.lane_change_state = LaneChangeState.laneChangeStarting
           self.lane_change_timer = 0.0
+          # 已经进入 starting，虚拟转向灯可以释放，避免 5s 保持期内重复触发
+          self.remote_lane_change.release()
 
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
         self.lane_change_timer += DT_MDL

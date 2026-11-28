@@ -23,8 +23,9 @@ LaneChangeDirection = log.LaneChangeDirection
 
 # App 下发的命令落盘位置（由 amapnavi 进程写入）
 REMOTE_CMD_FILE = os.getenv("AMAP_NAV_CMD", "/data/amapnav_cmd.json")
-# 一条命令维持多久（秒）：覆盖一次完整的变道请求过程
-REMOTE_HOLD_S = 3.0
+# 一条命令维持多久（秒）：覆盖 ALC 最长 3s 延时 + 0.5s 启动窗口
+# 真正进入 laneChangeStarting 时会调用 release() 提前释放，避免重复触发。
+REMOTE_HOLD_S = 5.0
 # 每隔多少帧读一次文件（不需要 100Hz）
 POLL_FRAMES = 10
 
@@ -104,6 +105,12 @@ class RemoteLaneChangeCommand:
   def force(self) -> bool:
     """当前远程命令是否要求跳过最低变道车速。"""
     return self._force
+
+  def release(self) -> None:
+    """变道已进入 laneChangeStarting，释放虚拟转向灯，避免重复触发。"""
+    self._dir = _NONE
+    self._force = False
+    self._timer = 0.0
 
   def update(self, carstate, dt: float = DT_MDL) -> int:
     """推进一步，返回本帧应采用的变道方向。
