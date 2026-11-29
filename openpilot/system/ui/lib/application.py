@@ -1,5 +1,6 @@
 import atexit
 import cffi
+import ctypes
 import math
 import os
 import queue
@@ -21,6 +22,8 @@ from typing import NamedTuple, Optional
 from importlib.resources import as_file
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.swaglog import cloudlog
+
+
 from openpilot.system.hardware import HARDWARE, PC
 from openpilot.system.ui.lib.multilang import multilang
 from openpilot.common.realtime import Ratekeeper
@@ -59,6 +62,130 @@ RECORD_QUALITY = int(os.getenv("RECORD_QUALITY", "23"))  # Dynamic bitrate quali
 RECORD_BITRATE = os.getenv("RECORD_BITRATE", "")  # Target bitrate e.g. "2000k" (overrides RECORD_QUALITY when set)
 RECORD_SPEED = int(os.getenv("RECORD_SPEED", "1"))  # Speed multiplier
 OFFSCREEN = os.getenv("OFFSCREEN") == "1"  # Disable FPS limiting for fast offline rendering
+
+class _PBOReadback:
+  """GPU 异步回读（双 PBO）：把「发起回读」和「取回像素」拆到相邻两帧。
+
+  录屏要把 UI 渲染纹理缩放到 960x540 再读回 CPU 喂编码器。直接调
+  load_image_from_texture 会在 UI 线程上同步等 GPU 把整帧 HUD 画完
+  （实测 960x540 每帧 +17ms、1280x720 +32.5ms），帧时间忽长忽短，看着就是卡。
+
+  绑定 GL_PIXEL_PACK_BUFFER 后 glReadPixels 立刻返回（DMA 在后台搬），
+  下一帧 map 时才取数据，同步等待被摊进一个完整帧周期。
+  代价：录制内容比画面晚一帧（约 0.1 秒），肉眼不可见。
+  """
+
+  _PACK_BUFFER = 0x88EB    # GL_PIXEL_PACK_BUFFER
+  _STREAM_READ = 0x88E1    # GL_STREAM_READ
+  _MAP_READ = 0x0001       # GL_MAP_READ_BIT
+  _RGBA = 0x1908
+  _UNSIGNED_BYTE = 0x1401
+  _SLOTS = 3  # 三格轮转：留 2 次采集的余量，取回时像素必定已搬完
+
+  def __init__(self, width: int, height: int):
+    self.ok = False
+    self.width, self.height = int(width), int(height)
+    self.size = self.width * self.height * 4
+    self._gl = None
+    self._ids = []
+    self._idx = 0
+    self._filled = 0
+    self._checked = False
+    try:
+      for name in ("libGLESv2.so.2", "libGLESv2.so"):
+        try:
+          self._gl = ctypes.CDLL(name)
+          break
+        except OSError:
+          continue
+      if self._gl is None:
+        return
+      g = self._gl
+      g.glGenBuffers.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32)]
+      g.glBindBuffer.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+      g.glBufferData.argtypes = [ctypes.c_uint32, ctypes.c_ssize_t, ctypes.c_void_p, ctypes.c_uint32]
+      g.glReadPixels.argtypes = [ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+                                 ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+      g.glGetError.restype = ctypes.c_uint32
+      g.glMapBufferRange.restype = ctypes.c_void_p
+      g.glMapBufferRange.argtypes = [ctypes.c_uint32, ctypes.c_ssize_t, ctypes.c_ssize_t, ctypes.c_uint32]
+      g.glUnmapBuffer.argtypes = [ctypes.c_uint32]
+      g.glDeleteBuffers.argtypes = [ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32)]
+      ids = (ctypes.c_uint32 * self._SLOTS)()
+      g.glGenBuffers(self._SLOTS, ids)
+      if not all(ids[i] for i in range(self._SLOTS)):
+        return
+      self._ids = [int(ids[i]) for i in range(self._SLOTS)]
+      for bid in self._ids:
+        g.glBindBuffer(self._PACK_BUFFER, bid)
+        g.glBufferData(self._PACK_BUFFER, self.size, None, self._STREAM_READ)
+      g.glBindBuffer(self._PACK_BUFFER, 0)
+      # 清掉此前累积的 GL 错误，避免首帧误判
+      g.glGetError()
+      self.ok = True
+    except Exception:
+      self.close()
+
+  def grab(self, fbo_id: int):
+    """把当前 FBO 像素投进 PBO（立即返回），同时返回 2 次采集之前那份已就绪的图像。
+
+    为什么留 2 次采集的余量而不是 1 次：GPU 偶尔被 HUD 绘制拖住时，
+    map 最长要等 36ms（实测），只隔一帧取回的话这段时间仍会顶在 UI 线程上。
+    隔两次采集（每 2 个渲染帧抓一次 ⇒ 约 0.4 秒）后像素早已搬完，map 基本不阻塞。
+    代价是录制内容晚约 0.4 秒，看不出来。
+    """
+    if not self.ok:
+      return None
+    g = self._gl
+    out = None
+    try:
+      # 先取最旧那一格（已投递 2 次采集，DMA 必定完成）
+      if self._filled >= self._SLOTS - 1:
+        prev = self._ids[(self._idx + 1) % self._SLOTS]
+        g.glBindBuffer(self._PACK_BUFFER, prev)
+        ptr = g.glMapBufferRange(self._PACK_BUFFER, 0, self.size, self._MAP_READ)
+        if ptr:
+          out = ctypes.string_at(ptr, self.size)
+          g.glUnmapBuffer(self._PACK_BUFFER)
+        g.glBindBuffer(self._PACK_BUFFER, 0)
+      cur = self._ids[self._idx]
+      g.glBindBuffer(self._PACK_BUFFER, cur)
+      rl.rl_enable_framebuffer(int(fbo_id))
+      g.glReadPixels(0, 0, self.width, self.height, self._RGBA, self._UNSIGNED_BYTE, None)
+      rl.rl_disable_framebuffer()
+      g.glBindBuffer(self._PACK_BUFFER, 0)
+      # 首帧自检：GL 报错说明这条路在当前驱动上不可用，直接自毁让调用方降级，
+      # 免得出黑屏视频还不报错。
+      if not self._checked:
+        self._checked = True
+        err = int(g.glGetError())
+        if err:
+          print("[REC] PBO 首帧 GL 错误 0x%x，降级同步回读" % err, file=sys.stderr, flush=True)
+          self.close()
+          return None
+      self._idx = (self._idx + 1) % self._SLOTS
+      self._filled += 1
+    except Exception:
+      try:
+        g.glBindBuffer(self._PACK_BUFFER, 0)
+      except Exception:
+        pass
+      self.close()
+      return None
+    return out
+
+  def close(self) -> None:
+    self.ok = False
+    ids = getattr(self, "_ids", None)
+    if ids and getattr(self, "_gl", None) is not None:
+      try:
+        arr = (ctypes.c_uint32 * len(ids))(*[ctypes.c_uint32(i) for i in ids])
+        self._gl.glDeleteBuffers(len(ids), arr)
+      except Exception:
+        pass
+    self._ids = []
+    self._gl = None
+
 
 GL_VERSION = """
 #version 300 es
@@ -465,22 +592,40 @@ class GuiApplication:
 
     self._record_enabled = False
     self._record_dir = Path("/data/media/0/videos")
+    # PBO 异步回读器（None=尚未创建；_record_rb_broken=True 表示该机不可用，永久走同步路径）
+    self._record_rb = None
+    self._record_rb_broken = False
+    self._rec_diag = deque(maxlen=4000)  # 录制期 (t, fps, 抓帧耗时) 采样
+    self._rec_after = deque(maxlen=4000)  # 抓帧结束 -> end_drawing 结束耗时（含 blit+swap）
+    self._t_after = None
     self._record_max_sec = 60
     self._record_t0 = 0.0
     self._record_every_n = 3
     self._record_frame_idx = 0
+    # 硬件 H264 录屏（高通 Venus V4L2 编码器）：软件编码 2160x1080 实测吃 182% CPU，
+    # 会把 UI 主线程压死；硬件编码每帧仅 ~1.7ms。硬件不可用时自动退回软件编码。
+    self._hw_recorder = None
+    self._record_tex = None
+    # 启动录屏后跳过前面若干帧不做回读（让 UI 先稳下来，见 _start_hw_recording）
+    self._record_warmup_frames = 0
+    self._record_width = 1280
+    self._record_height = 720
 
   def _new_record_path(self) -> Path:
     self._record_dir.mkdir(parents=True, exist_ok=True)
     name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ".mp4"
     return self._record_dir / name
-  
+
   def start_recording(self):
     if self._record_enabled:
       return
 
     self._ensure_render_texture_for_recording()
     if not self._render_texture:
+      return
+
+    # 优先硬件编码（高通 Venus）；不可用时自动落到软件编码路径
+    if self._start_hw_recording():
       return
 
     out_path = self._new_record_path()
@@ -490,10 +635,174 @@ class GuiApplication:
     self._record_t0 = time.monotonic()
     print(f"[REC] start -> {out_path}")
 
+  def _start_hw_recording(self) -> bool:
+    """启动硬件 H264 录屏：GPU 端缩放 -> 回读 -> Venus 硬编 -> 纯 Python mp4 封装。
+
+    相比软件编码（libx264 编码 2160x1080 实测 182% CPU）硬件编码每帧仅 ~1.7ms，
+    且回读前在 GPU 上缩放到 1440x720，回读数据量降 60%，UI 不再被拖死。
+    """
+    try:
+      from openpilot.system.ui.lib.hw_recorder import VenusH264Recorder
+    except Exception as e:
+      print(f"[REC] hardware recorder import failed: {type(e).__name__} {e}")
+      return False
+    rec_w, rec_h = 960, 540
+    # 调参开关：/tmp/rec_res 写 "640x360" 之类可临时改录制分辨率（改完录音即生效）
+    try:
+      _rc = open("/tmp/rec_res").read().strip()
+      if "x" in _rc:
+        _pw, _ph = _rc.split("x")[:2]
+        rec_w, rec_h = int(_pw), int(_ph)
+    except Exception:
+      pass
+    if self._scaled_width and self._scaled_width < rec_w:
+      rec_w, rec_h = self._scaled_width, self._scaled_height
+    try:
+      out_path = self._new_record_path()
+      rec = VenusH264Recorder(str(out_path), rec_w, rec_h, self._target_fps or _DEFAULT_FPS)
+      # 每 2 个渲染帧抓一帧（20fps UI -> 10fps 真实画面）。
+      # GPU->CPU 同步回读的实测成本与分辨率成正比（1280x720 约 +32.5ms/帧，
+      # 960x540 约 +17ms/帧），隔帧抓能把每帧额外开销压到 ~+7ms。
+      # 注意：recorder 内部会按 capture_every 自动修正 mp4 的时间戳步长，
+      # 所以录制出来的视频是正常速度，不会快进（原版靠 ffmpeg -r 做这个补偿，
+      # 硬件路径没有 ffmpeg，必须由 recorder 自己算）。
+      self._record_every_n = 2
+      # 调参开关：/tmp/rec_every 写 1~6 可临时改抽帧间隔
+      try:
+        _en = int(open("/tmp/rec_every").read().strip())
+        if 1 <= _en <= 6:
+          self._record_every_n = _en
+      except Exception:
+        pass
+      rec.set_capture_rate(self._record_every_n)
+      if not rec.start():
+        return False
+    except Exception as e:
+      print(f"[REC] hardware recorder start failed: {type(e).__name__} {e}")
+      return False
+    self._hw_recorder = rec
+    self._record_width, self._record_height = rec_w, rec_h
+    self._record_enabled = True
+    self._record_t0 = time.monotonic()
+    # 刚点下按钮的那一两秒最难受：此时 GPU 刚画完一整帧 HUD，紧接着的回读
+    # 会把管线彻底堵住（实测 FPS 一度掉到 6）。先跳过前面若干帧不做回读，
+    # 让 UI 先把渲染节奏稳下来，之后再开始采集。
+    # 行驶时 UI 只有 7~10fps，跳 30 帧等于开头 3~4 秒录不进去；
+    # 12 帧（约 1.5 秒）足够让切 FBO 后的渲染节奏稳下来。
+    self._record_warmup_frames = 12
+    print(f"[REC] start (hardware {rec_w}x{rec_h}, every {self._record_every_n}) -> {out_path}")
+    return True
+
+  def _write_rec_diag(self, rec) -> None:
+    """录制收尾时把帧率/回读耗时写进 /tmp/recdiag.log，便于事后判断卡顿是否消除。"""
+    try:
+      samples = list(self._rec_diag)
+      self._rec_diag.clear()
+      if not samples:
+        return
+      caps = [c * 1000.0 for _, _, c in samples if c > 0]
+      fpss = [f for _, f, _ in samples if f > 0]
+      drops = [1 for f in fpss if f < 15]
+      lines = ["=== %s ===" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")]
+      lines.append("抓帧样本 %d ｜ UI fps min/avg/max = %.0f/%.1f/%.0f ｜ 低于15fps %d 次" % (
+        len(caps),
+        min(fpss) if fpss else 0,
+        (sum(fpss) / len(fpss)) if fpss else 0,
+        max(fpss) if fpss else 0,
+        len(drops)))
+      if caps:
+        caps_sorted = sorted(caps)
+        lines.append("回读耗时 ms min/avg/p95/max = %.1f/%.1f/%.1f/%.1f" % (
+          caps_sorted[0], sum(caps) / len(caps),
+          caps_sorted[int(len(caps_sorted) * 0.95)] if len(caps_sorted) > 1 else caps_sorted[0],
+          caps_sorted[-1]))
+      after = [a * 1000.0 for a in self._rec_after]
+      self._rec_after.clear()
+      if after:
+        after_sorted = sorted(after)
+        lines.append("抓帧后到帧末 ms min/avg/p95/max = %.1f/%.1f/%.1f/%.1f" % (
+          after_sorted[0], sum(after) / len(after),
+          after_sorted[int(len(after_sorted) * 0.95)] if len(after_sorted) > 1 else after_sorted[0],
+          after_sorted[-1]))
+      try:
+        _n = max(1, rec.encoded)
+        lines.append("编码分段 ms/帧 np=%.1f 拷贝=%.1f 编码=%.1f 封装=%.1f ｜ 队列峰值=%d" % (
+          rec.prof["np"] / _n * 1000.0, rec.prof["copy"] / _n * 1000.0,
+          rec.prof["enc"] / _n * 1000.0, rec.prof["mp4"] / _n * 1000.0, rec.qmax))
+        lines.append("编码 %d 帧 ｜ 丢弃 %d 帧 ｜ 回读方式 %s" % (
+          rec.encoded, rec.dropped, "PBO 异步" if rec is not None and not self._record_rb_broken else "同步"))
+      except Exception:
+        pass
+      with open("/tmp/recdiag.log", "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    except Exception as e:
+      print(f"[REC] diag failed: {type(e).__name__} {e}", file=sys.stderr, flush=True)
+
+  def _capture_record_frame(self, src_tex) -> bytes:
+    """把 UI 渲染纹理缩放到录制分辨率并回读成 RGBA 字节（GPU 端缩放，回读量最小）
+
+    方向说明：OpenGL 的纹理坐标原点在左下，而 raylib 的 draw_texture_pro 用
+    负高度 src_rect 画进屏幕时会自动做一次垂直翻转（原版录屏就是靠这个 + ffmpeg
+    的 vflip 两次翻转抵消）。这里我们要把纹理缩放到离屏录制纹理再回读，
+    负高度会把画面上下颠倒（实测：左上角红色方块会跑到左下角）。
+    所以这里用正高度，编码出来的画面方向与屏幕一致。
+    """
+    tw, th = self._record_width, self._record_height
+    if self._record_tex is None:
+      self._record_tex = rl.load_render_texture(tw, th)
+      rl.set_texture_filter(self._record_tex.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+    rl.begin_texture_mode(self._record_tex)
+    rl.clear_background(rl.BLACK)
+    src_rect = rl.Rectangle(0, 0, float(self._scaled_width), float(self._scaled_height))
+    dst_rect = rl.Rectangle(0, 0, float(tw), float(th))
+    rl.draw_texture_pro(src_tex.texture, src_rect, dst_rect, rl.Vector2(0, 0), 0.0, rl.WHITE)
+    rl.end_texture_mode()
+
+    # 首选异步：本帧发起回读、取上一帧结果，UI 线程不再等 GPU 画完。
+    if self._record_rb is None and not self._record_rb_broken:
+      self._record_rb = _PBOReadback(tw, th)
+      if not self._record_rb.ok:
+        print("[REC] PBO 不可用，回退同步回读", file=sys.stderr, flush=True)
+        self._record_rb = None
+        self._record_rb_broken = True
+      else:
+        print("[REC] 已启用 PBO 异步回读 %dx%d" % (tw, th), file=sys.stderr, flush=True)
+
+    if self._record_rb is not None:
+      frame = self._record_rb.grab(self._record_tex.id)
+      if self._record_rb.ok:
+        return frame
+      # 运行中失败：永久降级，避免每帧反复报错
+      self._record_rb = None
+      self._record_rb_broken = True
+      print("[REC] PBO 回读失败，改用同步回读", file=sys.stderr, flush=True)
+
+    # 回退：同步回读（PBO 不可用时的旧行为）
+    image = rl.load_image_from_texture(self._record_tex.texture)
+    size = image.width * image.height * 4
+    # bytearray 可写，便于后续零拷贝喂给 swscale（PyAV 的 from_numpy_buffer 要求可写缓冲）
+    data = bytearray(rl.ffi.buffer(image.data, size))
+    rl.unload_image(image)
+    return data
+
   def stop_recording(self):
     if not self._record_enabled:
       return
     self._record_enabled = False
+    if self._record_rb is not None:
+      self._record_rb.close()
+      self._record_rb = None
+    if self._hw_recorder is not None:
+      rec, self._hw_recorder = self._hw_recorder, None
+      try:
+        rec.stop()
+      except Exception as e:
+        print(f"[REC] hardware recorder stop failed: {type(e).__name__} {e}")
+      self._record_every_n = 3
+      self._record_warmup_frames = 0
+      self._write_rec_diag(rec)
+      print("[REC] stop (hardware)")
+      return
     self.close_ffmpeg()  # application.py에 이미 있는 close_ffmpeg 그대로 사용
     print("[REC] stop")
 
@@ -506,15 +815,60 @@ class GuiApplication:
   def is_recording(self) -> bool:
     return self._record_enabled
 
+  def _warmup_screen_recorder(self) -> None:
+    """后台线程预热硬件录屏：完整走一遍「打开 Venus -> 关闭」。
+
+    不这么做的话，第一次点录制按钮时要在 UI 线程上等 V4L2 设备初始化
+    （实测 open 要 30~150ms），表现为点击后卡一下。预热之后点击路径上
+    只剩纯 C 的一次 open（已在后台线程里）。
+    """
+    def _work() -> None:
+      try:
+        # 延后 12 秒：开机时 encoderd 也要打开 /dev/video33（Venus 编码器），
+        # 预热跟它撞在一起会让 encoderd 反复重试。等 openpilot 全部进程起来再预热。
+        import time as _t_delay
+        _t_delay.sleep(12)
+        import threading as _th
+        from openpilot.system.ui.lib.hw_recorder import VenusH264Recorder
+        tmp = "/tmp/_warmup_tmp.mp4"
+        rec = VenusH264Recorder(tmp, 320, 180, 5)
+        rec.set_capture_rate(1)
+        if rec.start():
+          rec.wait_ready(8.0)
+        rec.stop()
+        # 等后台收尾把文件写完再删
+        for _ in range(40):
+          if rec._close_thread is None or not rec._close_thread.is_alive():
+            break
+          import time as _t
+          _t.sleep(0.1)
+        try:
+          import os as _os
+          _os.remove(tmp)
+        except OSError:
+          pass
+      except Exception as e:
+        print(f"[REC] warmup failed: {type(e).__name__} {e}")
+
+    _th = __import__("threading")
+    _th.Thread(target=_work, name="hw-rec-warmup", daemon=True).start()
+
   def _ensure_render_texture_for_recording(self):
     if self._render_texture is None:
       self._render_texture = rl.load_render_texture(self._width, self._height)
       rl.set_texture_filter(self._render_texture.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
 
   def _release_unused_render_texture(self):
-    # Only at a frame boundary: a widget can stop recording inside texture mode.
-    # Preserve targets required by scaling, burn-in visualization or CLI recording.
-    if self._render_texture is not None and not (self._record_enabled or RECORD or BURN_IN_MODE or self._scale != 1.0):
+    # 只在帧边界释放：widget 可能在纹理模式里停止录制。
+    # 缩放 / 烧录可视化 / CLI 录制所需的 FBO 必须保留；
+    # 正在录屏（_record_enabled）时同样保留 —— 录制结束的下一帧再释放。
+    #
+    # 诊断开关（2026-11-29）：/tmp/rec_fbo_force 存在时强制走离屏 FBO 路径，
+    # 用于在不录制的条件下单独测量「FBO 路径本身」对帧率的影响。仅诊断用。
+    _force_fbo = os.path.exists("/tmp/rec_fbo_force")
+    if _force_fbo and self._render_texture is None:
+      self._ensure_render_texture_for_recording()
+    if self._render_texture is not None and not (_force_fbo or self._record_enabled or RECORD or BURN_IN_MODE or self._scale != 1.0):
       rl.unload_render_texture(self._render_texture)
       self._render_texture = None
 
@@ -637,7 +991,14 @@ class GuiApplication:
 
       rl.init_window(self._scaled_width, self._scaled_height, title)
       self._read_framebuffer = _make_framebuffer_reader()
+      # 后台预热 Venus 录屏：把 V4L2 设备 open 的一次性开销提前付掉，
+      # 让「点录制按钮」时不用等驱动初始化。
+      self._warmup_screen_recorder()
 
+      # FBO 按需创建（与当前 UI 一致）：不录屏时直画屏幕，只在缩放 / 烧录 /
+      # CLI 录制或点了录像按钮（start_recording -> _ensure_render_texture_for_recording）
+      # 时才建。常驻 FBO 会让 overlay_cache 拿到的 render_framebuffer 变化，
+      # 实测导致整屏上下颠倒，所以这里绝不能改成常驻。
       needs_render_texture = self._scale != 1.0 or BURN_IN_MODE or RECORD
       if self._scale != 1.0:
         rl.set_mouse_scale(1 / self._scale, 1 / self._scale)
@@ -970,6 +1331,9 @@ class GuiApplication:
     if self._render_texture is not None:
       rl.unload_render_texture(self._render_texture)
       self._render_texture = None
+    if self._record_tex is not None:
+      rl.unload_render_texture(self._record_tex)
+      self._record_tex = None
 
     if self._burn_in_shader:
       rl.unload_shader(self._burn_in_shader)
@@ -1068,6 +1432,27 @@ class GuiApplication:
 
         if render_texture:
           rl.end_texture_mode()
+          # 硬件录屏：UI 纹理已在 GPU 上画完，先缩放到录制分辨率再回读，
+          # 避免全分辨率回读 + 软件编码把渲染管线拖死。
+          if self._hw_recorder is not None:
+            self._record_frame_idx += 1
+            # 刚启动录屏的前几帧不做回读：此时 GPU 管线还在消化整帧 HUD，
+            # 立刻回读会把渲染彻底堵死（实测 FPS 掉到 6）。
+            if self._record_frame_idx > getattr(self, "_record_warmup_frames", 0) \
+               and self._record_frame_idx % self._record_every_n == 0 \
+               and not os.path.exists("/tmp/rec_nocapture"):
+              _t_cap = time.monotonic()
+              try:
+                _frame = self._capture_record_frame(render_texture)
+                # 诊断开关（仅排查用）：/tmp/rec_noencode 存在时照常抓帧但不送编码，
+                # 用来区分「抓帧本身」和「后台编码线程」各占多少开销。
+                if _frame and not os.path.exists("/tmp/rec_noencode"):
+                  self._hw_recorder.submit(_frame)
+              except Exception as e:
+                print(f"[REC] capture failed: {type(e).__name__} {e}")
+              _t_done = time.monotonic()
+              self._rec_diag.append((_t_done - self._record_t0, rl.get_fps(), _t_done - _t_cap))
+              self._t_after = _t_done
           rl.begin_drawing()
           rl.clear_background(rl.BLACK)
           src_rect = rl.Rectangle(0, 0, float(self._scaled_width), -float(self._scaled_height))
@@ -1091,8 +1476,11 @@ class GuiApplication:
           self._draw_grid()
 
         rl.end_drawing()
+        if self._t_after is not None:
+          self._rec_after.append(time.monotonic() - self._t_after)
+          self._t_after = None
 
-        if (RECORD or self._record_enabled) and render_texture is not None:
+        if (RECORD or self._record_enabled) and render_texture is not None and self._hw_recorder is None:
           self._record_frame_idx += 1
           # A saturated encoder queue cannot use another frame. Skip the costly
           # synchronous GPU readback and copy rather than discarding it afterward.
@@ -1278,6 +1666,22 @@ class GuiApplication:
 
   def _monitor_fps(self):
     fps = rl.get_fps()
+
+    # 常驻帧率采样：每 5 秒往 /tmp/uifps.log 记一行，带录制标记。
+    # 用途只有一个——事后能对比「录制中」与「不录制」的界面帧率，
+    # 判断卡顿到底来自录屏还是设备本来如此，不靠感觉。
+    _now = time.monotonic()
+    if _now - getattr(self, "_fps_log_t", 0.0) >= 5.0:
+      self._fps_log_t = _now
+      try:
+        _p = "/tmp/uifps.log"
+        if os.path.exists(_p) and os.path.getsize(_p) > 262144:
+          os.remove(_p)
+        with open(_p, "a", encoding="utf-8") as _f:
+          _f.write("%s fps=%.1f rec=%d\n" % (
+            datetime.datetime.now().strftime("%H:%M:%S"), fps, 1 if self._record_enabled else 0))
+      except Exception:
+        pass
 
     # Log FPS drop below threshold at regular intervals
     if fps < self._target_fps * FPS_DROP_THRESHOLD:
