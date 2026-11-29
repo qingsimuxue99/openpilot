@@ -1908,11 +1908,11 @@ class ModelRenderer(Widget):
     danger = abs(drift) / limit
 
     if drift > 0.02:
-      dir_label = "L"
+      dir_label = "左"
     elif drift < -0.02:
-      dir_label = "R"
+      dir_label = "右"
     else:
-      dir_label = "C"
+      dir_label = "中"
     dist_str = f"{abs(drift):.2f}"
 
     # 모델 예측 주행경로. 선행차가 있으면 그 거리까지만, 없으면 최대 40m.
@@ -1945,9 +1945,9 @@ class ModelRenderer(Widget):
       color_left = color_right = green
 
     # 타이어 트랙 밴드: 경로중심 ±0.9m 위치에 얇은 리본. 원근투영으로 폭은 자동 축소.
-    # 화면 좌측 타이어 = +Y(y_shift=+0.9), 우측 = -Y. 아래(가까움)=진하게 위(멀리)=투명.
+    # model +Y = RIGHT (same axis as laneLines): left band = -0.9, right band = +0.9. The old sign here painted the wrong side.
     band_half = 0.16
-    for y_shift, col in ((0.9, color_left), (-0.9, color_right)):
+    for y_shift, col in ((-0.9, color_left), (0.9, color_right)):
       ribbon = self._map_line_to_polygon(path, band_half, 1.22, max_idx, max_dist, True, y_shift)
       if ribbon.size == 0:
         continue
