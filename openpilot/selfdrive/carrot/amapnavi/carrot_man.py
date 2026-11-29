@@ -38,6 +38,9 @@ REMOTE_INTERVAL = 0.2        # 已知 App 地址后，5Hz 单播
 STALE_TIMEOUT = 3.0          # 超过这个时间没收到数据就认为导航已断开
 STAT_FILE = "/tmp/carrot_man_stat.json"   # 收发统计，现场排查用
 LIMIT_MAX_KPH = 130          # 限速上限：超过 130 只给 130
+# V2 SDI（phone_navi 转发）的新鲜度与类型白名单，与 _update_sdi 的派生规则一致
+V2_SDI_STALE_S = 2.5
+V2_SDI_TYPES = (0, 1, 2, 3, 4, 7, 8, 75, 76)
 
 # TBT 转向码 -> xTurnInfo
 # 1 左转 2 右转 3 左变道 4 右变道 5 环岛 6 TG 7 到达/掉头
@@ -418,6 +421,12 @@ class CarrotManBridge:
     self.remote_addr = None          # (ip, port) 最近的 App 地址
     self.ip_address = "0.0.0.0"
     self._lock = threading.Lock()
+
+    # V2（7714，phone_navi）转来的 SDI：{type, limit, dist}，见 _set_v2_sdi。
+    # V2 的 speed 项带距离，而 navInstruction 没有这个字段，所以走本桥接发到
+    # carrotMan.xSpd*，plannerd 的 NavTurnSpeedLimiter 用它做 SDI 提前减速。
+    self.v2_sdi = None
+    self.v2_sdi_rx = 0.0
     self._stop = threading.Event()
 
   # ------------------------------------------------------------------ 接收
@@ -446,6 +455,13 @@ class CarrotManBridge:
       except (UnicodeDecodeError, json.JSONDecodeError):
         continue
       if not isinstance(obj, dict):
+        continue
+      if "v2Sdi" in obj:
+        # phone_navi 转来的 V2 SDI：不进 NaviState（那是 7706 导航正文的状态机，
+        # 进来会把 last_rx 刷新成"导航仍在发"，把 nRoadLimitSpeed 的默认 30 当成
+        # 真实限速）。单独存，发布时覆盖 xSpd*。
+        with self._lock:
+          self._set_v2_sdi(obj.get("v2Sdi"))
         continue
       with self._lock:
         self.state.update(obj)
@@ -539,6 +555,33 @@ class CarrotManBridge:
       "trafficState": 0,
     })
 
+  # ------------------------------------------------------- V2 SDI（phone_navi）
+  def _set_v2_sdi(self, payload):
+    """记录 phone_navi 转来的 V2 SDI。payload 为 None/非法时视为"没有 SDI"。"""
+    sdi = None
+    if isinstance(payload, dict):
+      try:
+        sdi_type = int(payload.get("type", -1))
+        limit_kph = int(payload.get("limit", 0) or 0)
+        distance_m = int(payload.get("dist", 0) or 0)
+      except (TypeError, ValueError):
+        sdi_type, limit_kph, distance_m = -1, 0, 0
+      if sdi_type >= 0:
+        sdi = {"type": sdi_type, "limit": limit_kph, "dist": max(0, distance_m)}
+    self.v2_sdi = sdi
+    self.v2_sdi_rx = time.monotonic()
+
+  def _v2_x_spd(self):
+    """V2 SDI → (xSpdType, xSpdLimit, xSpdDist)；没有/过期/类型不参与时为 None。"""
+    sdi = self.v2_sdi
+    if not isinstance(sdi, dict):
+      return None
+    if (time.monotonic() - self.v2_sdi_rx) > V2_SDI_STALE_S:
+      return None
+    if sdi["type"] not in V2_SDI_TYPES or sdi["limit"] <= 0:
+      return None
+    return sdi["type"], min(sdi["limit"], LIMIT_MAX_KPH), sdi["dist"]
+
   def _publish(self):
     msg = self._messaging.new_message('carrotMan')
     msg.valid = True
@@ -548,6 +591,13 @@ class CarrotManBridge:
         # App 断了：心跳照发，但导航字段清空（见 clear_navigation 的说明）。
         self.state.clear_navigation()
       self.state.to_carrot_man(msg.carrotMan, active=fresh)
+      # V2 场景下 7706 没有数据（xSpd* 被清成 0/-1），这里用 V2 的 SDI 覆盖，
+      # 让 carrotMan 始终带着"测速点类型/限速/距离"。
+      v2 = self._v2_x_spd()
+      if v2 is not None:
+        msg.carrotMan.xSpdType = int(v2[0])
+        msg.carrotMan.xSpdLimit = int(v2[1])
+        msg.carrotMan.xSpdDist = int(v2[2])
     self.pm.send('carrotMan', msg)
 
   def _write_stats(self):
@@ -558,6 +608,8 @@ class CarrotManBridge:
     with self._lock:
       fresh = self.state.is_fresh()
       age = round(time.monotonic() - self.state.last_rx, 2) if self.state.valid else -1.0
+      v2_sdi = self.v2_sdi
+      v2_sdi_age = round(time.monotonic() - self.v2_sdi_rx, 2) if self.v2_sdi_rx else -1.0
     stat = {
       "rx_frames": self.rx_frames,
       "tx_frames": self.tx_frames,
@@ -565,6 +617,8 @@ class CarrotManBridge:
       "tx_target": self.last_target,
       "navi_fresh": fresh,
       "navi_age_s": age,
+      "v2_sdi": v2_sdi,
+      "v2_sdi_age_s": v2_sdi_age,
       "onroad": self._is_onroad(),
       "last_payload": getattr(self, "_last_payload", ""),
       # App 下发的原始 JSON（截断），排查"App 到底发了哪些字段"用

@@ -235,6 +235,14 @@ class AmapNaviServ:
     if not self.sm.alive['deviceState']:
       return
     onroad = bool(self.sm['deviceState'].started)
+    # started 只在第一次 engage 后置 True，之后清零要靠停驶判定。台架/停车起步
+    # 或 App 刚连上时它可能还是 False，但车已经在动，此时也该按 onroad 下发车态
+    # （否则导航帧退化，车速在 App 上显示 0）。
+    try:
+      if self.sm.alive['carState'] and abs(self.sm['carState'].vEgo) > 0.3:
+        onroad = True
+    except Exception:
+      pass
     if onroad == self._onroad_cached:
       return
     self._onroad_cached = onroad

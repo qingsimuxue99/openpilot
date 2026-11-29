@@ -276,7 +276,7 @@ def _target_speed(sm):
     _turn_limiter.update(sm, v_set_kph * CV.KPH_TO_MS)
     cap = _turn_limiter.cap_mps * conv
     if _turn_limiter.active and (speed <= 0.0 or cap < speed - 0.05):
-      speed, label = cap, "分叉" if _turn_limiter.reason == "fork" else "转弯"
+      speed, label = cap, {"fork": "分叉", "sdi": "测速"}.get(_turn_limiter.reason, "转弯")
   except Exception:
     pass
 

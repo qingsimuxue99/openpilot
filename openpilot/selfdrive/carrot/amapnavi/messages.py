@@ -60,33 +60,36 @@ class NaviMessageBuilder:
     isOnroad = unified_params.get_bool("IsOnroad")
     msg['IsOnroad'] = isOnroad
 
-    if isOnroad:
-      if shared.carState:
-        if shared.v_cruise_kph is not None:
-          msg['v_cruise_kph'] = shared.v_cruise_kph
-        if shared.v_ego_kph is not None:
-          msg['v_ego_kph'] = shared.v_ego_kph
-        if shared.vEgo is not None:
-          msg["vego"] = shared.vEgo
-        if shared.aEgo is not None:
-          msg["aego"] = shared.aEgo
-        if shared.steer_angle is not None:
-          msg["steer_angle"] = shared.steer_angle
-        if shared.gas_press is not None:
-          msg["gas_press"] = shared.gas_press
-        if shared.break_press is not None:
-          msg["break_press"] = shared.break_press
-        if shared.engaged is not None:
-          msg["engaged"] = shared.engaged
-        if not unified_params.get_bool("DisableBlindSpot"):
-          if shared.left_blindspot is not None:
-            msg["left_blindspot"] = shared.left_blindspot
-          if shared.right_blindspot is not None:
-            msg["right_blindspot"] = shared.right_blindspot
-        else:
-          msg["left_blindspot"] = False
-          msg["right_blindspot"] = False
+    # 车态不跟 IsOnroad 走：App 导航页的车速优先取 v_ego_kph（cpSpeedKph()），
+    # 只在 onroad 下发时，一次 started=False（停车起步/App 重连/台架）就会让
+    # 整帧缺少该键，App 侧 optInt 默认 0 → 车速显示 0。
+    if shared.carState:
+      if shared.v_cruise_kph is not None:
+        msg['v_cruise_kph'] = shared.v_cruise_kph
+      if shared.v_ego_kph is not None:
+        msg['v_ego_kph'] = shared.v_ego_kph
+      if shared.vEgo is not None:
+        msg["vego"] = shared.vEgo
+      if shared.aEgo is not None:
+        msg["aego"] = shared.aEgo
+      if shared.steer_angle is not None:
+        msg["steer_angle"] = shared.steer_angle
+      if shared.gas_press is not None:
+        msg["gas_press"] = shared.gas_press
+      if shared.break_press is not None:
+        msg["break_press"] = shared.break_press
+      if shared.engaged is not None:
+        msg["engaged"] = shared.engaged
+      if not unified_params.get_bool("DisableBlindSpot"):
+        if shared.left_blindspot is not None:
+          msg["left_blindspot"] = shared.left_blindspot
+        if shared.right_blindspot is not None:
+          msg["right_blindspot"] = shared.right_blindspot
+      else:
+        msg["left_blindspot"] = False
+        msg["right_blindspot"] = False
 
+    if isOnroad:
       if sm.alive['radarState']:
         self._add_radar_state(msg, disable_blindspot=unified_params.get_bool("DisableBlindSpot"), full=True)
 

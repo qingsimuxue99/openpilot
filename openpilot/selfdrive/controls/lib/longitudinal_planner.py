@@ -23,6 +23,12 @@ from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import Lon
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
+# 导航转弯/匝道限速生效时允许的减速度。carrot-wip-merge 用 A_CRUISE_MIN = -2.0 让
+# "把设定速度压下来"真正落到刹车上（它的 v_cruise 是 MPC 的虚拟障碍物，减速度权限
+# 天然够）；本分支没有 MPC 巡航项，设定速度只能靠 a_cruise 这个 P 控制器跟踪，
+# 用 -0.5 时连 1.0 m/s^2 的转弯曲线都跟不上——60 设定减到 20 目标，到转弯点还有
+# 43 km/h。这里只在导航限速生效的周期放宽，普通改设定速度仍是 -0.5 的舒适值。
+A_CRUISE_MIN_NAV = -2.0
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
 # v_desired_filter.x 是 "规划认为车现在跑多快", 它除了被 v_ego 以 2 s 时间常数弱回拉,
@@ -31,8 +37,8 @@ CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 # 低初速度去规划停车, 减速时机整体偏早。把偏差钳在测速附近即可。
 V_DESIRED_MAX_ERROR = 0.2  # m/s
 
-def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, dt):
-  target_accel = np.clip(v_cruise - v_ego, A_CRUISE_MIN, ACCEL_MAX)
+def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, dt, a_min=A_CRUISE_MIN):
+  target_accel = np.clip(v_cruise - v_ego, a_min, ACCEL_MAX)
   j_cruise = np.interp(v_ego, J_CRUISE_BP, J_CRUISE_VALS)
   target_accel = float(np.clip(target_accel, a_cruise_prev - j_cruise * dt, a_cruise_prev + j_cruise * dt))
 
@@ -97,8 +103,11 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     v_cruise, self.output_a_target = LongitudinalPlannerSP.update_targets(self, sm, self.v_desired_filter.x, self.output_a_target, v_cruise)
 
     # V2 navigation: lower the cruise target smoothly as a turn approaches.
+    # nav_limit_active 决定这一个周期能不能用导航限速的减速度权限（见 A_CRUISE_MIN_NAV）。
+    nav_limit_active = False
     if self.CP.openpilotLongitudinalControl:
       v_cruise = self.nav_turn_speed.update(sm, v_cruise)
+      nav_limit_active = self.nav_turn_speed.active
 
     self.mpc.set_weights(prev_accel_constraint, personality=sm['selfdriveState'].personality)
     if self.CP.openpilotLongitudinalControl:
@@ -140,7 +149,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
-    self.a_cruise = get_cruise_accel(v_cruise, v_ego, self.a_cruise, self.dt)
+    self.a_cruise = get_cruise_accel(v_cruise, v_ego, self.a_cruise, self.dt,
+                                     A_CRUISE_MIN_NAV if nav_limit_active else A_CRUISE_MIN)
     cruise_should_stop = should_stop(v_ego, self.a_cruise, lead_d_rel, lead_v_lead)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, output_a_target_mpc, self.a_cruise)

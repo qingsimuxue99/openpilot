@@ -7,10 +7,12 @@ See the LICENSE.md file in the root directory for more details.
 
 from dataclasses import dataclass
 from enum import StrEnum
+import time
 import pyray as rl
 
 from openpilot.cereal import custom
 from openpilot.common.constants import CV
+from openpilot.selfdrive.controls.lib.nav_turn_speed import NavTurnSpeedLimiter
 from openpilot.selfdrive.ui.onroad.hud_renderer import UI_CONFIG
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Mode as SpeedLimitMode
@@ -26,6 +28,11 @@ METER_TO_MILE = 0.000621371
 AHEAD_THRESHOLD = 5
 SET_SPEED_NA = 255
 KM_TO_MILE = 0.621371
+SOURCE_FONT_SIZE = 28
+ATC_ACCENT = rl.Color(198, 118, 0, 255)
+# 没有设定速度时的参考值（= V_CRUISE_MAX）。导航转弯限速本身只跟距离有关，
+# 用它当参考就能算出"这个转弯建议多少"，不需要真的 engage 过。
+ATC_REF_MAX_KPH = 145.0
 
 AssistState = custom.LongitudinalPlanSP.SpeedLimit.AssistState
 SpeedLimitSource = custom.LongitudinalPlanSP.SpeedLimit.Source
@@ -116,6 +123,13 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
 
+    # 导航转弯限速（ATC）：和规划器用同一个限速器、同一套常量，这里只取它的目标
+    # 速度画在限速牌上，不参与控制（控制在 plannerd 里做）。
+    self._nav_turn_limiter = NavTurnSpeedLimiter()
+    self.atc_active = False
+    self.atc_limit = 0.0
+    self.atc_reason = ""
+
     self.font_bold = gui_app.font(FontWeight.BOLD)
     self.font_demi = gui_app.font(FontWeight.SEMI_BOLD)
     self.font_norm = gui_app.font(FontWeight.NORMAL)
@@ -176,6 +190,50 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
     v_ego = car_state.vEgoCluster if self.v_ego_cluster_seen else car_state.vEgo
     self.speed = max(0.0, v_ego * self.speed_conv)
 
+    self._update_atc_limit(sm, car_state, controls_state)
+
+  def _update_atc_limit(self, sm, car_state, controls_state) -> None:
+    """把导航转弯限速折算成限速牌上要显示的目标速度（km/h）。"""
+    self.atc_active = False
+    self.atc_limit = 0.0
+    self.atc_reason = ""
+    if not self._nav_instruction_fresh(sm) and not self._sdi_available(sm):
+      return
+    v_set_kph = car_state.vCruiseCluster
+    if v_set_kph <= 0.0:
+      v_set_kph = controls_state.deprecated.vCruise
+    have_set = 0.0 < v_set_kph < SET_SPEED_NA
+    # 没有设定速度（未 engage / 台架）时退化成"这个转弯建议多少"，但仍然要求
+    # 有道路限速可比：只有比道路限速更严才显示，不会凭空冒出一个数字。
+    if not have_set and not (self.speed_limit_valid or self.speed_limit_last_valid):
+      return
+    ref_kph = v_set_kph if have_set else ATC_REF_MAX_KPH
+    try:
+      self._nav_turn_limiter.update(sm, ref_kph * CV.KPH_TO_MS)
+    except Exception:
+      return
+    if self._nav_turn_limiter.active:
+      self.atc_active = True
+      self.atc_limit = self._nav_turn_limiter.cap_mps * self.speed_conv
+      self.atc_reason = self._nav_turn_limiter.reason
+
+  @staticmethod
+  def _sdi_available(sm) -> bool:
+    """SDI 是否还在更新（carrotMan）。转弯/分叉看 navInstruction，测速点看它。"""
+    try:
+      return (time.monotonic() - sm.recv_time.get("carrotMan", 0.0)) < 2.5
+    except Exception:
+      return bool(sm.alive.get("carrotMan", False))
+
+  @staticmethod
+  def _nav_instruction_fresh(sm) -> bool:
+    """navInstruction 必须还在更新。App 断开后最后一条会一直停在旧距离上，
+    不判新鲜度的话限速牌会一直挂着早就过去的转弯。"""
+    try:
+      return (time.monotonic() - sm.recv_time.get("navInstruction", 0.0)) < 1.5
+    except Exception:
+      return bool(sm.alive.get("navInstruction", False))
+
   @staticmethod
   def _draw_text_centered(font, text, size, pos_center, color):
     sz = measure_text_cached(font, text, size)
@@ -199,10 +257,24 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
 
   def _draw_sign_main(self, rect, alpha=1.0):
     speed_limit_warning_enabled = ui_state.speed_limit_mode is not None and ui_state.speed_limit_mode >= SpeedLimitMode.warning
-    has_limit = self.speed_limit_valid or self.speed_limit_last_valid
-    is_overspeed = has_limit and round(self.speed_limit_final_last) < round(self.speed)
+    road_valid = self.speed_limit_valid or self.speed_limit_last_valid
+    road_limit = self.speed_limit_last if road_valid else 0.0
 
-    limit_str = str(round(self.speed_limit_last)) if has_limit else "---"
+    # 导航限速与道路限速取较严的一个显示，来源按 reason 区分：
+    # turn=转弯(atc) / fork=匝道(ramp) / sdi=测速点(sdi)。
+    use_atc = self.atc_active and self.atc_limit > 0.0 and (not road_valid or self.atc_limit <= road_limit + 0.5)
+    if use_atc:
+      limit_value, has_limit = self.atc_limit, True
+      source_text = self._nav_source_text()
+      overspeed_ref = limit_value
+    else:
+      limit_value, has_limit = road_limit, road_valid
+      source_text = self._source_text(self.speed_limit_source)
+      overspeed_ref = self.speed_limit_final_last
+
+    is_overspeed = has_limit and round(overspeed_ref) < round(self.speed)
+
+    limit_str = str(round(limit_value)) if has_limit else "---"
     sub_text = ""
     if self.speed_limit_offset != 0:
       sign = "" if self.speed_limit_offset > 0 else "-"
@@ -211,13 +283,30 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
     txt_color = Colors.BLACK
     if speed_limit_warning_enabled and is_overspeed:
       txt_color = Colors.RED
-    elif not self.speed_limit_valid:
+    elif not (True if use_atc else self.speed_limit_valid):
       txt_color = Colors.GREY
 
     if ui_state.is_metric:
-      self._render_vienna(rect, limit_str, sub_text, txt_color, has_limit, alpha)
+      self._render_vienna(rect, limit_str, sub_text, txt_color, has_limit, alpha, source_text if has_limit else "")
     else:
-      self._render_mutcd(rect, limit_str, sub_text, txt_color, has_limit, alpha)
+      self._render_mutcd(rect, limit_str, sub_text, txt_color, has_limit, alpha, source_text if has_limit else "")
+
+  def _nav_source_text(self) -> str:
+    """导航限速的来源小字：转弯 atc / 匝道 ramp / 测速点 sdi。"""
+    return {"turn": "atc", "fork": "ramp", "sdi": "sdi"}.get(self.atc_reason, "atc")
+
+  @staticmethod
+  def _source_text(source):
+    if source == SpeedLimitSource.map:
+      return "map"
+    if source == SpeedLimitSource.car:
+      return "car"
+    return ""
+
+  @staticmethod
+  def _source_color(text):
+    """导航限速用深琥珀色、其它来源用深灰，保证在白色圆牌上可读。"""
+    return ATC_ACCENT if text in ("atc", "ramp", "sdi") else Colors.DARK_GREY
 
   def _draw_pre_active_arrow(self, sign_rect):
     _, txt_icon, icon_alpha, _, _ = SpeedLimitAlertRenderer.speed_limit_pre_active_icon_helper(self)
@@ -229,7 +318,7 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
       color = rl.Color(255, 255, 255, int(icon_alpha))
       rl.draw_texture_ex(txt_icon, rl.Vector2(arrow_x, arrow_y), 0.0, 1.0, color)
 
-  def _render_vienna(self, rect, val, sub, color, has_limit, alpha=1.0):
+  def _render_vienna(self, rect, val, sub, color, has_limit, alpha=1.0, source=""):
     center = rl.Vector2(rect.x + rect.width / 2, rect.y + rect.height / 2)
     radius = (rect.width + 18) / 2
 
@@ -242,8 +331,15 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
     rl.draw_circle_v(center, radius, white)
     rl.draw_ring(center, radius * 0.75, radius, 0, 360, 36, red)
 
+    # 有来源小字时数字上移，两者都落在红色圆环内圈里（内圈半径 0.75R）
     font_size = 70 if len(val) >= 3 else 85
-    self._draw_text_centered(self.font_bold, val, font_size, center, text_color)
+    num_center = rl.Vector2(center.x, center.y - (22 if source else 0))
+    self._draw_text_centered(self.font_bold, val, font_size, num_center, text_color)
+
+    if source:
+      self._draw_text_centered(self.font_demi, source, SOURCE_FONT_SIZE,
+                               rl.Vector2(center.x, center.y + 44),
+                               rl.color_alpha(self._source_color(source), alpha))
 
     if sub and has_limit:
       s_radius = radius * 0.4
@@ -255,7 +351,7 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
       font_scale = 0.5 if len(sub) < 3 else 0.45
       self._draw_text_centered(self.font_bold, sub, int(s_radius * 2 * font_scale), s_center, white)
 
-  def _render_mutcd(self, rect, val, sub, color, has_limit, alpha=1.0):
+  def _render_mutcd(self, rect, val, sub, color, has_limit, alpha=1.0, source=""):
     white = rl.color_alpha(Colors.WHITE, alpha)
     black = rl.color_alpha(Colors.BLACK, alpha)
     dark_grey = rl.color_alpha(Colors.DARK_GREY, alpha)
@@ -272,7 +368,14 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
 
     self._draw_text_centered(self.font_demi, "SPEED", 40, rl.Vector2(rect.x + rect.width / 2, rect.y + 40), black)
     self._draw_text_centered(self.font_demi, "LIMIT", 40, rl.Vector2(rect.x + rect.width / 2, rect.y + 80), black)
-    self._draw_text_centered(self.font_bold, val, 90, rl.Vector2(rect.x + rect.width / 2, rect.y + 150), text_color)
+    num_size = 84 if source else 90
+    self._draw_text_centered(self.font_bold, val, num_size,
+                             rl.Vector2(rect.x + rect.width / 2, rect.y + (146 if source else 150)), text_color)
+
+    if source:
+      self._draw_text_centered(self.font_demi, source, SOURCE_FONT_SIZE - 4,
+                               rl.Vector2(rect.x + rect.width / 2, rect.y + 192),
+                               rl.color_alpha(self._source_color(source), alpha))
 
     if sub and has_limit:
       box_sz = rect.width * 0.3
@@ -292,7 +395,8 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
     if not (valid and source_is_map):
       return
 
-    rect = rl.Rectangle(sign_rect.x + (sign_rect.width - 170) / 2, sign_rect.y + sign_rect.height + 10, 170, 160)
+    rect = rl.Rectangle(sign_rect.x + (sign_rect.width - 170) / 2,
+                        sign_rect.y + sign_rect.height + 10, 170, 160)
     rl.draw_rectangle_rounded(rect, 0.35, 10, Colors.SUB_BG)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 10, 3, Colors.MUTCD_LINES)
 

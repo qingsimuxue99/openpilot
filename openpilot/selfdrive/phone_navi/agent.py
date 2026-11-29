@@ -309,6 +309,11 @@ class PhoneNaviServer:
     # 结束导航后高德/App 还会吐几包残留 guidance，必须挡住，否则 TBT 会闪回。
     self._v2_status_seen = False
     self._v2_navigating = False
+    # SDI（测速点/收费站伪 SDI）要带"距离"才能提前减速，navInstruction 没有这个字段。
+    # 车机内部的 carrot_man 桥接（UDP 7706）已经在发布 carrotMan.xSpdType/xSpdLimit/
+    # xSpdDist，这里把 V2 的 sdi 直接转给它，避免再改 cereal schema。
+    self._sdi_sock = None
+    self._sdi_target = ("127.0.0.1", 7706)
     self.state = self.load_state()
     Path("/data/phone_navi_active").touch()
     self.params.put_bool("NavigationEnabled", True, block=True)
@@ -416,11 +421,37 @@ class PhoneNaviServer:
       }]
     return payload
 
+  def _forward_sdi(self, sdi: Any) -> None:
+    """把 V2 speed 项里的 sdi 转给 carrot_man 桥接（UDP 7706，仅本机）。
+
+    App 的 SDI 语义：type=distance_m/speed_limit_kph；收费站伪 SDI 也是同一条
+    通道（type=1、limit=station_speed、dist 每帧递减）。桥接会写进
+    carrotMan.xSpdType/xSpdLimit/xSpdDist，plannerd 的 NavTurnSpeedLimiter 用它
+    做"提前按固定减速度降到 SDI 限速"。
+    """
+    payload: dict[str, Any] = {"v2Sdi": None}
+    if isinstance(sdi, dict):
+      try:
+        sdi_type = int(sdi.get("type", -1))
+        limit_kph = int(sdi.get("speed_limit_kph") or 0)
+        distance_m = int(sdi.get("distance_m") or 0)
+      except (TypeError, ValueError):
+        sdi_type, limit_kph, distance_m = -1, 0, 0
+      if sdi_type >= 0:
+        payload = {"v2Sdi": {"type": sdi_type, "limit": limit_kph, "dist": distance_m}}
+    try:
+      if self._sdi_sock is None:
+        self._sdi_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+      self._sdi_sock.sendto(json.dumps(payload).encode("utf-8"), self._sdi_target)
+    except (OSError, TypeError, ValueError):
+      LOGGER.debug("phone_navi v2 sdi forward failed", exc_info=True)
+
   def _on_v2_item(self, name: str, value: Any, present: bool) -> None:
     if not present:
       if name == "speed":
         # 清掉限速；重发当前 guidance 时不再带 speedLimit，capnp 默认 0。
         self._v2_speed_limit_mps = -1.0
+        self._forward_sdi(None)
         if self._v2_guidance is not None:
           try:
             self.publisher.publish_instruction(self._v2_instruction_payload(self._v2_guidance))
@@ -469,6 +500,8 @@ class PhoneNaviServer:
         self._v2_speed_limit_mps = float(limit) * 0.2777778 if limit is not None else -1.0
       except (TypeError, ValueError):
         self._v2_speed_limit_mps = -1.0
+      # SDI 带距离走 carrotMan（xSpd*），道路限速仍然只走 navInstruction.speedLimit
+      self._forward_sdi(value.get("sdi"))
       if self._v2_guidance is not None:
         try:
           self.publisher.publish_instruction(self._v2_instruction_payload(self._v2_guidance))
