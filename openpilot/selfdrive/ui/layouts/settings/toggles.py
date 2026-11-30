@@ -1,4 +1,5 @@
 import os
+import time
 
 import pyray as rl
 
@@ -13,9 +14,17 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import DialogResult
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.ui_state import ui_state
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
+
+# [回放保护] 2026-11-30：书签文件存在即表示「回放期间不写学习值」，由「功能」页开关控制。
+# 不绑定 Params 参数，直接操作文件，因此无需改 C++ 参数表、无需重编 params_pyx。
+REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+REPLAY_GUARD_SNAPSHOT_DIR = "/data/carrot_state/replay_guard_snapshot"
+_REPLAY_GUARD_BACKUP_KEYS = ("LiveParametersV2", "LiveTorqueParameters", "LiveDelay",
+                             "CalibrationParams", "CarParamsPrevRoute")
 
 # 各参数的说明文案（2026-10-17 全部中文化，按用户要求补全细节）
 #
@@ -50,6 +59,14 @@ DESCRIPTIONS = {
     "开启后，在记录行车日志的同时，会把路面摄像头画面也录成视频保存到本机（每 60 秒一段）。<br>"
     "关闭则只记录模型路径、车道线识别、方向盘动作等日志数据，不占用额外存储空间；"
     "修改后下次上车接管时生效。"
+  ),
+  "ReplayGuard": tr_noop(
+    "回放保护（跑回放前打开）。<br>"
+    "开启后，车辆学到的转向参数与相机标定<b>不会写入本机存储</b>，"
+    "避免回放注入的模拟数据把真实学习值污染或清零。<br>"
+    "正常行车时实时控制<b>完全不受影响</b>，只是跳过存盘这一步。<br>"
+    "打开时会自动备份当前学习值；回放结束后请关闭本开关，让车辆恢复学习。<br>"
+    "⚠ 长时间开着会让学习值停止更新，请仅在回放期间使用。"
   ),
   "IsMetric": tr_noop(
     "公制单位：速度以 km/h 显示；<br>"
@@ -362,6 +379,15 @@ class TogglesLayout(Widget):
 
     self._toggles = {}
     self._locked_toggles = set()
+
+    # [回放保护] 独立开关：状态以书签文件为准，不绑 Params 参数
+    self._replay_guard_item = toggle_item(
+      lambda: tr("回放保护"),
+      DESCRIPTIONS["ReplayGuard"],
+      os.path.exists(REPLAY_GUARD_PATH),
+      callback=self._on_replay_guard_toggle,
+      icon="warning.png",
+    )
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(
         title,
@@ -398,6 +424,10 @@ class TogglesLayout(Widget):
       if param == "IsLdwEnabled":
         self._toggles["ImpactThreshold"] = self._impact_threshold_item
 
+      # [回放保护] 紧跟「视频录制」下方显示（数据安全相关，与录制同组）
+      if param == "RecordVideo":
+        self._toggles["ReplayGuard"] = self._replay_guard_item
+
       # [镜头切换] 紧跟在「使用公制单位」下方显示
       if param == "IsMetric":
         self._toggles["CameraStreamMode"] = self._camera_stream_mode_setting
@@ -423,6 +453,10 @@ class TogglesLayout(Widget):
 
   def _update_toggles(self):
     ui_state.update_params()
+
+    # [回放保护] 状态以书签文件为准：外部删掉文件后，开关也会自动同步关闭
+    if "ReplayGuard" in self._toggles:
+      self._toggles["ReplayGuard"].action_item.set_state(os.path.exists(REPLAY_GUARD_PATH))
 
     e2e_description = tr(
       "萝卜默认以「平稳模式」行驶。实验模式会开启尚未达到平稳模式成熟度的 alpha 级功能，"
@@ -529,6 +563,28 @@ class TogglesLayout(Widget):
       return self._params.get_bool(param)
     except UnknownKeyName:
       return False
+
+  def _on_replay_guard_toggle(self, state: bool):
+    """[回放保护] 开启=创建书签并快照学习值；关闭=删除书签。"""
+    try:
+      if state:
+        os.makedirs(os.path.dirname(REPLAY_GUARD_PATH), exist_ok=True)
+        # 开启瞬间快照当前学习值，任何时候都能回滚
+        try:
+          os.makedirs(REPLAY_GUARD_SNAPSHOT_DIR, exist_ok=True)
+          for key in _REPLAY_GUARD_BACKUP_KEYS:
+            raw = self._params.get(key)
+            if raw is not None:
+              with open(os.path.join(REPLAY_GUARD_SNAPSHOT_DIR, key), "wb") as f:
+                f.write(raw)
+        except Exception:
+          cloudlog.exception("replay guard: snapshot failed")
+        with open(REPLAY_GUARD_PATH, "w") as f:
+          f.write(str(int(time.time())))
+      elif os.path.exists(REPLAY_GUARD_PATH):
+        os.remove(REPLAY_GUARD_PATH)
+    except Exception:
+      cloudlog.exception("replay guard: toggle failed")
 
   def _toggle_callback(self, state: bool, param: str):
     if param == "ExperimentalMode":

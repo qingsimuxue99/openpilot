@@ -12,6 +12,18 @@ from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.locationd.helpers import PointBuckets, ParameterEstimator, PoseCalibrator, Pose
 
+# [回放保护] 2026-11-30：书签文件存在时，不把学习值/标定写入磁盘，避免回放数据污染真实参数
+# 只拦「存盘」动作，实时计算与发布照常，驾驶控制完全不受影响。
+_REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+
+
+def replay_guard_active() -> bool:
+  try:
+    return os.path.exists(_REPLAY_GUARD_PATH)
+  except Exception:
+    return False
+
+
 HISTORY = 5  # secs
 POINTS_PER_BUCKET = 1500
 MIN_POINTS_TOTAL = 4000
@@ -266,7 +278,7 @@ def main(demo=False):
       pm.send('liveTorqueParameters', estimator.get_msg(valid=sm.all_checks(), with_points=DEBUG))
 
     # Cache points every 60 seconds while onroad
-    if sm.frame % 240 == 0:
+    if sm.frame % 240 == 0 and not replay_guard_active():
       msg = estimator.get_msg(valid=sm.all_checks(), with_points=True)
       params.put_nonblocking("LiveTorqueParameters", msg.to_bytes())
 

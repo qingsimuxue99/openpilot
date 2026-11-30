@@ -19,6 +19,18 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.common.gps import get_gps_location_service
 from opendbc.car.lateral_geometry import LateralGeometry, requested_center_to_front_ratio
 
+# [回放保护] 2026-11-30：书签文件存在时，不把学习值/标定写入磁盘，避免回放数据污染真实参数
+# 只拦「存盘」动作，实时计算与发布照常，驾驶控制完全不受影响。
+_REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+
+
+def replay_guard_active() -> bool:
+  try:
+    return os.path.exists(_REPLAY_GUARD_PATH)
+  except Exception:
+    return False
+
+
 MAX_ANGLE_OFFSET_DELTA = 20 * DT_MDL  # Max 20 deg/s
 ROLL_MAX_DELTA = np.radians(20.0) * DT_MDL  # 20deg in 1 second is well within curvature limits
 ROLL_MIN, ROLL_MAX = np.radians(-10), np.radians(10)
@@ -273,7 +285,8 @@ def retrieve_initial_vehicle_params(params: Params, CP: car.CarParams, replay: b
         retrieve_success = True
     except Exception as e:
       cloudlog.error(f"Failed to retrieve initial values: {e}")
-      params.remove("LiveParametersV2")
+      if not replay_guard_active():
+        params.remove("LiveParametersV2")
 
   if not replay:
     # When driving in wet conditions the stiffness can go down, and then be too low on the next drive
@@ -317,7 +330,7 @@ def main():
   while True:
     sm.update()
     geometry_time = time.monotonic()
-    if not REPLAY:
+    if not REPLAY and not replay_guard_active():
       learner.update_geometry(requested_center_to_front_ratio(params, CP), geometry_time - last_geometry_time)
     last_geometry_time = geometry_time
     if sm.all_checks():
@@ -342,7 +355,7 @@ def main():
       msg = learner.get_msg(sm.all_checks(), debug=DEBUG)
 
       msg_dat = msg.to_bytes()
-      if sm.frame % 1200 == 0:  # once a minute
+      if sm.frame % 1200 == 0 and not replay_guard_active():  # once a minute
         params.put_nonblocking("LiveParametersV2", msg_dat)
 
       pm.send('liveParameters', msg_dat)

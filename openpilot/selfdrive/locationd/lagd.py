@@ -13,6 +13,18 @@ from openpilot.common.realtime import config_realtime_process
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose, fft_next_good_size, parabolic_peak_interp
 
+# [回放保护] 2026-11-30：书签文件存在时，不把学习值/标定写入磁盘，避免回放数据污染真实参数
+# 只拦「存盘」动作，实时计算与发布照常，驾驶控制完全不受影响。
+_REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+
+
+def replay_guard_active() -> bool:
+  try:
+    return os.path.exists(_REPLAY_GUARD_PATH)
+  except Exception:
+    return False
+
+
 BLOCK_SIZE = 100
 BLOCK_NUM = 50
 BLOCK_NUM_NEEDED = 5
@@ -373,7 +385,8 @@ def retrieve_initial_lag(params: Params, CP: car.CarParams):
         return lag, valid_blocks
     except Exception as e:
       cloudlog.error(f"Failed to retrieve initial lag: {e}")
-      params.remove("LiveDelay")
+      if not replay_guard_active():
+        params.remove("LiveDelay")
 
   return None
 
@@ -410,5 +423,5 @@ def main():
       lag_msg_dat = lag_msg.to_bytes()
       pm.send('liveDelay', lag_msg_dat)
 
-      if sm.frame % 1200 == 0: # cache every 60 seconds
+      if sm.frame % 1200 == 0 and not replay_guard_active(): # cache every 60 seconds
         params.put_nonblocking("LiveDelay", lag_msg_dat)

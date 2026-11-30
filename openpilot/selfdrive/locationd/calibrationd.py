@@ -20,6 +20,18 @@ from openpilot.common.realtime import config_realtime_process
 from openpilot.common.transformations.orientation import rot_from_euler, euler_from_rot
 from openpilot.common.swaglog import cloudlog
 
+# [回放保护] 2026-11-30：书签文件存在时，不把学习值/标定写入磁盘，避免回放数据污染真实参数
+# 只拦「存盘」动作，实时计算与发布照常，驾驶控制完全不受影响。
+_REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+
+
+def replay_guard_active() -> bool:
+  try:
+    return os.path.exists(_REPLAY_GUARD_PATH)
+  except Exception:
+    return False
+
+
 MIN_SPEED_FILTER = 15 * CV.MPH_TO_MS
 MAX_VEL_ANGLE_STD = np.radians(0.25)
 MAX_YAW_RATE_FILTER = np.radians(2)  # per second
@@ -166,7 +178,7 @@ class Calibrator:
       self.cal_status = log.LiveCalibrationData.Status.recalibrating
 
     write_this_cycle = (self.idx == 0) and (self.block_idx % (INPUTS_WANTED//5) == 5)
-    if self.param_put and write_this_cycle:
+    if self.param_put and write_this_cycle and not replay_guard_active():
       self.params.put_nonblocking("CalibrationParams", self.get_msg(True).to_bytes())
 
   def handle_v_ego(self, v_ego: float) -> None:
