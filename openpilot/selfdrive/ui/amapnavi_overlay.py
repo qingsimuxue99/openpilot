@@ -21,6 +21,8 @@ import time
 
 import pyray as rl
 
+from openpilot.system.ui.lib.application import gui_app
+
 # amapNavi 是 20Hz 发布的按需服务，超过这个时间没有新消息就当作掉线
 # （20Hz 下相当于丢了 20 帧，正常抖动不会误判）。
 AMAP_STALE_TIMEOUT_S = 1.0
@@ -68,6 +70,22 @@ BADGE_OK = rl.Color(0, 190, 110, 230)
 RING_BACKDROP = rl.Color(238, 238, 238, 255)
 RING_WIDTH = 16
 DEVICE_LIDAR = 1                # amapNavi.leftDevice/rightDevice: bit0 = 激光雷达在线
+
+# ---- 外挂转向灯图标（与 carrot-wip 同款：icons_mici/onroad/turn_signal_left.png）----
+# amapNavi.extBlinker 是外挂转向灯板**实际**在打的灯（0=灭 1=左 2=右），由
+# amapnavi/protocol.py 从板子回传里取，不是 CP 下发的期望值。
+BLINKER_LEFT = 1
+BLINKER_RIGHT = 2
+# 闪烁节奏照搬 c3-dev：每 0.75s 冲到最亮，其余时间按一阶衰减到 20%（心跳式，不是硬开关）
+TURN_SIGNAL_BLINK_PERIOD = 1 / (80 / 60)
+TURN_LAMP_TEX = "icons_mici/onroad/turn_signal_left.png"
+TURN_LAMP_W = 198               # 贴图原始 120x109，放大到 198x180
+TURN_LAMP_H = 180
+# 画在「减速停车」提示框下方：左右两盏对称分列中心两侧，和上面雷达图标同列。
+# 提示框中心 y=385、高约 80（sunnypilot traffic_stop_indicator），盒底 425，留 15px 间隙。
+TURN_LAMP_TOP_Y = 440.0
+TURN_LAMP_X_OFFSET = 320.0      # 与 ICON_COL_OFFSET 一致，正好落在雷达图标正下方
+TURN_LAMP_DIM = 0.2             # 暗态亮度比例
 
 SIDES = ("left", "right")
 
@@ -153,6 +171,42 @@ def _text_bg(text: str, x: float, y: float, size: int, color: rl.Color, align: s
   rl.draw_text(text, int(tx), int(y - size / 2), size, color)
 
 
+# ---------------------------------------------------------------- 转向灯图标
+# 闪烁状态放在模块级：两侧共用同一节奏（与 c3-dev 的单个 timer 行为一致）
+_turn_lamp_timer = 0.0
+_turn_lamp_alpha = 0.0
+
+
+def turn_lamp_alpha() -> int:
+  """转向灯图标当前亮度(0~255)：每 0.75s 冲到最亮，其余时间衰减到 20%。"""
+  global _turn_lamp_timer, _turn_lamp_alpha
+  now = time.monotonic()
+  if now - _turn_lamp_timer > TURN_SIGNAL_BLINK_PERIOD:
+    _turn_lamp_timer = now
+    _turn_lamp_alpha = 255.0
+  else:
+    _turn_lamp_alpha += (255.0 * TURN_LAMP_DIM - _turn_lamp_alpha) * 0.12
+  return int(max(0.0, min(255.0, _turn_lamp_alpha)))
+
+
+def draw_turn_lamp(center_x: float, is_left: bool) -> None:
+  """在「减速停车」提示框下方左右对称地画转向灯图标（c3-dev 同款贴图 + 心跳闪烁）。
+
+  不画在正中间：左灯在中心左侧、右灯在中心右侧，各偏移 TURN_LAMP_X_OFFSET，
+  与上方雷达图标同列；纵向在提示框下方，避开雷达图标和四角距离文字。
+  """
+  cx = center_x - TURN_LAMP_X_OFFSET if is_left else center_x + TURN_LAMP_X_OFFSET
+  icon_left = cx - TURN_LAMP_W / 2
+  try:
+    tex = gui_app.texture(TURN_LAMP_TEX, TURN_LAMP_W, TURN_LAMP_H, flip_x=not is_left)
+  except Exception:
+    return                      # 资产缺失时不影响其它绘制
+  if tex is None:
+    return
+  rl.draw_texture_ex(tex, rl.Vector2(float(icon_left), float(TURN_LAMP_TOP_Y)), 0.0, 1.0,
+                     rl.Color(255, 255, 255, turn_lamp_alpha()))
+
+
 # ---------------------------------------------------------------- 数据
 def _read(sm):
   """解出面板需要的数据；amapNavi 不可用时返回 None。"""
@@ -169,6 +223,8 @@ def _read(sm):
   a = sm["amapNavi"]
   d = {
     "ext_state": int(a.extState),
+    # 外挂转向灯板实际在打的灯（0=灭 1=左 2=右），用于雷达图标外侧的闪烁转向灯
+    "ext_blinker": int(getattr(a, "extBlinker", 0)),
     # 设备在线位图（bit0=激光雷达, bit1=摄像头）：在线但没判出盲区也要画图标
     "device": {"left": int(a.leftDevice), "right": int(a.rightDevice)},
     "front": {"left": bool(a.lFrontBlind), "right": bool(a.rFrontBlind)},
@@ -254,7 +310,7 @@ def draw_amapnavi_hud(rect: rl.Rectangle, sm=None) -> None:
   if d is None:
     return
 
-  has_any = (d["ext_state"] > 0
+  has_any = (d["ext_state"] > 0 or d["ext_blinker"] > 0
              or d["device"]["left"] or d["device"]["right"]
              or d["front"]["left"] or d["front"]["right"]
              or d["lead"]["left"][0] or d["lead"]["right"][0]
@@ -318,6 +374,11 @@ def draw_amapnavi_hud(rect: rl.Rectangle, sm=None) -> None:
     if b["lane"]:
       bar_x = (cx + RADIUS + 6) if side == "left" else (cx - RADIUS - 6 - SOLID_BAR_WIDTH)
       rl.draw_rectangle(int(bar_x), int(y_lidar - RADIUS), int(SOLID_BAR_WIDTH), int(RADIUS * 2), LINE_YELLOW)
+
+    # 外挂转向灯图标：转向灯板**实际**在打该侧灯时才显示（闪烁节奏与 c3-dev 一致），
+    # 位置固定在车速「减速停车」提示框下方居中，不占用左右雷达图标区域。
+    if d["ext_blinker"] == (BLINKER_LEFT if side == "left" else BLINKER_RIGHT):
+      draw_turn_lamp(center_x, side == "left")
 
   # ---------------- 外挂客户端数量徽标 ----------------
   # 放在左列（激光）图标正下方：距圆心 18px，右侧避开「左后距离」文字（右对齐到 cx-76）
