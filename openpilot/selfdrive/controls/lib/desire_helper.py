@@ -4,6 +4,10 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.carrot.amapnavi.remote_desire import RemoteLaneChangeCommand
 from openpilot.selfdrive.controls.lib.blindspot_state import blindspot_state
 from openpilot.selfdrive.controls.lib.lane_line_guard import LaneLineGuard
+from openpilot.selfdrive.controls.lib.lc_exit import (
+  LcExitLatch, release_remote_command,
+  LC_EXIT_APP_EXPIRED, LC_EXIT_COMPLETED, LC_EXIT_DRIVER_STEER, LC_EXIT_NOT_ELIGIBLE, LC_EXIT_SPEED_LOW,
+)
 from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeController, AutoLaneChangeMode
 from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_desire import LaneTurnController
 
@@ -33,14 +37,27 @@ class DesireHelper:
     self.lane_turn_direction = TurnDirection.none
     self.remote_lane_change = RemoteLaneChangeCommand()
     self.lane_line_guard = LaneLineGuard()
+    # 退出原因锁存：Off 发生的那一帧记录，App 慢一拍也能读到。
+    self.lc_exit = LcExitLatch()
 
   @staticmethod
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
 
+  def _set_lane_change_off(self, reason):
+    """所有退出 Off 的统一出口：锁存原因，并放开/缩短 App 命令屏蔽。"""
+    was_off = self.lane_change_state == LaneChangeState.off
+    self.lane_change_state = LaneChangeState.off
+    self.lane_change_direction = LaneChangeDirection.none
+    self.lane_change_timer = 0.0
+    if not was_off:
+      self.lc_exit.set(reason)
+    release_remote_command(getattr(self, 'remote_lane_change', None), reason)
+
   def update(self, carstate, lateral_active, lane_change_prob, left_edge_detected=False, right_edge_detected=False,
              carrot_man=None):
     self.alc.update_params()
+    self.lc_exit.tick()
     self.lane_turn_controller.update_params()
     self.lane_line_guard.update_params()
     v_ego = carstate.vEgo
@@ -64,15 +81,15 @@ class DesireHelper:
     self.lane_turn_direction = self.lane_turn_controller.get_turn_direction()
 
     if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or self.alc.lane_change_set_timer == AutoLaneChangeMode.OFF:
-      self.lane_change_state = LaneChangeState.off
-      self.lane_change_direction = LaneChangeDirection.none
-      self.lane_change_timer = 0.0
+      self._set_lane_change_off(LC_EXIT_NOT_ELIGIBLE)
     else:
       if self.lane_change_state == LaneChangeState.off and one_blinker and not self.prev_one_blinker and not below_lane_change_speed:
         self.lane_change_state = LaneChangeState.preLaneChange
         self.lane_change_timer = 0.0
         # Initialize lane change direction to prevent UI alert flicker
         self.lane_change_direction = blinker_dir
+        # 新命令成功触发，旧的干预/超时原因立即失效。
+        self.lc_exit.clear()
 
       elif self.lane_change_state == LaneChangeState.preLaneChange:
         # Update lane change direction
@@ -95,10 +112,10 @@ class DesireHelper:
 
         self.alc.update_lane_change(blindspot_detected, edge_detected, carstate.brakePressed, torque_applied)
 
-        if not one_blinker or below_lane_change_speed:
-          self.lane_change_state = LaneChangeState.off
-          self.lane_change_direction = LaneChangeDirection.none
-          self.lane_change_timer = 0.0
+        if not one_blinker:
+          self._set_lane_change_off(LC_EXIT_APP_EXPIRED)
+        elif below_lane_change_speed:
+          self._set_lane_change_off(LC_EXIT_SPEED_LOW)
         elif (torque_applied or self.alc.auto_lane_change_allowed) and not self.alc.lane_change_blocked and \
              not lane_line_blocked:
           self.lane_change_state = LaneChangeState.laneChangeStarting
@@ -115,8 +132,14 @@ class DesireHelper:
             self.lane_change_state = LaneChangeState.preLaneChange
             self.lane_change_direction = blinker_dir
           else:
-            self.lane_change_state = LaneChangeState.off
-            self.lane_change_direction = LaneChangeDirection.none
+            # Starting 后车道概率掉下来 = 已经跨过车道线，按正常完成记录。
+            self._set_lane_change_off(LC_EXIT_COMPLETED)
+
+    # 反向方向盘扭矩 = 驾驶员真干预。用 lane_change_direction 而不是 blinker_dir：
+    # 进入 Starting 后 remote_lane_change.release() 已清掉虚拟转向灯，blinker_dir 会是 none。
+    if self.lane_change_state != LaneChangeState.off and \
+       self.lc_exit.steer_cancel(carstate, self.lane_change_direction):
+      self._set_lane_change_off(LC_EXIT_DRIVER_STEER)
 
     self.prev_one_blinker = one_blinker and lateral_active
 

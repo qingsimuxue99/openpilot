@@ -1040,6 +1040,9 @@ struct DrivingModelData {
   struct MetaData {
     laneChangeState @0 :LaneChangeState;
     laneChangeDirection @1 :LaneChangeDirection;
+    # App 用这两个字段区分真干预与脉冲到期/条件不满足；锁存在 DesireHelper 里。
+    laneChangeExitReason @2 :UInt8;
+    laneChangeExitSeq @3 :UInt32;
   }
 }
 
@@ -1128,7 +1131,8 @@ struct ModelDataV2 {
     hardBrakePredicted @7 :Bool;
     laneChangeState @8 :LaneChangeState;
     laneChangeDirection @9 :LaneChangeDirection;
-
+    laneChangeExitReason @10 :UInt8;
+    laneChangeExitSeq @11 :UInt32;
 
     deprecated :group {
       brakeDisengageProb @2 :Float32;
