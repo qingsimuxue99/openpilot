@@ -6,7 +6,8 @@ from openpilot.selfdrive.controls.lib.blindspot_state import blindspot_state
 from openpilot.selfdrive.controls.lib.lane_line_guard import LaneLineGuard
 from openpilot.selfdrive.controls.lib.lc_exit import (
   LcExitLatch, release_remote_command,
-  LC_EXIT_APP_EXPIRED, LC_EXIT_COMPLETED, LC_EXIT_DRIVER_STEER, LC_EXIT_NOT_ELIGIBLE, LC_EXIT_SPEED_LOW,
+  LC_EXIT_APP_EXPIRED, LC_EXIT_COMPLETED, LC_EXIT_DRIVER_SIGNAL, LC_EXIT_DRIVER_STEER, LC_EXIT_NOT_ELIGIBLE,
+  LC_EXIT_SPEED_LOW,
 )
 from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeController, AutoLaneChangeMode
 from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_desire import LaneTurnController
@@ -31,6 +32,7 @@ class DesireHelper:
     self.lane_change_direction = LaneChangeDirection.none
     self.lane_change_timer = 0.0
     self.prev_one_blinker = False
+    self.prev_driver_lamps = False  # 上一帧亮的是车内自己的转向灯（不是 App 虚拟灯）
     self.desire = log.Desire.none
     self.alc = AutoLaneChangeController(self)
     self.lane_turn_controller = LaneTurnController(self)
@@ -66,6 +68,8 @@ class DesireHelper:
     remote_force = self.remote_lane_change.force
     blinker_dir = remote_dir if remote_dir != LaneChangeDirection.none else self.get_lane_change_direction(carstate)
     one_blinker = carstate.leftBlinker != carstate.rightBlinker or remote_dir != LaneChangeDirection.none
+    # 灯灭退出时区分：驾驶员关掉自己的灯(2) / App 虚拟灯到期(3)。
+    driver_lamps = bool(carstate.leftBlinker or carstate.rightBlinker)
     # FORCELEFT/FORCERIGHT 供低速/静止测试，只跳过最低变道车速，其余安全检查不变
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN and not remote_force
 
@@ -113,7 +117,7 @@ class DesireHelper:
         self.alc.update_lane_change(blindspot_detected, edge_detected, carstate.brakePressed, torque_applied)
 
         if not one_blinker:
-          self._set_lane_change_off(LC_EXIT_APP_EXPIRED)
+          self._set_lane_change_off(LC_EXIT_DRIVER_SIGNAL if self.prev_driver_lamps else LC_EXIT_APP_EXPIRED)
         elif below_lane_change_speed:
           self._set_lane_change_off(LC_EXIT_SPEED_LOW)
         elif (torque_applied or self.alc.auto_lane_change_allowed) and not self.alc.lane_change_blocked and \
@@ -142,6 +146,7 @@ class DesireHelper:
       self._set_lane_change_off(LC_EXIT_DRIVER_STEER)
 
     self.prev_one_blinker = one_blinker and lateral_active
+    self.prev_driver_lamps = driver_lamps
 
     if self.lane_turn_direction != TurnDirection.none:
       self.desire = TURN_DESIRES[self.lane_turn_direction]
