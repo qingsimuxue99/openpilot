@@ -1946,7 +1946,7 @@ class ModelRenderer(Widget):
 
     # 타이어 트랙 밴드: 경로중심 ±0.9m 위치에 얇은 리본. 원근투영으로 폭은 자동 축소.
     # model +Y = RIGHT (same axis as laneLines): left band = -0.9, right band = +0.9. The old sign here painted the wrong side.
-    band_half = 0.16
+    band_half = 0.075  # 총 폭 0.15m (실제 타이어 접지폭 근사)
     for y_shift, col in ((-0.9, color_left), (0.9, color_right)):
       ribbon = self._map_line_to_polygon(path, band_half, 1.22, max_idx, max_dist, True, y_shift)
       if ribbon.size == 0:
@@ -1983,8 +1983,13 @@ class ModelRenderer(Widget):
         # 화면 안으로 들어오는 투영점이 없으면(장초점·광각 공통) 화면 하단 중앙에 고정.
         base = (view.x + view.width / 2.0, view.y + view.height - 80.0)
       tx, ty = base
-      # 글자 전체(위 72호 + 아래 52호)가 화면 안에 남도록 y 클램프.
+      # 글자 전체(위 54호 + 아래 40호)가 화면 안에 남도록 y 클램프.
       ty = min(max(ty, view.y + 100.0), view.y + view.height - 60.0)
       white = rl.Color(255, 255, 255, 255)
-      draw_text_ui_style(dir_label, tx, ty - 56.0, 72, white, font=self._font_display, align="center", y_offset=0.0)
-      draw_text_ui_style(dist_str, tx, ty + 18.0, 52, white, font=self._font_display, align="center", y_offset=0.0)
+      # 字号：dir 54 / dist 40（原 72/52 的 75%）。40 与本屏"前车距离"标签同号，视觉统一。
+      # 两个中心点以原视觉中心(ty-24)为基准按 0.75 缩放，块中心不变、行间距同比。
+      # 描边/阴影同比(3.0->2.5, 8.0->6.0)。
+      draw_text_ui_style(dir_label, tx, ty - 48.0, 54, white, font=self._font_display, align="center", y_offset=0.0,
+                         border_width=2.5, shadow_offset=6.0)
+      draw_text_ui_style(dist_str, tx, ty + 7.5, 40, white, font=self._font_display, align="center", y_offset=0.0,
+                         border_width=2.5, shadow_offset=6.0)
