@@ -38,6 +38,20 @@ from openpilot.selfdrive.carrot.xiaoge.xiaoge_vision import (
 )
 
 REPLAY = "REPLAY" in os.environ
+
+# [回放保护] 2026-12-01：与 paramsd/torqued/lagd/calibrationd 同一套判定。
+# 书签存在时（跑回放期间）不把回放得到的 CarParams 写进持久层，
+# 避免 passive/noOutput 这类回放配置覆盖真实车辆的车型缓存与安全配置。
+_REPLAY_GUARD_PATH = "/data/carrot_state/replay_guard"
+
+
+def replay_guard_active() -> bool:
+  try:
+    return os.path.exists(_REPLAY_GUARD_PATH)
+  except Exception:
+    return False
+
+
 XIAOGE_LANE_ERROR_LOG_INTERVAL_NS = 5_000_000_000
 XIAOGE_SOURCE_HEARTBEAT_NS = 1_000_000_000
 
@@ -168,14 +182,15 @@ class Car:
 
     # Write previous route's CarParams
     prev_cp = self.params.get("CarParamsPersistent")
-    if prev_cp is not None:
+    if prev_cp is not None and not replay_guard_active():
       self.params.put("CarParamsPrevRoute", prev_cp)
 
     # Write CarParams for controls and radard
     cp_bytes = self.CP.to_bytes()
     self.params.put("CarParams", cp_bytes)
     self.params.put_nonblocking("CarParamsCache", cp_bytes)
-    self.params.put_nonblocking("CarParamsPersistent", cp_bytes)
+    if not replay_guard_active():
+      self.params.put_nonblocking("CarParamsPersistent", cp_bytes)
 
     self.mock_carstate = MockCarState()
     self.v_cruise_helper = VCruiseCarrot(self.CP) #VCruiseHelper(self.CP)
