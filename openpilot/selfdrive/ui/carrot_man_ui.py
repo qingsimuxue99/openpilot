@@ -484,7 +484,6 @@ def safe_draw_carrot_man_hud(rect: rl.Rectangle, sm=None) -> None:
   global _draw_err_logged
   try:
     draw_carrot_man_hud(rect, sm)
-    draw_target_speed_hud(rect, sm)
   except Exception as e:
     if not _draw_err_logged:
       _draw_err_logged = True

@@ -28,7 +28,7 @@ METER_TO_MILE = 0.000621371
 AHEAD_THRESHOLD = 5
 SET_SPEED_NA = 255
 KM_TO_MILE = 0.621371
-SOURCE_FONT_SIZE = 28
+SOURCE_FONT_SIZE = 42  # 类型小字放大 1.5 倍（28 → 42）
 ATC_ACCENT = rl.Color(198, 118, 0, 255)
 # 没有设定速度时的参考值（= V_CRUISE_MAX）。导航转弯限速本身只跟距离有关，
 # 用它当参考就能算出"这个转弯建议多少"，不需要真的 engage 过。
