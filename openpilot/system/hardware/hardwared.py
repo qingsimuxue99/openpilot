@@ -51,7 +51,10 @@ THERMAL_BANDS = OrderedDict({
 })
 
 # Override to highest thermal band when offroad and above this temp
-OFFROAD_DANGER_TEMP = 75
+# 本地修改(晚風): 75 -> 88
+# 75C 低于冷启动瞬间峰值(实测 80.7C), 每次点火都会被判 danger, 既弹"温度过高"
+# 又拦起步; 88C 与 red 档下限对齐, 真正过热时仍照常报警并阻止起步。
+OFFROAD_DANGER_TEMP = 88
 
 prev_offroad_states: dict[str, tuple[bool, str | None]] = {}
 

@@ -265,11 +265,11 @@ class LateralPlanner:
     self.x_sol = self.lat_mpc.x_sol
 
     debugText = (
-      f"{'lanemode' if self.lanelines_active else 'laneless'} | " +
+      f"{'车道模式' if self.lanelines_active else '无车道线'} | " +
       f"{self.LP.lane_width_left:.1f}m | " +
       f"{self.LP.lane_width:.1f}m | " +
       f"{self.LP.lane_width_right:.1f}m | " +
-      f"{f'offset={self.LP.offset_total * 100.0:.1f}cm turn={np.clip(self.curve_speed, -200, 200):.0f}km/h' if self.lanelines_active else ''}"
+      f"{f'偏移={self.LP.offset_total * 100.0:.1f}cm 弯道={np.clip(self.curve_speed, -200, 200):.0f}km/h' if self.lanelines_active else ''}"
     )
 
     lateralPlan.latDebugText = debugText

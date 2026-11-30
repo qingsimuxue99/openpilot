@@ -90,8 +90,8 @@ def read_border_params(params, params_memory) -> BorderParamSnapshot:
   custom_sr = params.get_float("CustomSR") / 10.0
   network_address = params_memory.get("NetworkAddress") or ""
 
-  top_left = car_name + ("(CAMERA SCC)" if hyundai_camera_scc else "")
-  top_left_op_long = top_left if hyundai_camera_scc else car_name + " - OP Long"
+  top_left = car_name + ("(摄像头SCC)" if hyundai_camera_scc else "")
+  top_left_op_long = top_left if hyundai_camera_scc else car_name + " - OP纵向"
   if nnff_model_name:
     top_left += ",NNFF"
     top_left_op_long += ",NNFF"
@@ -100,7 +100,7 @@ def read_border_params(params, params_memory) -> BorderParamSnapshot:
     top_left=top_left,
     top_left_op_long=top_left_op_long,
     custom_sr=custom_sr,
-    bottom_left="[晚風]V261127",
+    bottom_left="[晚風]V261130",
     bottom_right=network_address,
   )
 

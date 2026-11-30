@@ -45,11 +45,15 @@ MANIFEST_FILE = STATE_DIR + "/cleanup_trash_manifest.json"
 REPORT_FILE = STATE_DIR + "/cleanup_report.txt"
 
 OLDER_THAN_DAYS = 14
+# 录像/日志单独一套天数：这两类体积最大，默认只留最近 3 天，面板可调
+MEDIA_KEEP_DAYS_DEFAULT = 3
+# 0 = 全部删除：不看天数、也不保留最近 10 份，只跳过最近 5 分钟正在录制的文件
+MEDIA_KEEP_DAYS_CHOICES = (0, 1, 3, 7, 14)
 KEEP_RECENT = 10
 ACTIVE_MINUTES = 5
 BATCH_SIZE = 10
 
-CATEGORY_ORDER = ("git_tmp", "video", "rlog", "swaglog", "cache", "tmp_debug", "root_debug")
+CATEGORY_ORDER = ("git_tmp", "video", "rlog", "swaglog", "tmp_debug", "root_debug")
 
 CATEGORIES = {
   "git_tmp": {
@@ -66,7 +70,7 @@ CATEGORIES = {
     "role": "行车记录仪录下的历史视频，用于事后回看。",
     "effect": "删掉后该段录像看不到了（移入隔离区期间仍可恢复）。",
     "risk": "中 · 涉及个人录像",
-    "rule": "文件名严格为 YYYYMMDD-HHMMSS.mp4；超过 14 天；按时间保留最近 10 份。",
+    "rule": "文件名严格为 YYYYMMDD-HHMMSS.mp4；超过设定保留天数（默认 3 天，面板可调 1/3/7/14 天）；按时间保留最近 10 份。",
   },
   "rlog": {
     "name": "旧行车日志",
@@ -74,7 +78,7 @@ CATEGORIES = {
     "role": "每趟车产生的 rlog/qlog 压缩日志，排查实车问题时用。",
     "effect": "删掉后该趟车无法再回放日志（移入隔离区期间仍可恢复）。",
     "risk": "中 · 排查资料",
-    "rule": "仅标准路段目录名下的 rlog.zst / qlog.zst；目录超过 14 天；保留最近 10 趟。",
+    "rule": "仅标准路段目录名下的 rlog.zst / qlog.zst；目录超过设定保留天数（默认 3 天，面板可调）；保留最近 10 趟。",
   },
   "swaglog": {
     "name": "旧系统日志",
@@ -83,14 +87,6 @@ CATEGORIES = {
     "effect": "只丢旧日志文本，不影响当前运行与正在写的日志。",
     "risk": "低",
     "rule": "文件名严格为 swaglog.纯数字；超过 14 天；保留最近 10 份。",
-  },
-  "cache": {
-    "name": "过期编译缓存",
-    "paths": ["/data/scons_cache/*", "/data/uv_cache/*"],
-    "role": "scons 编译缓存与 uv 依赖缓存，用来加速下一次编译/安装。",
-    "effect": "只删文件不删目录；下次编译会慢一些，不影响功能与已编译产物。",
-    "risk": "低",
-    "rule": "仅这两个缓存目录内的普通文件；超过 14 天；跳过最近 5 分钟活跃文件。",
   },
   "tmp_debug": {
     "name": "临时调试文件（/tmp）",
@@ -147,6 +143,8 @@ PROTECT_PREFIX = (
   "/tmp/systemd-private-",
   "/tmp/tmux-",
   "/tmp/cg_",
+  "/data/scons_cache/",
+  "/data/uv_cache/",
 )
 
 PROTECT_PREFIX_REASONS = {
@@ -159,6 +157,8 @@ PROTECT_PREFIX_REASONS = {
   "/tmp/systemd-private-": "systemd 私有临时目录",
   "/tmp/tmux-": "tmux 会话目录",
   "/tmp/cg_": "命令行清理脚本的临时工作文件",
+  "/data/scons_cache/": "scons 编译缓存，按要求列为保护项，不再参与清理",
+  "/data/uv_cache/": "uv 依赖缓存，按要求列为保护项，不再参与清理",
 }
 
 # 删除前后必须核验仍在的关键文件/目录
@@ -216,6 +216,8 @@ def selftest() -> dict:
     MEDIA + "/carrot/models/big_driving_tinygrad-b4dead3ee091d66a.pkl",
     BACKUP_DIR + "/current_state_20261107_154200/README.txt",
     "/data/params/d/SshEnabled",
+    "/data/scons_cache/abc-n1/foo.o",
+    "/data/uv_cache/wheels/bar.whl",
   ]
   deletable_samples = [
     ("git_tmp", PACK_DIR + "/tmp_pack_TEST123"),
@@ -247,6 +249,14 @@ def _is_old(mtime: float) -> bool:
   return (time.time() - mtime) >= OLDER_THAN_DAYS * 86400
 
 
+def media_keep_days() -> int:
+  """录像/日志的保留天数（面板可调，默认 3 天；0 表示全部删除）。"""
+  try:
+    return int(load_settings().get("media_days", MEDIA_KEEP_DAYS_DEFAULT))
+  except (TypeError, ValueError):
+    return MEDIA_KEEP_DAYS_DEFAULT
+
+
 def _scandir(path: str):
   try:
     return list(os.scandir(path))
@@ -269,6 +279,8 @@ def collect_git_tmp() -> list[str]:
 
 
 def collect_video() -> list[str]:
+  days = media_keep_days()
+  cutoff = time.time() - days * 86400
   pairs = []
   for e in _scandir(VIDEO_DIR):
     if not VIDEO_NAME.match(e.name):
@@ -279,14 +291,17 @@ def collect_video() -> list[str]:
       st = e.stat(follow_symlinks=False)
     except OSError:
       continue
-    if not _is_old(st.st_mtime) or _is_recent(st.st_mtime):
+    if st.st_mtime > cutoff or _is_recent(st.st_mtime):
       continue
     pairs.append((st.st_mtime, e.path))
   pairs.sort(reverse=True)
-  return [p for _, p in pairs[KEEP_RECENT:]]
+  keep = 0 if days == 0 else KEEP_RECENT
+  return [p for _, p in pairs[keep:]]
 
 
 def collect_rlog() -> list[str]:
+  days = media_keep_days()
+  cutoff = time.time() - days * 86400
   dirs = []
   for e in _scandir(REALDATA):
     if not RLOG_DIR_NAME.match(e.name):
@@ -297,12 +312,14 @@ def collect_rlog() -> list[str]:
       st = e.stat(follow_symlinks=False)
     except OSError:
       continue
-    if not _is_old(st.st_mtime):
+    # 0 天档 cutoff 就是此刻，必须再挡一道"最近 5 分钟活跃"，否则会删掉正在录制的段
+    if st.st_mtime > cutoff or _is_recent(st.st_mtime):
       continue
     dirs.append((st.st_mtime, e.path))
   dirs.sort(reverse=True)
+  keep = 0 if days == 0 else KEEP_RECENT
   out = []
-  for _, d in dirs[KEEP_RECENT:]:
+  for _, d in dirs[keep:]:
     for name in ("rlog.zst", "qlog.zst"):
       p = os.path.join(d, name)
       if os.path.isfile(p) and not os.path.islink(p):
@@ -328,25 +345,6 @@ def collect_swaglog() -> list[str]:
   return [p for _, p in pairs[KEEP_RECENT:]]
 
 
-def collect_cache() -> list[str]:
-  out = []
-  for root in ("/data/scons_cache", "/data/uv_cache"):
-    if not os.path.isdir(root):
-      continue
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-      dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
-      for name in filenames:
-        p = os.path.join(dirpath, name)
-        try:
-          st = os.lstat(p)
-        except OSError:
-          continue
-        if not stat.S_ISREG(st.st_mode) or not _is_old(st.st_mtime) or _is_recent(st.st_mtime):
-          continue
-        out.append(p)
-  return out
-
-
 def collect_debug(root: str) -> list[str]:
   out = []
   for e in _scandir(root):
@@ -369,7 +367,6 @@ COLLECTORS = (
   ("video", collect_video),
   ("rlog", collect_rlog),
   ("swaglog", collect_swaglog),
-  ("cache", collect_cache),
   ("tmp_debug", lambda: collect_debug("/tmp")),
   ("root_debug", lambda: collect_debug("/data")),
 )
@@ -484,7 +481,8 @@ def load_json(path: str, default):
     return default
 
 
-DEFAULT_SETTINGS = {"auto": False, "interval_hours": 6, "last_scan": 0}
+DEFAULT_SETTINGS = {"auto": False, "interval_hours": 6, "last_scan": 0,
+                    "media_days": MEDIA_KEEP_DAYS_DEFAULT}
 
 
 def load_settings() -> dict:
@@ -497,6 +495,11 @@ def load_settings() -> dict:
     except (TypeError, ValueError):
       hours = 6
     out["interval_hours"] = hours if hours in (6, 12, 24) else 6
+    try:
+      days = int(raw.get("media_days", MEDIA_KEEP_DAYS_DEFAULT))
+    except (TypeError, ValueError):
+      days = MEDIA_KEEP_DAYS_DEFAULT
+    out["media_days"] = days if days in MEDIA_KEEP_DAYS_CHOICES else MEDIA_KEEP_DAYS_DEFAULT
     try:
       out["last_scan"] = float(raw.get("last_scan", 0))
     except (TypeError, ValueError):
@@ -516,7 +519,9 @@ def build_report(result: dict) -> str:
   lines = [
     "设备垃圾扫描清单",
     "扫描时间：" + str(result.get("stamp", "")),
-    "规则：超过 %d 天 / 每类保留最近 %d 份 / 跳过最近 %d 分钟活跃文件" % (OLDER_THAN_DAYS, KEEP_RECENT, ACTIVE_MINUTES),
+    "规则：录像/日志%s / 其余超过 %d 天 / 每类保留最近 %d 份 / 跳过最近 %d 分钟活跃文件" % (
+      "全部删除" if media_keep_days() == 0 else "保留最近 %d 天" % media_keep_days(),
+      OLDER_THAN_DAYS, KEEP_RECENT, ACTIVE_MINUTES),
     "保护自检：%s（保护样例 %d 项，可删样例 %d 项）" % (
       "通过" if sc.get("ok") else "未通过", sc.get("protected_total", 0), sc.get("deletable_total", 0)),
     "扫描阶段排除的受保护项：%d" % int(result.get("protected_hits") or 0),
@@ -702,15 +707,15 @@ def rule_sections() -> list[tuple[str, str]]:
       "1 · 扫描默认只出清单，绝不删除任何文件。",
       "2 · 删除只接受「本次扫描清单里、且被勾选」的路径，不在清单里的一律拒绝。",
       "3 · 默认删除 = 移入隔离区 /data/carrot_trash/，可一键恢复；彻底删除必须单独二次确认。",
-      "4 · 逐项复验：保护名单 / 严格文件名 / 普通文件非符号链接 / 跳过最近 5 分钟活跃文件 / 超过 14 天 / 每类保留最近 10 份。",
+      "4 · 逐项复验：保护名单 / 严格文件名 / 普通文件非符号链接 / 跳过最近 5 分钟活跃文件 / 超过保留天数（录像与日志按面板设定，默认 3 天、可选「全部」；其余 14 天）/ 每类保留最近 10 份（录像与日志选「全部」时不保留）。",
       "5 · 逐项处理，每 10 项核验一次关键文件仍在；发现缺失立即中止。",
       "6 · 行驶中（onroad）禁止删除，只允许只读扫描。",
     ]),
   ))
   out.append((
-    "保护规则 2 · 扫描范围：只有这 7 类",
+    "保护规则 2 · 扫描范围：只有这 6 类",
     "<br>".join([
-      "只枚举下列 7 类确定形态的文件。其它任何目录、任何文件名都不会出现在清单里。",
+      "只枚举下列 6 类确定形态的文件。其它任何目录、任何文件名都不会出现在清单里。",
       "完整清单导出到 " + REPORT_FILE + "（每次扫描自动刷新）。",
       "受保护项在扫描阶段就被排除，统计里会显示「扫描阶段排除的受保护项」数量。",
     ]),
@@ -742,7 +747,7 @@ def rule_sections() -> list[tuple[str, str]]:
   out.append((
     "保护规则 6 · 为什么不会列出重要文件",
     "<br>".join([
-      "扫描器只进入 7 类目录，且文件名必须严格匹配（例如 swaglog.纯数字、YYYYMMDD-HHMMSS.mp4、tmp_pack_ 前缀）。",
+      "扫描器只进入 6 类目录，且文件名必须严格匹配（例如 swaglog.纯数字、YYYYMMDD-HHMMSS.mp4、tmp_pack_ 前缀）。",
       "每个候选在写入结果前都要过 is_protected()：精确名单、前缀名单、git 有效对象包后缀三重拦截。",
       "开机脚本 /data/continue.sh、参数 /data/params/、源码与 .git、大模型 /data/media/0/carrot/、备份 /data/carrot_backup/、隔离区 /data/carrot_trash/ 全部命中保护，根本不会进入列表。",
       "每次扫描还会跑一次保护名单自检：保护样例必须全部拦住、可删样例必须全部放行，结果显示在「保护自检」一行。",

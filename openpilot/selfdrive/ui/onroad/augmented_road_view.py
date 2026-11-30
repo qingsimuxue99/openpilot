@@ -499,7 +499,9 @@ class AugmentedRoadView(CameraView):
     font_size = 30.0
     line_margin = 2.0
 
-    top = str(car_state.logCarrot)
+    # 按需求：顶部中间不再显示巡航提示。原来这里是 str(carState.logCarrot)，
+    # 想恢复显示把它改回 str(car_state.logCarrot) 即可。
+    top = ""
     top_left = ""
     top_right = ""
     bottom = ""
@@ -519,19 +521,19 @@ class AugmentedRoadView(CameraView):
       if sm.alive["liveDelay"]:
         live_delay = sm["liveDelay"]
         top_right_parts.append(
-          f"LD[{live_delay.calPerc:.0f}%,{live_delay.lateralDelay:.2f}]"
+          f"延时[{live_delay.calPerc:.0f}%,{live_delay.lateralDelay:.2f}]"
         )
 
       if sm.alive["liveTorqueParameters"]:
         ltp = sm["liveTorqueParameters"]
-        live_valid = "ON" if ltp.liveValid else "OFF"
+        live_valid = "有效" if ltp.liveValid else "无效"
         top_right_parts.append(
-          f"LT[{ltp.calPerc:.0f}%,{live_valid}]({ltp.latAccelFactorFiltered:.2f}/{ltp.frictionCoefficientFiltered:.2f})"
+          f"力矩[{ltp.calPerc:.0f}%,{live_valid}]({ltp.latAccelFactorFiltered:.2f}/{ltp.frictionCoefficientFiltered:.2f})"
         )
 
       if sm.alive["liveParameters"]:
         lp = sm["liveParameters"]
-        top_right_parts.append(f"SR({lp.steerRatio:.1f},{border_params.custom_sr:.1f})")
+        top_right_parts.append(f"转向比({lp.steerRatio:.1f},{border_params.custom_sr:.1f})")
 
       top_right = ", ".join(top_right_parts)
     except Exception:

@@ -217,6 +217,17 @@ class CleanupLayout(Widget):
     self._settings = cs.save_settings({"auto": hours > 0, "interval_hours": hours if hours else 6})
     self._message = "定期扫描已设为：" + INTERVAL_LABELS[index] + "（行驶中不扫描）"
 
+  def _on_media_days(self, index: int):
+    choices = cs.MEDIA_KEEP_DAYS_CHOICES
+    if not (0 <= index < len(choices)):
+      return
+    days = choices[index]
+    self._settings = cs.save_settings({"media_days": days})
+    if days == 0:
+      self._message = "录像/日志已设为：全部删除（下次扫描清空这两类，仅跳过最近 5 分钟正在录制的文件）"
+    else:
+      self._message = "录像/日志保留天数已设为：%d 天（下次扫描生效）" % days
+
   def _toggle_select(self, index: int):
     if not self._can_edit():
       return
@@ -451,6 +462,11 @@ class CleanupLayout(Widget):
                            lambda: tr("关闭 / 6 小时 / 12 小时 / 24 小时。行驶中不执行定期扫描。"),
                            list(INTERVAL_LABELS), self._interval_index(),
                            callback=self._on_interval),
+      multiple_button_item(lambda: tr("录像/日志保留天数"),
+                           lambda: tr("只作用于「旧行车录像」和「旧行车日志」两类，改动后下次扫描生效；其它类别仍按 14 天。"
+                                      "选「全部」时不看天数、也不保留最近 10 份，这两类直接清空（仍会跳过最近 5 分钟正在录制的文件）。"),
+                           [("全部" if d == 0 else str(d) + " 天") for d in cs.MEDIA_KEEP_DAYS_CHOICES], self._media_days_index(),
+                           callback=self._on_media_days),
       dual_button_item(lambda: tr("删除选中（隔离）"), lambda: tr("全部删除（隔离）"),
                        left_callback=self._on_delete_selected, right_callback=self._on_delete_all),
       button_item(lambda: tr("导出完整清单"), lambda: tr("导出"),
@@ -473,27 +489,15 @@ class CleanupLayout(Widget):
                         enabled=lambda: self._can_edit())
       items.append(row)
 
-    items.append(simple_item(lambda: tr("===== 文件清单（点行展开完整路径与作用）=====")))
-    items.append(text_item(lambda: tr("清单页码"), self._page_text))
-    items.append(dual_button_item(lambda: tr("上一页"), lambda: tr("下一页"),
-                                  left_callback=self._on_prev, right_callback=self._on_next))
-
-    self._file_rows: list[ListItem] = []
-    for i in range(PAGE_SIZE):
-      row = button_item(lambda i=i: self._file_title(i),
-                        lambda i=i: self._file_button(i),
-                        lambda i=i: self._file_desc(i),
-                        callback=lambda i=i: self._toggle_select(i),
-                        enabled=lambda: self._can_edit())
-      row.set_visible(lambda i=i: i < len(self._page_items()))
-      self._file_rows.append(row)
-      items.append(row)
-
-    items.append(simple_item(lambda: tr("===== 保护规则（点击每条展开）=====")))
-    for title, body in cs.rule_sections():
-      items.append(ListItem(title=lambda t=title: t, description=lambda b=body: b))
-
+    # 按需求：不再展示逐条文件清单（原「文件清单 / 清单页码 / 上一页 / 下一页」整段移除）。
+    # 选择仍可通过上面的「可删类别」整类勾选；完整明细可点「导出完整清单」查看。
+    # 按需求：不再展示「保护规则」小节（保护机制本身保持不变，扫描阶段照旧排除受保护项）。
     return items
+
+  def _media_days_index(self) -> int:
+    days = int(self._settings.get("media_days", cs.MEDIA_KEEP_DAYS_DEFAULT))
+    choices = cs.MEDIA_KEEP_DAYS_CHOICES
+    return choices.index(days) if days in choices else choices.index(cs.MEDIA_KEEP_DAYS_DEFAULT)
 
   def _interval_index(self) -> int:
     hours = self._settings.get("interval_hours", 6) if self._settings.get("auto") else 0

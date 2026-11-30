@@ -1075,7 +1075,7 @@ class HudRenderer(Widget):
 
     if self._get_nav_path_vertex_count() > 1:
       draw_text_ui_style(
-        "ROUTE", dx, dy - 45, 30, rl.WHITE,
+        "导航", dx, dy - 45, 30, rl.WHITE,
         font=self._font_display,
         border_width=2.0,
         shadow_offset=4.0,
@@ -1090,11 +1090,11 @@ class HudRenderer(Widget):
 
     disp_speed = 0
     limit_color = COLORS.GREEN_210
-    label = "LIMIT"
+    label = "限速"
 
     if x_spd_limit > 0 and x_sign_type != 22:
       disp_speed = int(x_spd_limit if ui_state.is_metric else (x_spd_limit * KM_TO_MILE + 0.5))
-      label = "CAM"
+      label = "摄像头"
       if self._blink_timer <= 8:
         limit_color = COLORS.RED_210
       else:

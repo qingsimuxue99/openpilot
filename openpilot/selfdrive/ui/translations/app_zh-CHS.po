@@ -1277,7 +1277,7 @@ msgstr "下载中..."
 
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "eco"
-msgstr ""
+msgstr "经济"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "failed to check for update"
@@ -1293,7 +1293,7 @@ msgstr "用于“{}”"
 
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "high"
-msgstr ""
+msgstr "高"
 
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "km/h"
@@ -1333,7 +1333,7 @@ msgstr "从不"
 
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "norm"
-msgstr ""
+msgstr "标准"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "now"
@@ -1378,7 +1378,7 @@ msgstr "右"
 
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "safe"
-msgstr ""
+msgstr "安全"
 
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "take control"
@@ -1559,3 +1559,39 @@ msgstr "五"
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "Sat"
 msgstr "六"
+
+#: openpilot/selfdrive/ui/impact_dashcam.py
+msgid "Impact suspected"
+msgstr "疑似碰撞"
+
+#: openpilot/selfdrive/ui/impact_dashcam.py
+msgid "Dashcam mode: reboot in {seconds}s"
+msgstr "行车记录模式：{seconds} 秒后重启"
+
+#: openpilot/selfdrive/ui/impact_dashcam.py
+msgid "Touch anywhere to cancel"
+msgstr "点击任意处取消"
+
+#: openpilot/selfdrive/ui/impact_dashcam.py
+msgid "Rebooting into Dashcam Mode"
+msgstr "正在重启进入行车记录模式"
+
+#: openpilot/selfdrive/ui/impact_dashcam.py
+msgid "openpilot disabled"
+msgstr "openpilot 已停用"
+
+#: openpilot/selfdrive/ui/layouts/settings/carrot.py
+msgid "Uncategorized"
+msgstr "未分类"
+
+#: openpilot/selfdrive/ui/layouts/settings/carrot.py
+msgid "No settings in this group"
+msgstr "此分组暂无设置"
+
+#: openpilot/selfdrive/ui/layouts/settings/carrot.py
+msgid "Settings file not found"
+msgstr "找不到设置文件"
+
+#: openpilot/selfdrive/ui/widgets/carrot_web_dialog.py
+msgid "Offline"
+msgstr "离线"

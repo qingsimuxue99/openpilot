@@ -438,10 +438,10 @@ class VCruiseCarrot:
     print(CS.buttonEvents)
     if any(b.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for b in CS.buttonEvents): # and self.v_cruise_initialized:
       self.v_cruise_kph = max(self._v_cruise_kph_at_brake, v_ego_kph) if self._v_cruise_kph_at_brake > 0 else self.v_cruise_kph_last
-      self._add_log(f"{self.v_cruise_kph},{self._v_cruise_kph_at_brake} Cruise resume")
+      self._add_log(f"{self.v_cruise_kph},{self._v_cruise_kph_at_brake} 巡航恢复")
     else:
       self.v_cruise_kph = v_ego_kph
-      self._add_log(f"{self.v_cruise_kph} Cruise Set")
+      self._add_log(f"{self.v_cruise_kph} 巡航设定")
 
     self.v_cruise_kph = np.clip(self.v_cruise_kph, self._cruise_speed_min, self._cruise_speed_max)
     self.v_cruise_cluster_kph = self.v_cruise_kph
@@ -550,32 +550,32 @@ class VCruiseCarrot:
       print(f"Carrot command(cruise.py): {self.carrot_cmd} {self.carrot_arg}")
       if self.carrot_cmd == "CRUISE":
         if self.carrot_arg == "OFF":
-          self._cruise_control(-2, -1, "Cruise off (carrot command)")
+          self._cruise_control(-2, -1, "巡航关闭 (萝卜指令)")
         elif self.carrot_arg == "ON":
-          self._cruise_control(1, -1, "Cruise on (carrot command)")
+          self._cruise_control(1, -1, "巡航开启 (萝卜指令)")
         elif self.carrot_arg == "GO":
           if button_type == 0:
             button_type = ButtonType.accelCruise
             long_pressed = False
-            self._add_log("Cruise accelCruise (carrot command)")
+            self._add_log("巡航加速 (萝卜指令)")
         elif self.carrot_arg == "STOP":
           v_cruise_kph = 5
           self._cruise_speed_initialized = False
-          self._add_log("Cruise stop (carrot command)")
+          self._add_log("巡航停止 (萝卜指令)")
 
       elif self.carrot_cmd == "SPEED":
         if self.carrot_arg == "UP":
           v_cruise_kph = self._auto_speed_up(v_cruise_kph)
-          self._add_log("Cruise speed up (carrot command)")
+          self._add_log("巡航加速 (萝卜指令)")
         elif self.carrot_arg == "DOWN":
           if v_cruise_kph > 20:
             v_cruise_kph -= 10
-            self._add_log("Cruise speed downup (carrot command)")
+            self._add_log("巡航减速 (萝卜指令)")
         else:
           speed_kph = int(self.carrot_arg)
           if 0 < speed_kph < 200:
             v_cruise_kph = speed_kph
-            self._add_log(f"Cruise speed set to {v_cruise_kph} (carrot command)")       
+            self._add_log(f"巡航设定为 {v_cruise_kph} (萝卜指令)")       
     
     return v_cruise_kph, button_type, long_pressed
 
@@ -618,10 +618,10 @@ class VCruiseCarrot:
     if button_type in [ButtonType.accelCruise, ButtonType.decelCruise, ButtonType.setCruise, ButtonType.resumeCruise]:
       self._paddle_decel_active = False
       if self.autoCruiseControl_cancel_timer > 0:
-        self._add_log(f"AutoCruiseControl cancel timer RESET {button_type}")
+        self._add_log(f"自动巡航取消计时重置 {button_type}")
         self.autoCruiseControl_cancel_timer = 0
       if self._cruise_cancel_state:
-        self._add_log(f"Cruise Cancel state RESET {button_type}")
+        self._add_log(f"巡航取消状态重置 {button_type}")
         self._cruise_cancel_state = False
 
     if not long_pressed:
@@ -655,7 +655,7 @@ class VCruiseCarrot:
           elif not self._cruise_speed_initialized:
             v_cruise_kph = self._current_speed_for_initial_resume()
             self._cruise_speed_initialized = True
-            self._add_log(f"{v_cruise_kph} Cruise resume from current speed")
+            self._add_log(f"{v_cruise_kph} 从当前车速恢复巡航")
           if False: #self._cruise_button_mode in [2, 3]:
             road_limit_kph = self.nRoadLimitSpeed * self.autoSpeedUptoRoadSpeedLimit
             if road_limit_kph > 1.0:
@@ -677,7 +677,7 @@ class VCruiseCarrot:
         #self.carrot_cruise_active = False
 
         if self._soft_hold_active > 0:
-          self._cruise_control(-1, -1, "Cruise off,softhold mode (decelCruise)")
+          self._cruise_control(-1, -1, "巡航关闭,软保持 (减速巡航)")
         elif self._cruise_ready:
           self._paddle_decel_active = True
           pass
@@ -712,7 +712,7 @@ class VCruiseCarrot:
       elif button_type == ButtonType.lfaButton:
         if self._lfa_button_mode == 0:
           self._lat_enabled = not self._lat_enabled
-          self._add_log("Lateral " + "enabled" if self._lat_enabled else "disabled")
+          self._add_log("横向已启用" if self._lat_enabled else "横向已停用")
         elif self._lfa_button_mode == 2:
           self.carrot_cruise_active = True
         else:
@@ -725,7 +725,7 @@ class VCruiseCarrot:
         self._paddle_decel_active = False
         if self._cancel_button_mode in [1]:
           self._lat_enabled = False
-          self._add_log("Lateral " + "enabled" if self._lat_enabled else "disabled")
+          self._add_log("横向已启用" if self._lat_enabled else "横向已停用")
         self._cruise_cancel_state = True
         #self._v_cruise_kph_at_brake = 0
     else:
@@ -747,25 +747,25 @@ class VCruiseCarrot:
         self._lat_enabled = False
         self._paddle_decel_active = False
         #self.params.put_bool_nonblocking("ExperimentalMode", not self.params.get_bool("ExperimentalMode"))
-        self._add_log("Lateral " + "enabled" if self._lat_enabled else "disabled")
+        self._add_log("横向已启用" if self._lat_enabled else "横向已停用")
 
     if remote == 'carrotCruise':
       # Same acceleration-limiting mode as LFA mode 2 / paddle mode 3.
       # Repeated requests keep the mode on; RES/+ retains its existing exit path.
       self.carrot_cruise_active = True
     elif remote == 'paddleDecel':
-      self._cruise_control(-2, -1, "Cruise off & Ready (Bluetooth paddle)")
+      self._cruise_control(-2, -1, "巡航关闭待命 (蓝牙拨片)")
       self._paddle_decel_active = True
     elif self._paddle_mode > 0 and button_type in [ButtonType.paddleLeft, ButtonType.paddleRight]:  # paddle button
       if self._paddle_mode == 3:
         self.carrot_cruise_active = True
       else:
-        self._cruise_control(-2, -1, "Cruise off & Ready (paddle)")
+        self._cruise_control(-2, -1, "巡航关闭待命 (拨片)")
         if self._paddle_mode == 2:
           self._paddle_decel_active = True
     elif self._paddle_decel_active:
       if not CC.enabled:
-        self._cruise_control(1, -1, "Cruise on (paddle decel)")
+        self._cruise_control(1, -1, "巡航开启 (拨片减速)")
 
     updated_speed = self._update_cruise_state(CS, CC, v_cruise_kph)
     # Keep automatic engagement/disengagement checks, but let an explicit SET/RES
@@ -773,9 +773,9 @@ class VCruiseCarrot:
     if button_type not in (ButtonType.setCruise, ButtonType.resumeCruise):
       v_cruise_kph = updated_speed
     if remote in ('cancel', 'cancelLong'):
-      self._cruise_control(BLUETOOTH_CANCEL, -1, 'Cruise off (Bluetooth cancel)', allow_cancel_state=True, manual=True)
+      self._cruise_control(BLUETOOTH_CANCEL, -1, '巡航关闭 (蓝牙取消)', allow_cancel_state=True, manual=True)
     elif remote_enable and not CS.brakePressed and not CS.gasPressed and self._activate_cruise >= 0:
-      self._cruise_control(1, -1, 'Cruise on (Bluetooth button)', manual=True)
+      self._cruise_control(1, -1, '巡航开启 (蓝牙按键)', manual=True)
       if self._activate_cruise > 0:
         self._lat_enabled = True
     return v_cruise_kph
@@ -831,7 +831,7 @@ class VCruiseCarrot:
         v_cruise_kph = self.nRoadLimitSpeed + self.autoRoadSpeedLimitOffset
     elif self.nRoadLimitSpeed < self.nRoadLimitSpeed_last and self.autoRoadSpeedAdjust > 0:
       new_road_limit_kph = self.nRoadLimitSpeed * self.autoRoadSpeedAdjust + v_cruise_kph * (1 - self.autoRoadSpeedAdjust)
-      self._add_log(f"AutoSpeed change {v_cruise_kph} -> {new_road_limit_kph:.1f}")
+      self._add_log(f"自动车速 {v_cruise_kph} -> {new_road_limit_kph:.1f}")
       v_cruise_kph = min(v_cruise_kph, new_road_limit_kph)
     self.road_limit_kph = road_limit_kph
     self.nRoadLimitSpeed_last = self.nRoadLimitSpeed
@@ -842,28 +842,28 @@ class VCruiseCarrot:
     # availability/interlocks below and selfdrived's normal no-entry checks remain.
     if enable > 0 and not self._cruise_available:
       self._activate_cruise = 0
-      self._add_log(reason + " > Cruise unavailable")
+      self._add_log(reason + " > 巡航不可用")
       return
     if enable > 0 and self._steering_interlock_active:
       self._activate_cruise = 0
-      self._add_log(reason + " > Steering angle interlock active")
+      self._add_log(reason + " > 转向角互锁中")
       return
     if enable > 0 and self._hold_interlock_active:
       self._activate_cruise = 0
-      self._add_log(reason + " > Brake hold interlock active")
+      self._add_log(reason + " > 刹车保持互锁中")
       return
     if self._cruise_cancel_state and not allow_cancel_state:
-      self._add_log(reason + " > Cancel state")
+      self._add_log(reason + " > 取消状态")
     elif enable > 0 and self._cancel_timer > 0 and cancel_timer >= 0:
       enable = 0
-      self._add_log(reason + " > Canceled")
+      self._add_log(reason + " > 已取消")
     else:
       if not manual and self.autoCruiseControl == 0 and enable != 0:
         enable = 0
         self._soft_hold_active = 0
         return
       if not manual and self.autoCruiseControl_cancel_timer > 0 and enable != 0:
-        self._add_log(reason + " > timer Canceled")
+        self._add_log(reason + " > 计时取消")
         enable = 0
         self._soft_hold_active = 0
         return
@@ -886,7 +886,7 @@ class VCruiseCarrot:
 
   def _engage_soft_hold(self):
     self._soft_hold_active = 2
-    self._cruise_control(1, -1, "Cruise on (soft hold)", allow_cancel_state=self.soft_hold_on_cancel)
+    self._cruise_control(1, -1, "巡航开启 (软保持)", allow_cancel_state=self.soft_hold_on_cancel)
 
   def _update_cruise_state(self, CS, CC, v_cruise_kph):
     if not CC.enabled:
@@ -897,7 +897,7 @@ class VCruiseCarrot:
       # GM: autoResume
       elif self.params.get_bool("ActivateCruiseAfterBrake"):
         self.params.put_bool_nonblocking("ActivateCruiseAfterBrake", False)
-        self._cruise_control(1, -1, "Cruise on (brake)")
+        self._cruise_control(1, -1, "巡航开启 (刹车)")
       elif self.v_cruise_kph < self.v_ego_kph_set:
         self.v_cruise_kph = self.v_ego_kph_set
 
@@ -909,7 +909,7 @@ class VCruiseCarrot:
     if not self.disengage_on_accelerator and self._gas_tok and self.v_ego_kph_set >= self.autoGasTokSpeed:
       if not CC.enabled:
         #self._cruise_cancel_state = False
-        self._cruise_control(1, -1, "Cruise on (gas tok)")
+        self._cruise_control(1, -1, "巡航开启 (油门点动)")
         if self.v_ego_kph_set > v_cruise_kph:
           v_cruise_kph = self.v_ego_kph_set
       else:
@@ -917,33 +917,33 @@ class VCruiseCarrot:
     elif self._gas_pressed_count == -1:
       if 0 < self.d_rel < CS.vEgo * 0.8:
         if CS.vEgo < 1.0:
-          self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "Cruise on (safe speed)")
+          self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "巡航开启 (安全车速)")
         else:
-          self._cruise_control(-1, 0, "Cruise off (lead car too close)")
+          self._cruise_control(-1, 0, "巡航关闭 (前车过近)")
       elif self.v_ego_kph_set < self.autoGasCancelSpeed:
-        self._cruise_control(-1, 0, "Cruise off (gas speed)")
+        self._cruise_control(-1, 0, "巡航关闭 (油门车速)")
       elif self.xState == 3:
         v_cruise_kph = min(self.v_ego_kph_set, v_cruise_kph)
-        self._cruise_control(-1, 3, "Cruise off (traffic sign)")
+        self._cruise_control(-1, 3, "巡航关闭 (交通标志)")
       elif CS.leftBlinker or CS.rightBlinker:
         pass
       elif not self.disengage_on_accelerator and self.v_ego_kph_set >= self.autoGasTokSpeed and not CC.enabled:
         v_cruise_kph = min(self.v_ego_kph_set, v_cruise_kph)
-        self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "Cruise on (gas pressed)")
+        self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "巡航开启 (踩油门)")
     elif self._brake_pressed_count == -1 and self._soft_hold_active == 0:
       if CS.leftBlinker or CS.rightBlinker:
         pass
       elif self.v_ego_kph_set > self.autoGasTokSpeed:
         v_cruise_kph = self.v_ego_kph_set
-        self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "Cruise on (speed)")
+        self._cruise_control(1, -1 if self.aTarget > 0.0 else 0, "巡航开启 (车速)")
       elif abs(CS.steeringAngleDeg) < 20:
         if self.xState in [3, 5]:
           if self.xState == 3:  # 감속중
             v_cruise_kph = self.v_ego_kph_set
-          self._cruise_control(1, 0, "Cruise on (traffic sign)")
+          self._cruise_control(1, 0, "巡航开启 (交通标志)")
         elif 0 < self.d_rel < 20: 
           # v_cruise_kph = self.v_ego_kph_set # 전방에 차가 가까이 있을때, 기존속도 유지
-          self._cruise_control(1, -1 if self.v_ego_kph_set < 1 else 0, "Cruise on (lead car)")
+          self._cruise_control(1, -1 if self.v_ego_kph_set < 1 else 0, "巡航开启 (前车)")
 
     elif self._brake_pressed_count < 0 and self._gas_pressed_count < 0:
       if not CC.enabled:
@@ -952,22 +952,22 @@ class VCruiseCarrot:
           if abs(CS.steeringAngleDeg) > 70:
             pass
           elif not safe_state:
-            self._cruise_control(1, -1, "Cruise on (fcw)")
+            self._cruise_control(1, -1, "巡航开启 (前撞预警)")
           elif self.d_rel < self.cruiseOnDist:
-            self._cruise_control(1, 0, "Cruise on (fcw dist)")
+            self._cruise_control(1, 0, "巡航开启 (前撞预警距离)")
           else:
-            self._add_log(f"leadCar d={self.d_rel:.1f},v={self.v_rel:.1f},{CS.vEgo:.1f}, {safe_dist:.1f}")
+            self._add_log(f"前车 d={self.d_rel:.1f},v={self.v_rel:.1f},{CS.vEgo:.1f}, {safe_dist:.1f}")
             #self.events.append(EventName.stopStop)
         if CS.leftBlinker or CS.rightBlinker:
           pass
         else:
           if self.desiredSpeed < self.v_ego_kph_set:
-            self._cruise_control(1, -1, "Cruise on (desired speed)")
+            self._cruise_control(1, -1, "巡航开启 (目标车速)")
           if self._cruise_ready:
             if self.xState in [3]:
-              self._cruise_control(1, 0, "Cruise on (traffic sign)")
+              self._cruise_control(1, 0, "巡航开启 (交通标志)")
             elif self.d_rel > 0:
-              self._cruise_control(1, 0, "Cruise on (lead car)")
+              self._cruise_control(1, 0, "巡航开启 (前车)")
       elif self._paddle_decel_active:
         if self.xState in [3]:
           self._paddle_decel_active = False
@@ -979,14 +979,14 @@ class VCruiseCarrot:
 
     if self._gas_pressed_count > self._gas_tok_timer:
       if CS.aEgo < -0.5:
-        self._cruise_control(-1, 5.0, "Cruise off (gas pressed while braking)")
+        self._cruise_control(-1, 5.0, "巡航关闭 (刹车中踩油门)")
       if self.v_ego_kph_set > v_cruise_kph and self.autoGasSyncSpeed:
         v_cruise_kph = self.v_ego_kph_set
 
     if self._gas_pressed_count == 1 or CS.vEgo < 0.1:
       self._pause_auto_speed_up = False
       if self._gas_pressed_count == 1 and CS.vEgo < 0.1:
-        self._cruise_control(-1, -1, "Cruise off (gasPressed)")
+        self._cruise_control(-1, -1, "巡航关闭 (踩油门)")
     elif self._brake_pressed_count > 0:
       self._pause_auto_speed_up = True
 
@@ -1005,11 +1005,11 @@ class VCruiseCarrot:
       if cancel_soft_hold:
         self._cruise_ready = False
         self.carrot_cruise_active = False
-        self._cruise_control(-1, -1, "Cruise off (cancel soft hold released)", allow_cancel_state=True)
+        self._cruise_control(-1, -1, "巡航关闭 (取消软保持释放)", allow_cancel_state=True)
       elif gas_pressed_start and self.disengage_on_accelerator:
         self._cruise_ready = False
         self.carrot_cruise_active = False
-        self._cruise_control(-1, 0, "Cruise off (gas pressed)")
+        self._cruise_control(-1, 0, "巡航关闭 (踩油门)")
     else:
       self._gas_tok = True if 0 < self._gas_pressed_count < self._gas_tok_timer and not self.speedcam_gas_tok_consumed else False
       self._gas_pressed_count = min(-1, self._gas_pressed_count - 1)
@@ -1023,7 +1023,7 @@ class VCruiseCarrot:
       self._brake_pressed_count = max(1, self._brake_pressed_count + 1)
       if self._brake_pressed_count == 1 and self.enabled_last:
         self._v_cruise_kph_at_brake = self.v_cruise_kph
-        self._add_log(f"{self.v_cruise_kph} Cruise speed at brake")
+        self._add_log(f"{self.v_cruise_kph} 刹车时巡航车速")
       soft_hold_available = CS.cruiseState.available and self.autoCruiseControl != 0 and not self.CP.pcmCruise and \
                             self.autoCruiseControl_cancel_timer == 0 and \
                             (not self._cruise_cancel_state or self.soft_hold_on_cancel)
