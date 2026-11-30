@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 
 LOG_DIR = "/data/amapnavi_debug"
@@ -62,6 +63,7 @@ class DebugLogger:
   def __init__(self, enabled: bool = False, log_dir: str = LOG_DIR):
     self.enabled = bool(enabled)
     self.dir = log_dir
+    self._lock = threading.Lock()
     self._fh = None
     self._path = None
     self._bytes = 0
@@ -126,21 +128,22 @@ class DebugLogger:
   def _write(self, rec: dict) -> None:
     if not self.enabled:
       return
-    if self._fh is None and not self._open():
-      return
-    try:
-      line = json.dumps(rec, ensure_ascii=False, separators=(",", ":"))
-    except (TypeError, ValueError):
-      return
-    try:
-      self._fh.write(line + "\n")
-      self._bytes += len(line) + 1
-      self.rows += 1
-    except OSError as e:
-      print(f"debug_log: 写入失败: {e}")
-      self.close()
-      return
-    self._rotate_if_needed()
+    with self._lock:
+      if self._fh is None and not self._open():
+        return
+      try:
+        line = json.dumps(rec, ensure_ascii=False, separators=(",", ":"))
+      except (TypeError, ValueError):
+        return
+      try:
+        self._fh.write(line + "\n")
+        self._bytes += len(line) + 1
+        self.rows += 1
+      except OSError as e:
+        print(f"debug_log: 写入失败: {e}")
+        self.close()
+        return
+      self._rotate_if_needed()
 
   # ---------------------------------------------------------------- 记录类型
   def heartbeat(self, v_ego, left_device, right_device,
@@ -270,4 +273,29 @@ class DebugLogger:
         "dd": round(_num(getattr(risk, "danger_dist_m", 0.0)) or 0.0, 3),
         "cls": round(_num(getattr(risk, "closing_mps", 0.0)) or 0.0, 3),
       })
+    self._write(rec)
+
+  def vision_geometry(self, fid, wall, y_t, y_old, raw, smooth, out, probs=None) -> None:
+    """视觉车道几何诊断（ty="vg"）。
+
+    ``y_t`` 是现行 T_IDXS 口径在 t=1.0 的 6 条线（4 车道线 + 2 路沿）插值；
+    ``y_old`` 是旧 line.t 口径同样 6 条线的插值，用来做 A/B 对比。
+    ``raw`` 是 lane_geometry() 原始输出，``smooth`` 是 1 秒平滑后的宽度，
+    ``out`` 是最终写进下发 JSON 的四个值。
+    """
+    if not self.enabled:
+      return
+    rec = {
+      "ty": "vg",
+      "t": round(time.monotonic(), 3),
+      "wall": round(float(wall), 3),
+      "fid": int(fid or 0),
+      "yT": [_num(v) for v in y_t],
+      "yOld": [_num(v) for v in y_old],
+      "raw": [_num(v) for v in raw],
+      "sm": [_num(v) for v in smooth],
+      "out": [_num(v) for v in out],
+    }
+    if probs is not None:
+      rec["pr"] = [_num(v) for v in probs]
     self._write(rec)

@@ -40,6 +40,22 @@ T_SAMPLE = 1.0       # s  carrot 固定取未来 1 秒处的横向偏移
 SMOOTH_WINDOW_S = 1.0  # s  carrot: deque(maxlen=1/DT_MDL)，即 1 秒滑动平均
 
 
+def _interp_y(line, ts, t=T_SAMPLE):
+  """按给定时间轴取某条线在 t 时刻的横向偏移；数据不足返回 None。"""
+  try:
+    ys = list(line.y)
+    ts = list(ts)
+  except (AttributeError, TypeError):
+    return None
+  if len(ys) < 2 or len(ys) != len(ts):
+    return None
+  if t <= ts[0]:
+    return float(ys[0])
+  if t >= ts[-1]:
+    return float(ys[-1])
+  return float(np.interp(t, ts, ys))
+
+
 def _y_at(line, t=T_SAMPLE):
   """取某条线在 t 时刻的横向偏移；数据不足返回 None。
 
@@ -53,18 +69,7 @@ def _y_at(line, t=T_SAMPLE):
   采样点。而且 plan 不前进时（停车/低速）``LINE_T_IDXS`` 会被填成 10s，
   此时插值会夹到 y[0] —— 拿到的是车头正下方，不是 1 秒后。
   """
-  try:
-    ys = list(line.y)
-  except (AttributeError, TypeError):
-    return None
-  ts = list(T_IDXS)
-  if len(ys) < 2 or len(ys) != len(ts):
-    return None
-  if t <= ts[0]:
-    return float(ys[0])
-  if t >= ts[-1]:
-    return float(ys[-1])
-  return float(np.interp(t, ts, ys))
+  return _interp_y(line, T_IDXS, t)
 
 
 def _side(modelV2, outer_idx, cur_idx, edge_idx):

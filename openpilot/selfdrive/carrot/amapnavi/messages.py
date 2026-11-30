@@ -5,9 +5,12 @@
 """
 
 import json
+import time
 
 from openpilot.selfdrive.carrot.amapnavi.config import unified_params
-from openpilot.selfdrive.carrot.amapnavi.lane_width import LaneWidthSmoother, lane_geometry
+from openpilot.selfdrive.carrot.amapnavi.lane_width import (
+  LaneWidthSmoother, lane_geometry, _interp_y, T_IDXS,
+)
 from openpilot.selfdrive.carrot.amapnavi.shared_state import BLINKER_NONE, f1, f2
 
 DISTANCE_FIELDS = ("lf_drel", "lb_drel", "rf_drel", "rb_drel",
@@ -17,7 +20,8 @@ DISTANCE_FIELDS = ("lf_drel", "lb_drel", "rf_drel", "rb_drel",
 class NaviMessageBuilder:
   """按设备类型生成要下发的一帧消息。"""
 
-  def __init__(self, shared_data, params, sm, listen_port=4211, lane_port=4213, navi_port=7706):
+  def __init__(self, shared_data, params, sm, listen_port=4211, lane_port=4213, navi_port=7706,
+               debug_logger=None):
     self.shared_data = shared_data
     self.params = params
     self.sm = sm
@@ -25,6 +29,10 @@ class NaviMessageBuilder:
     self.lane_port = lane_port
     self.navi_port = navi_port
     self.local_ip_address = "0.0.0.0"
+
+    # 实测数据日志（ty="vg" 视觉车道几何），由 LogDebugData 控制
+    self.debug_logger = debug_logger
+    self._last_vg_log = 0.0
 
     # 模型事件（提示音 / 倒计时）边沿检测
     self.model_event_type = 0
@@ -325,6 +333,43 @@ class NaviMessageBuilder:
       else:
         msg[f"{key}_lead"] = False
 
+  def _maybe_log_vision_geometry(self, modelV2, raw, smooth, msg):
+    """1Hz 写一行视觉车道几何诊断（LogDebugData 打开时）。"""
+    lg = self.debug_logger
+    if lg is None or not lg.enabled:
+      return
+    now = time.monotonic()
+    if now - self._last_vg_log < 1.0:
+      return
+    self._last_vg_log = now
+
+    lines = list(getattr(modelV2, 'laneLines', []) or [])
+    edges = list(getattr(modelV2, 'roadEdges', []) or [])
+    try:
+      old_ts = list(lines[0].t) if lines else []
+    except (AttributeError, TypeError):
+      old_ts = []
+
+    def interp_all(ts):
+      if not ts:
+        return [None] * 6
+      return ([_interp_y(line, ts) for line in lines[:4]] +
+              [_interp_y(edge, ts) for edge in edges[:2]])
+
+    probs = (list(getattr(modelV2, 'laneLineProbs', []) or []) +
+             list(getattr(modelV2, 'roadEdgeStds', []) or []))
+    lg.vision_geometry(
+      fid=getattr(modelV2, 'frameId', 0),
+      wall=time.time(),
+      y_t=interp_all(T_IDXS),
+      y_old=interp_all(old_ts),
+      raw=raw,
+      smooth=smooth,
+      out=[msg.get(k) for k in ('l_lane_width', 'r_lane_width',
+                                'l_edge_dist', 'r_edge_dist')],
+      probs=probs,
+    )
+
   def _add_model_state(self, msg, isOnroad):
     shared = self.shared_data
     modelV2 = self.sm['modelV2']
@@ -389,16 +434,21 @@ class NaviMessageBuilder:
     #   到路沿 = |本车道边线 y - 路沿 y| @ t=1s
     # carrot 不做概率过滤，概率单独通过 l_lane_prob 等下发，这里保持一致。
     if any(k not in msg for k in ('l_lane_width', 'r_lane_width', 'l_edge_dist', 'r_edge_dist')):
+      raw = (None, None, None, None)
+      smooth = (None, None)
       try:
-        lw, rw, le, re = lane_geometry(modelV2)
+        raw = lane_geometry(modelV2)
+        lw, rw, le, re = raw
         # 与 carrot 一致：宽度做 1 秒滑动平均，到路沿距离保持原始值
-        lw, rw = self.lane_smoother.update(lw, rw)
+        smooth = self.lane_smoother.update(lw, rw)
+        lw, rw = smooth
       except Exception:
         lw = rw = le = re = None
       for key, value in (('l_lane_width', lw), ('r_lane_width', rw),
                          ('l_edge_dist', le), ('r_edge_dist', re)):
         if key not in msg and value is not None:
           msg[key] = round(value, 1)
+      self._maybe_log_vision_geometry(modelV2, raw, smooth, msg)
 
     if hasattr(meta, 'laneChangeState'):
       msg['atc_state'] = meta.laneChangeState.raw
