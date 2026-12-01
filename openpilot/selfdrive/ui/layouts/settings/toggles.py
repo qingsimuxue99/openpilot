@@ -435,6 +435,22 @@ class TogglesLayout(Widget):
         self._toggles["CameraRoadSwitchSpeed"] = self._camera_road_switch_speed_item
 
     self._update_experimental_mode_icon()
+
+    # [启用 openpilot] 2026-12-01 按需求移到「回放保护」下方：
+    # 与录制/回放同组，状态一眼可见，被关掉时能立刻发现并点回来。
+    # 注意：关闭该开关会让整车进「行车记录仪模式」（card 会把 safetyConfigs 强制成 noOutput，
+    # 横向与纵向全部失效），且参数持久化，重启不会自愈。
+    if "OpenpilotEnabledToggle" in self._toggles:
+      _op_toggle = self._toggles.pop("OpenpilotEnabledToggle")
+      _reordered = {}
+      for _key, _item in self._toggles.items():
+        _reordered[_key] = _item
+        if _key == "ReplayGuard":
+          _reordered["OpenpilotEnabledToggle"] = _op_toggle
+      if "OpenpilotEnabledToggle" not in _reordered:
+        _reordered["OpenpilotEnabledToggle"] = _op_toggle
+      self._toggles = _reordered
+
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
