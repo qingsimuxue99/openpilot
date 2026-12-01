@@ -443,6 +443,15 @@ class ModelRenderer(Widget):
     self._carrot_long_active = False
     self._carrot_use_lane_line_speed_apply = 0
     self._carrot_tire_trajectory = 0
+    self._carrot_rainbow_enabled = 0
+    self._carrot_rainbow_speed = 28
+    self._carrot_rainbow_breath = 24
+    self._carrot_rainbow_width = 100
+    self._carrot_rainbow_bright = 255
+    self._rainbow_phase = 0.0
+    self._rainbow_base_t = 0.0
+    self._rainbow_base_rate = 0.0
+    self._rainbow_base_phase = 0.0
 
     self._carrot_path_draw_seq = 0.0
     self._carrot_path_draw_seq2 = -1
@@ -593,12 +602,25 @@ class ModelRenderer(Widget):
     self._carrot_show_path_color_lane = ui_state.params.get_int("ShowPathColorLane")
     self._carrot_show_path_color_cruise_off = ui_state.params.get_int("ShowPathColorCruiseOff")
     self._carrot_tire_trajectory = ui_state.params.get_int("CarrotTireTrajectory")
+    self._carrot_rainbow_enabled = 1 if ui_state.params.get_bool("CarrotRainbowEnabled") else 0
+    self._carrot_rainbow_speed = int(ui_state.params.get_int("CarrotRainbowSpeed") or 28)
+    self._carrot_rainbow_breath = int(ui_state.params.get_int("CarrotRainbowBreath") or 24)
+    self._carrot_rainbow_width = self._read_rainbow_cfg("rainbow_width", 100, 50, 200)
+    self._carrot_rainbow_bright = self._read_rainbow_cfg("rainbow_bright", 255, 1, 255)
     # 盲区护栏颜色仍走38 色板 (默认 36 冰蓝)
     self._carrot_blind_spot_barrier_color = int(ui_state.params.get_int("BlindSpotBarrierColor") or 36)
     self._carrot_radar_lead_color = int(ui_state.params.get_int("RadarLeadColor") or 2)
     self._carrot_visual_lead_color = 37  # hardcoded VISION_LEAD_PINK=37, no UI param
     self._carrot_params_next_refresh_time = now + CARROT_PARAM_REFRESH_INTERVAL
 
+
+  @staticmethod
+  def _read_rainbow_cfg(name: str, default: int, lo: int, hi: int) -> int:
+    try:
+      with open("/data/carrot_state/" + name, "rb") as f:
+        return int(max(lo, min(hi, int(f.read().strip() or default))))
+    except (OSError, ValueError):
+      return default
 
   def _carrot_interp(self, x: float, xp, fp) -> float:
     return float(np.interp(x, xp, fp))
@@ -1669,6 +1691,266 @@ class ModelRenderer(Widget):
       self._draw_polygon_from_xy_carrot(xp[2], yp[2], self._carrot_colors[color_idx % 10], brake_valid, color_idx)
 
 
+  @staticmethod
+  def _hsv_to_rgb(h, s, v):
+    """标准 HSV->RGB，h in [0,1)。满饱和满亮得到鲜艳纯色（照搬参考文件）。"""
+    i = int(h * 6.0) % 6
+    f = h * 6.0 - int(h * 6.0)
+    p = v * (1.0 - s)
+    q = v * (1.0 - f * s)
+    t = v * (1.0 - (1.0 - f) * s)
+    if i == 0:
+      rgb = (v, t, p)
+    elif i == 1:
+      rgb = (q, v, p)
+    elif i == 2:
+      rgb = (p, v, t)
+    elif i == 3:
+      rgb = (p, q, v)
+    elif i == 4:
+      rgb = (t, p, v)
+    else:
+      rgb = (v, p, q)
+    return (int(rgb[0] * 255), int(rgb[1] * 255), int(rgb[2] * 255))
+
+  def _rainbow_edge_colors(self, sm):
+    """彩虹边缘呼吸灯的颜色：沿用原轮胎轨迹的车道偏离语义（只读 modelV2）。"""
+    green = rl.Color(0, 200, 0, 255)
+    none = ((green, 255), (green, 255))
+    if not sm.valid['modelV2']:
+      return none
+    model = sm['modelV2']
+    lane_lines, probs = model.laneLines, model.laneLineProbs
+    if len(lane_lines) < 3 or len(probs) < 3:
+      return none
+    left_y, right_y = lane_lines[1].y, lane_lines[2].y
+    if len(left_y) == 0 or len(right_y) == 0:
+      return none
+
+    left_m = -float(left_y[0])
+    right_m = float(right_y[0])
+    if probs[1] < 0.3 and probs[2] > 0.3:
+      left_m = 3.0 - right_m
+    elif probs[2] < 0.3 and probs[1] > 0.3:
+      right_m = 3.0 - left_m
+    total = left_m + right_m
+    if total < 0.5:
+      total = 3.0
+
+    drift = (right_m - left_m) / 2.0
+    limit = max(0.1, total / 2.0 - 0.9)
+    danger = abs(drift) / limit
+
+    warn = abs(drift) >= 0.5
+    pulse = warn and (int(rl.get_time() * 1000) % 800 < 400)
+    if warn:
+      side = rl.Color(255, 0, 0, 255) if pulse else rl.Color(255, 100, 0, 220)
+      cl = (side, side.a) if drift > 0.0 else (green, 255)
+      cr = (side, side.a) if drift < 0.0 else (green, 255)
+    elif drift > 0.02:
+      g = self._tire_grad_color(danger, 255)
+      cl, cr = (rl.Color(g.r, g.g, g.b, g.a), g.a), (green, 255)
+    elif drift < -0.02:
+      g = self._tire_grad_color(danger, 255)
+      cl, cr = (green, 255), (rl.Color(g.r, g.g, g.b, g.a), g.a)
+    else:
+      cl = cr = (green, 255)
+    return (cl, cr)
+
+  def _draw_rainbow_gradient_carrot(self, sm, color_idx: int, brake_valid: bool):
+    """彩虹路径 + 边缘淡淡呼吸辉光。
+
+    ── 彩虹毯 ──
+    照搬参考文件的画法（span=0.8、alpha=255、Gradient((0,1)->(0,0))），
+    但 stops 必须映射到「路径在屏幕上实际占用的 t 区间」。
+    原因：路径从车头(x=0)投影，近端常落在屏幕中部而非底部
+    （探针实测 y=553~831，而屏幕是 0~1080），
+    若 stops 按整屏 0~1 铺，屏幕上只显示 0.27 段色相 ⇒ 看起来像单色、色带也短。
+    实测 shader: t = (frag_y - rect.y) / rect.height, frag_y = 屏幕高 - y。
+
+    色相方向：近端(屏幕下方) 赤 → 远端(屏幕上方) 紫，即 赤橙黄绿青蓝紫。
+    相位递增 ⇒ 同色自远向近推移 ⇒ 向后（朝本车）流动。
+
+    ── 边缘辉光 ──
+    三层同心叠加（内窄亮、外宽淡），alpha 累加形成径向渐变。
+    完全重叠无缝隙 ⇒ 平滑光晕，不会出现竖条。
+    颜色沿用原轮胎轨迹的车道偏离语义。
+    """
+    pts = self._path.projected_points
+    if pts.shape[0] < 4:
+      return
+
+    k = len(pts) // 2
+    if k < 2:
+      return
+
+    # ── 相位推进（按墙钟绝对时间，消除卡顿/跳变）──
+    # 旧写法是「累加」：dt = now - last，且 dt 被截到 0.10。
+    #   · 卡帧 >100ms 时丢失的部分永久不补 ⇒ 颜色顿一下再走，节奏不均
+    #   · 相位只在 OverlayLayer 重绘时推进 ⇒ 重绘那刻一次跳掉一整段，看起来「跳格」
+    # 改成「绝对时间函数」后相位连续：phase = base - (now - t0) * rate。
+    #   帧率高低只影响采样密度，不会产生累积误差或跳变 ⇒ 平滑丝滑。
+    now_t = rl.get_time()
+    _spd = max(1.0, float(self._carrot_rainbow_speed))
+    # 非线性映射（线性时 10~60 仅约 6 倍差、步进感知不出，用户反馈「调节没用」）：
+    # 10 → 0.0125（~80s/圈），28 → 0.065（~15.4s/圈 = 默认观感），
+    # 60 → 0.220（~4.5s/圈），两端差约 17 倍，调到两端一眼可见。
+    rate = 0.065 * (_spd / 28.0) ** 1.6
+
+    # rate / 时间基准变化时重建锚点，避免相位突跳
+    if (self._rainbow_base_t <= 0.0 or
+            abs(rate - self._rainbow_base_rate) > 1e-9 or
+            now_t < self._rainbow_base_t):
+      self._rainbow_base_t = now_t
+      self._rainbow_base_rate = rate
+      self._rainbow_base_phase = self._rainbow_phase
+
+    # ★ 方向：递减 ⇒ 同一色相自远端(屏幕上)向近端(车头/屏幕下)推移 = 向后流。
+    elapsed = max(0.0, now_t - self._rainbow_base_t)
+    phase = (self._rainbow_base_phase - elapsed * rate) % 1.0
+    self._rainbow_phase = phase
+
+    bright = max(0.02, min(1.0, self._carrot_rainbow_bright / 255.0))
+    # 彩虹宽度独立于原路径宽度：用同一套采样/投影，仅替换宽度系数。
+    raw = self._path.raw_points
+    # 彩虹宽度系数（提到 if 外：下面的辉光段也要用它换算真实半宽）
+    wfac = max(0.5, min(2.0, self._carrot_rainbow_width / 100.0))
+    if raw.shape[0] >= 5:
+      max_draw = float(np.clip(raw[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE))
+      rp = self._build_path_polygon_update_line_data_dist_carrot(
+        raw, wfac, 1.22, 1.22, max_draw, False)
+      if rp.shape[0] >= 4:
+        pts = rp
+        # ★ 必须重算 k：下面用 k 算近端/远端索引，用旧 k 会索引错位，
+        #   导致近端延伸算错 → t 区间错 → 色块分布异常。
+        k = len(pts) // 2
+
+    rect_y = float(self._rect.y)
+    rect_h = max(1.0, float(self._rect.height))
+    scr_h = float(rl.get_screen_height()) or rect_h
+    y_bot = rect_y + rect_h
+
+    # ── ① 近端顶点延伸到屏幕底部（广角下路径近端被推到屏幕中部，下方留空）──
+    #   project_ribbon 输出 [L0..Lk-1, Rk-1..R0]：
+    #     pts[0] 与 pts[2k-1] 是同一条端线；pts[k-1] 与 pts[k] 是另一条端线。
+    #   屏幕下方 = y 值大的那一端 = 路径近端（车头侧）。
+    pts = np.array(pts, dtype=np.float32, copy=True)
+    if float(pts[0, 1]) >= float(pts[1, 1]):
+      # 近端在索引 0 那一侧
+      near_a, near_b, nxt_a, nxt_b = 0, 2 * k - 1, 1, 2 * k - 2
+    else:
+      # 近端在索引 k-1 那一侧
+      near_a, near_b, nxt_a, nxt_b = k - 1, k, k - 2, k + 1
+
+    y_near_raw = max(float(pts[near_a, 1]), float(pts[near_b, 1]))
+    if y_bot - y_near_raw > 2.0:
+      for me, nxt in ((near_a, nxt_a), (near_b, nxt_b)):
+        if not (0 <= nxt < len(pts)):
+          continue
+        x0, y0 = float(pts[me, 0]), float(pts[me, 1])
+        x1, y1 = float(pts[nxt, 0]), float(pts[nxt, 1])
+        dy = y0 - y1
+        if dy <= 0.5:
+          continue
+        # 沿 (x0,y0)->(x1,y1) 的反方向外推到屏幕底部
+        scale = (y_bot - y0) / dy
+        pts[me, 0] = x0 + (x0 - x1) * scale
+        pts[me, 1] = y_bot
+
+    # ── ② 算路径实际占用的 t 区间（shader 坐标：左下原点）──
+    ys = pts[:, 1]
+    y_near = float(np.max(ys))          # 屏幕下方（近端，数值大）
+    y_far = float(np.min(ys))           # 屏幕上方（远端，数值小）
+    y_near = min(y_near, y_bot)
+    y_far = max(y_far, rect_y)
+
+    def to_t(y_screen):
+      frag = scr_h - y_screen           # 转 shader 左下原点
+      return (frag - rect_y) / rect_h   # 与 Gradient((0,1)->(0,0)) 一致
+
+    t_near = to_t(y_near)
+    t_far = to_t(y_far)
+    t_lo, t_hi = min(t_near, t_far), max(t_near, t_far)
+    if t_hi - t_lo < 0.05:
+      t_lo, t_hi = 0.0, 1.0
+    t_lo = max(0.0, min(1.0, t_lo))
+    t_hi = max(0.0, min(1.0, t_hi))
+
+    # ── ③ 边缘呼吸辉光（每侧只投影 1 次）──
+    # 【为什么不用纯屏幕空间外扩】pts 近端顶点曾被「延伸到屏幕底部」而做过 x 外推，
+    #   近端点 x 可能被推出屏幕、左右关系翻转 ⇒ 用首尾 x 算半宽会符号翻转，
+    #   左侧多边形自交被剔除（实测左侧辉光消失）。
+    # 【本版】每侧只投影 1 次得到「从彩虹边缘一直到最外缘」的整条带
+    #   （走 project_ribbon，透视正确、绝不颠倒），再在屏幕空间按层截取不同长度：
+    #   每层内缘都固定在彩虹边缘（无缝、不内渗），外缘逐层外扩 ⇒ 内亮外淡的光晕。
+    #   ⇒ 投影次数 20 → 2，几何与原来一一对应，左右都稳。
+    # 【绑定】基准用 wfac（= 彩虹路径宽度参数）⇒ 彩虹缩小/扩大时辉光始终贴边，
+    #   不会「彩虹变窄、呼吸灯空着在」。
+    HALF_UNIT = 0.90667          # 投影 y_off = 0.90667 * width
+    # 辉光采样用的原始路径与截断距离（曾随区块替换一起丢失，导致 NameError 崩 UI）
+    path = self._path.raw_points
+    max_dist = 40.0
+    rs_glow = sm['radarState'] if sm.valid['radarState'] else None
+    if rs_glow is not None and rs_glow.leadOne.status:
+      d_rel_glow = float(rs_glow.leadOne.dRel)
+      if 3.0 < d_rel_glow < max_dist:
+        max_dist = d_rel_glow
+    max_idx = self._get_path_length_idx(path[:, 0], max_dist) if path.shape[0] else 0
+
+    k2 = len(pts) // 2
+    if k2 >= 2 and path.shape[0] >= 5 and max_idx >= 3:
+      period = max(0.5, self._carrot_rainbow_breath / 10.0)
+      wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * rl.get_time() / period)
+      breath = 0.35 + 0.65 * wave          # 0.35~1.0，暗时也留一点余光
+
+      # 10 层细密柔光：半宽 0.025->0.125（已按用户要求收窄一半），每层 alpha 14。
+      # 层数足够密、单层足够淡 ⇒ 连续淡光晕，不会出现硬边竖条（原始参数，勿减层）。
+      # 所有层中心都在 ±edge（同心叠加，alpha 累加形成径向衰减）。
+      layers = tuple((0.025 + 0.0111 * i, 14) for i in range(10))
+      # 基准宽度绑定彩虹路径：wfac = rainbow_width/100，HALF_UNIT 由投影公式得出
+      # （y_off = 0.90667 * width）⇒ 彩虹缩窄/加宽时辉光整体贴边跟随。
+      edge = HALF_UNIT * wfac
+      (cl, ca_l), (cr, ca_r) = self._rainbow_edge_colors(sm)
+      for sgn, (col, ca) in ((-1.0, (cl, ca_l)), (1.0, (cr, ca_r))):
+        for band_half, a0 in layers:
+          ai = int(min(255.0, a0 * breath * (ca / 255.0) * bright))
+          if ai < 3:
+            continue
+          seg = self._map_line_to_polygon(path, band_half, 1.22, max_idx,
+                                          max_dist, True, sgn * edge)
+          if seg.size == 0:
+            continue
+          grad = Gradient(
+            start=(0.0, 1.0),
+            end=(0.0, 0.0),
+            colors=[rl.Color(col.r, col.g, col.b, ai),
+                    rl.Color(col.r, col.g, col.b, 0)],
+            stops=[0.0, 1.0],
+          )
+          draw_polygon(self._rect, seg, gradient=grad)
+
+    # ── ④ 彩虹毯：色相铺满实际可见段 ──
+    # span 是「整条路径跨过的色相圈数」：0.8 ⇒ 约 5.6 种颜色；0.4 ⇒ 约 2.8 种，
+    # 单色块长度正好翻倍（用户要求加长两倍）。色标仍 20 个，色相步长更小 ⇒ 更柔和。
+    # n 必须 <= 20：shader_polygon.MAX_GRADIENT_COLORS = 20（超出会被截断丢色）。
+    span = 0.4
+    n = 20
+    colors, stops = [], []
+    for i in range(n):
+      f = i / (n - 1)
+      # f=0 落在 t_lo(屏幕上方/远端) → 紫；f=1 落在 t_hi(下方/近端) → 赤
+      h = (phase + (1.0 - f) * span) % 1.0
+      r, g, b = self._hsv_to_rgb(h, 1.0, 1.0)
+      colors.append(rl.Color(r, g, b, int(255 * bright)))
+      stops.append(t_lo + f * (t_hi - t_lo))     # 单调递增
+    grad = Gradient(
+      start=(0.0, 1.0),
+      end=(0.0, 0.0),
+      colors=colors,
+      stops=stops,
+    )
+    draw_polygon(self._rect, pts, gradient=grad)
+
   def _draw_complex_path_carrot(self, color_idx: int, brake_valid: bool):
     track_vertices = self._path.projected_points
     track_vertices_len = len(track_vertices)
@@ -1838,6 +2120,8 @@ class ModelRenderer(Widget):
           rl.Color(255, 0, 0, 255) if brake_valid else rl.Color(255, 255, 255, 255),
           2.0,
         )
+    elif self._carrot_rainbow_enabled:
+      self._draw_rainbow_gradient_carrot(sm, show_path_color, brake_valid)
     elif 13 <= show_path_mode <= 15:
       self._draw_special_modes_carrot(show_path_mode, show_path_color, brake_valid)
     elif show_path_mode >= 9:
@@ -1947,7 +2231,9 @@ class ModelRenderer(Widget):
     # 타이어 트랙 밴드: 경로중심 ±0.9m 위치에 얇은 리본. 원근투영으로 폭은 자동 축소.
     # model +Y = RIGHT (same axis as laneLines): left band = -0.9, right band = +0.9. The old sign here painted the wrong side.
     band_half = 0.075  # 총 폭 0.15m (실제 타이어 접지폭 근사)
-    for y_shift, col in ((-0.9, color_left), (0.9, color_right)):
+    # 彩虹模式：两条轨迹带已由「彩虹边缘呼吸灯」替代，保留底部偏差标签
+    for y_shift, col in (() if self._carrot_rainbow_enabled
+                         else ((-0.9, color_left), (0.9, color_right))):
       ribbon = self._map_line_to_polygon(path, band_half, 1.22, max_idx, max_dist, True, y_shift)
       if ribbon.size == 0:
         continue

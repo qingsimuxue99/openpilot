@@ -26,6 +26,114 @@ PREBUILT_MARKER = "/data/openpilot/prebuilt"
 DISABLE_UPDATES_PARAM = "/data/params/d/DisableUpdates"
 
 
+_RAINBOW_CFG_DIR = "/data/carrot_state"
+_STEP_BTN_W = 80
+_STEP_BTN_H = 100
+_VALUE_FONT = 50
+
+
+def _read_rainbow_cfg(name: str, default: int, lo: int, hi: int) -> int:
+  try:
+    with open(os.path.join(_RAINBOW_CFG_DIR, name), "rb") as f:
+      return int(max(lo, min(hi, int(f.read().strip() or default))))
+  except (OSError, ValueError):
+    return default
+
+
+def _write_rainbow_cfg(name: str, value: int) -> None:
+  try:
+    os.makedirs(_RAINBOW_CFG_DIR, exist_ok=True)
+    with open(os.path.join(_RAINBOW_CFG_DIR, name), "wb") as f:
+      f.write(str(int(value)).encode())
+  except OSError:
+    pass
+
+
+class _RainbowStepper(ItemAction):
+  """彩虹设置专用的「- 数字 +」步进器。"""
+
+  def __init__(self, source: str, key: str, default: int, lo: int, hi: int, step: int,
+               unit: str = "", scale: float = 1.0, digits: int = 0, width: int = 300):
+    super().__init__(width=width)
+    self._font = gui_app.font(FontWeight.MEDIUM)
+    self._source = source
+    self._key = key
+    self._default = default
+    self._lo = lo
+    self._hi = hi
+    self._step = step
+    self._unit = unit
+    self._scale = scale
+    self._digits = digits
+
+  def _read_value(self) -> int:
+    try:
+      if self._source == "mode":
+        value = 2 if ui_state.params.get_bool(self._key) else 1
+      elif self._source == "file":
+        value = _read_rainbow_cfg(self._key, self._default, self._lo, self._hi)
+      else:
+        value = int(ui_state.params.get_int(self._key))
+    except Exception:
+      value = self._default
+    return max(self._lo, min(self._hi, int(value)))
+
+  def _write_value(self, value: int) -> None:
+    value = max(self._lo, min(self._hi, int(value)))
+    try:
+      if self._source == "mode":
+        ui_state.params.put_bool(self._key, value == 2)
+      elif self._source == "file":
+        _write_rainbow_cfg(self._key, value)
+      else:
+        ui_state.params.put(self._key, value)
+    except Exception:
+      pass
+
+  def _btn_rects(self):
+    y = self._rect.y + (self._rect.height - _STEP_BTN_H) / 2
+    minus = rl.Rectangle(self._rect.x, y, _STEP_BTN_W, _STEP_BTN_H)
+    plus = rl.Rectangle(self._rect.x + self._rect.width - _STEP_BTN_W, y, _STEP_BTN_W, _STEP_BTN_H)
+    return minus, plus
+
+  def _display(self, value: int) -> str:
+    if self._source == "mode":
+      return "1 原版" if value == 1 else "2 彩虹路径"
+    return f"{value * self._scale:.{self._digits}f}{self._unit}"
+
+  def _render(self, rect):
+    minus_rect, plus_rect = self._btn_rects()
+    value = self._read_value()
+    mouse = rl.get_mouse_position()
+    for btn_rect, label, enabled in (
+      (minus_rect, "-", value > self._lo),
+      (plus_rect, "+", value < self._hi),
+    ):
+      hovered = enabled and rl.check_collision_point_rec(mouse, btn_rect)
+      bg = (rl.Color(74, 74, 74, 255) if hovered else rl.Color(57, 57, 57, 255)) if enabled else rl.Color(57, 57, 57, 150)
+      rl.draw_rectangle_rounded(btn_rect, 0.9, 20, bg)
+      size = measure_text_cached(self._font, label, _VALUE_FONT)
+      rl.draw_text_ex(self._font, label, rl.Vector2(btn_rect.x + (btn_rect.width - size.x) / 2,
+                                                   btn_rect.y + (btn_rect.height - size.y) / 2),
+                      _VALUE_FONT, 0, rl.WHITE if enabled else rl.Color(150, 150, 150, 255))
+    text = self._display(value)
+    size = measure_text_cached(self._font, text, _VALUE_FONT)
+    rl.draw_text_ex(self._font, text, rl.Vector2(minus_rect.x + _STEP_BTN_W + 8,
+                                                rect.y + (rect.height - size.y) / 2),
+                    _VALUE_FONT, 0, ITEM_TEXT_VALUE_COLOR)
+    return False
+
+  def _handle_mouse_release(self, mouse_pos):
+    if not self.enabled:
+      return
+    minus_rect, plus_rect = self._btn_rects()
+    value = self._read_value()
+    if rl.check_collision_point_rec(mouse_pos, minus_rect):
+      self._write_value(max(self._lo, value - self._step))
+    elif rl.check_collision_point_rec(mouse_pos, plus_rect):
+      self._write_value(min(self._hi, value + self._step))
+
+
 def quick_start_enabled() -> bool:
   """预编译标记是否存在（存在 = 开机跳过编译）"""
   return os.path.exists(PREBUILT_MARKER)
@@ -159,6 +267,36 @@ class SoftwareLayout(Widget):
     self._branch_btn.action_item.set_value(ui_state.params.get("UpdaterTargetBranch") or "")
     self._branch_dialog: MultiOptionDialog | None = None
 
+    # ---- 彩虹路径（目标分支下方）------------------------------------
+    self._rb_mode_item = ListItem(
+      title="彩虹路径",
+      description="点 − / + 切换：1 = 原版路径与轮胎轨迹；2 = 彩虹路径。"
+                  "彩虹模式为赤橙黄绿青蓝紫顺次流转，两侧边缘带柔和呼吸灯。",
+      action_item=_RainbowStepper("mode", "CarrotRainbowEnabled", 1, 1, 2, 1, width=420),
+    )
+    self._rb_speed_item = ListItem(
+      title="彩虹流动速度",
+      description="点 − / + 调节色带流动速度。默认 28，范围 10~60，步进 1。"
+                  "数值越大流动越快：10 约 76 秒转一圈，28 约 15 秒，60 约 4 秒。",
+      action_item=_RainbowStepper("param", "CarrotRainbowSpeed", 28, 10, 60, 1),
+    )
+    self._rb_bright_item = ListItem(
+      title="彩虹亮度",
+      description="点 − / + 调节亮度真实值（不透明度 0~255）。默认 255，步进 1；数值越小色带越淡。",
+      action_item=_RainbowStepper("file", "rainbow_bright", 255, 1, 255, 1),
+    )
+    self._rb_width_item = ListItem(
+      title="彩虹路径的宽度",
+      description="点 − / + 调节彩虹路径的真实宽度（厘米）。默认 100cm，范围 50~200cm，步进 1cm。",
+      action_item=_RainbowStepper("file", "rainbow_width", 100, 50, 200, 1, unit="cm"),
+    )
+    self._rb_breath_item = ListItem(
+      title="边缘呼吸周期",
+      description="点 − / + 调节边缘呼吸灯明暗一次的时间。默认 2.4 秒，范围 1.2~4.0 秒，步进 0.2 秒。",
+      action_item=_RainbowStepper("param", "CarrotRainbowBreath", 24, 12, 40, 2,
+                                  unit="s", scale=0.1, digits=1),
+    )
+
     # ---- 萝卜 UI 自定义参数：在「软件」菜单内分类放置 -------------------
     # 这 6 个参数已写入 params_keys.h 白名单（params_pyx.so 已重编）并落盘，
     # 此处仅在「软件」面板提供可视化调节控件，使它们从「萝卜」面板移出。
@@ -175,6 +313,11 @@ class SoftwareLayout(Widget):
       self._download_btn,
       self._install_btn,
       self._branch_btn,
+      self._rb_mode_item,
+      self._rb_speed_item,
+      self._rb_bright_item,
+      self._rb_width_item,
+      self._rb_breath_item,
       self._uninstall_btn,
     ], line_separator=True, spacing=0)
 
@@ -188,6 +331,37 @@ class SoftwareLayout(Widget):
     # 切换出软件菜单（或关闭设置）：卸载按钮恢复默认隐藏，连点计数清零
     self._uninstall_btn.set_visible(False)
     self._version_item.reset_taps()
+
+  @staticmethod
+  def _make_cycle_item(title: str, key: str, options: list, desc: str) -> ListItem:
+    """单按钮循环切换档位。
+
+    用官方 button_item（ButtonAction._render 有 return pressed，点击可靠）。
+    """
+    def _idx() -> int:
+      try:
+        cur = ui_state.params.get_int(key)
+      except Exception:
+        cur = None
+      if cur is None:
+        return 0
+      best, bd = 0, None
+      for i, v in enumerate(options):
+        d = abs(int(v) - int(cur))
+        if bd is None or d < bd:
+          best, bd = i, d
+      return best
+
+    def _next() -> None:
+      i = (_idx() + 1) % len(options)
+      ui_state.params.put(key, int(options[i]))
+
+    return button_item(
+      title=lambda: "%s（%s）" % (title, options[_idx()]),
+      button_text="切换",
+      description=desc,
+      callback=_next,
+    )
 
   def _render(self, rect):
     self._scroller.render(rect)
