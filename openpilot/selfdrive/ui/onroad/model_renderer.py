@@ -452,6 +452,12 @@ class ModelRenderer(Widget):
     self._rainbow_base_t = 0.0
     self._rainbow_base_rate = 0.0
     self._rainbow_base_phase = 0.0
+    # 平滑状态：抑制前车/红绿灯停车时路径长度剧变引起的闪烁
+    self._rb_sm_t = 0.0
+    self._rb_tlo = None
+    self._rb_thi = None
+    self._rb_maxdraw = None
+    self._rb_maxdist = None
 
     self._carrot_path_draw_seq = 0.0
     self._carrot_path_draw_seq2 = -1
@@ -1810,13 +1816,25 @@ class ModelRenderer(Widget):
     phase = (self._rainbow_base_phase - elapsed * rate) % 1.0
     self._rainbow_phase = phase
 
+    # 平滑系数（按真实帧间隔，帧率变化时平滑强度一致）
+    _dt_sm = now_t - self._rb_sm_t if self._rb_sm_t > 0.0 else 0.05
+    self._rb_sm_t = now_t
+    _dt_sm = max(1e-3, min(0.5, _dt_sm))
+    sm_alpha = 1.0 - math.exp(-_dt_sm / 0.25)
+
     bright = max(0.02, min(1.0, self._carrot_rainbow_bright / 255.0))
     # 彩虹宽度独立于原路径宽度：用同一套采样/投影，仅替换宽度系数。
     raw = self._path.raw_points
     # 彩虹宽度系数（提到 if 外：下面的辉光段也要用它换算真实半宽）
     wfac = max(0.5, min(2.0, self._carrot_rainbow_width / 100.0))
     if raw.shape[0] >= 5:
-      max_draw = float(np.clip(raw[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE))
+      # 路径末端距离逐帧跳变（前车/停车）⇒ 平滑后再截断
+      _md = float(np.clip(raw[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE))
+      if self._rb_maxdraw is None:
+        self._rb_maxdraw = _md
+      else:
+        self._rb_maxdraw += sm_alpha * (_md - self._rb_maxdraw)
+      max_draw = float(np.clip(self._rb_maxdraw, MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE))
       rp = self._build_path_polygon_update_line_data_dist_carrot(
         raw, wfac, 1.22, 1.22, max_draw, False)
       if rp.shape[0] >= 4:
@@ -1870,11 +1888,32 @@ class ModelRenderer(Widget):
 
     t_near = to_t(y_near)
     t_far = to_t(y_far)
-    t_lo, t_hi = min(t_near, t_far), max(t_near, t_far)
-    if t_hi - t_lo < 0.05:
-      t_lo, t_hi = 0.0, 1.0
-    t_lo = max(0.0, min(1.0, t_lo))
-    t_hi = max(0.0, min(1.0, t_hi))
+    _raw_lo, _raw_hi = min(t_near, t_far), max(t_near, t_far)
+
+    # ★ 闪烁主因 A：原来区间退化时直接跳成 0~1 全屏（停车必触发）。
+    #   改为沿用上一帧平滑值 —— 画面保持不变，不会猛地一变。
+    if _raw_hi - _raw_lo < 0.02:
+      if self._rb_tlo is None:
+        _raw_lo, _raw_hi = 0.15, 0.85
+      else:
+        _raw_lo, _raw_hi = self._rb_tlo, self._rb_thi
+
+    # ★ 闪烁主因 B：路径长度逐帧剧变 ⇒ 平滑，避免 stops 整体缩放抖动
+    if self._rb_tlo is None:
+      self._rb_tlo, self._rb_thi = _raw_lo, _raw_hi
+    else:
+      self._rb_tlo += sm_alpha * (_raw_lo - self._rb_tlo)
+      self._rb_thi += sm_alpha * (_raw_hi - self._rb_thi)
+
+    t_lo = max(0.0, min(1.0, self._rb_tlo))
+    t_hi = max(0.0, min(1.0, self._rb_thi))
+
+    # 保底宽度，避免色标挤成一点；基于平滑后的中心扩展 ⇒ 连续不跳
+    _MIN_T_W = 0.10
+    if t_hi - t_lo < _MIN_T_W:
+      _c = 0.5 * (t_lo + t_hi)
+      t_lo = max(0.0, _c - 0.5 * _MIN_T_W)
+      t_hi = min(1.0, _c + 0.5 * _MIN_T_W)
 
     # ── ③ 边缘呼吸辉光（每侧只投影 1 次）──
     # 【为什么不用纯屏幕空间外扩】pts 近端顶点曾被「延伸到屏幕底部」而做过 x 外推，
@@ -1889,13 +1928,28 @@ class ModelRenderer(Widget):
     HALF_UNIT = 0.90667          # 投影 y_off = 0.90667 * width
     # 辉光采样用的原始路径与截断距离（曾随区块替换一起丢失，导致 NameError 崩 UI）
     path = self._path.raw_points
-    max_dist = 40.0
+
+    # ★ 闪烁主因 C-1：原来直接把 max_dist 换成前车距离（40 -> dRel 突跳），
+    #   前车出现/消失辉光长度立刻变；停车时 dRel 抖动 ⇒ 末端来回闪。
+    #   改为：目标值下限 10m（不塌缩）+ 更慢的时间常数 0.60s 吸收抖动。
+    _glow_target = 40.0
     rs_glow = sm['radarState'] if sm.valid['radarState'] else None
     if rs_glow is not None and rs_glow.leadOne.status:
       d_rel_glow = float(rs_glow.leadOne.dRel)
-      if 3.0 < d_rel_glow < max_dist:
-        max_dist = d_rel_glow
+      if d_rel_glow > 3.0:
+        _glow_target = max(10.0, min(40.0, d_rel_glow))
+    if self._rb_maxdist is None:
+      self._rb_maxdist = _glow_target
+    else:
+      _a_glow = 1.0 - math.exp(-_dt_sm / 0.60)
+      self._rb_maxdist += _a_glow * (_glow_target - self._rb_maxdist)
+    max_dist = self._rb_maxdist
+
     max_idx = self._get_path_length_idx(path[:, 0], max_dist) if path.shape[0] else 0
+    # ★ 闪烁主因 C-2：门槛不满足会让整段辉光突然不画（亮/灭闪）。
+    #   永远给最小长度，长度变化交给上面的平滑承担。
+    if path.shape[0] >= 5:
+      max_idx = max(3, min(max_idx, path.shape[0] - 1))
 
     k2 = len(pts) // 2
     if k2 >= 2 and path.shape[0] >= 5 and max_idx >= 3:
