@@ -401,9 +401,19 @@ class SelfdriveD:
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput
       if i < len(self.CP.safetyConfigs):
-        safety_mismatch = pandaState.safetyModel != self.CP.safetyConfigs[i].safetyModel or \
-                          pandaState.safetyParam != self.CP.safetyConfigs[i].safetyParam or \
-                          pandaState.alternativeExperience != self.CP.alternativeExperience
+        # [ELM327 启动窗口] pandad 在每轮 onroad 转场初期主动把 panda 设为
+        # ELM327 做固件指纹查询（panda_safety.cc: updateMultiplexingMode），
+        # 此时 CarParams 尚未生成、safetyConfigs 已是正式模式，直接比对必然
+        # 不匹配 ⇒ 误报 Controls Mismatch（IMMEDIATE_DISABLE + NO_ENTRY，
+        # 会挡住进入 openpilot）。ELM327 是只读诊断模式，不发送任何控制指令，
+        # 安全性等同 silent/noOutput，故视为匹配，不参与不匹配判定。
+        # 回放时车辆未通电、ECU 不应答诊断查询，该窗口可长达 40s+，尤其明显。
+        if pandaState.safetyModel == SafetyModel.elm327:
+          safety_mismatch = False
+        else:
+          safety_mismatch = pandaState.safetyModel != self.CP.safetyConfigs[i].safetyModel or \
+                            pandaState.safetyParam != self.CP.safetyConfigs[i].safetyParam or \
+                            pandaState.alternativeExperience != self.CP.alternativeExperience
       else:
         safety_mismatch = pandaState.safetyModel not in IGNORED_SAFETY_MODES
         safety_mismatch  = False #carrot
