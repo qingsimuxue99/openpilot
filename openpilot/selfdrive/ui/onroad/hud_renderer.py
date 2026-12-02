@@ -347,19 +347,40 @@ class HudRenderer(Widget):
 
 
   def _draw_rec_button(self, rect: rl.Rectangle) -> None:
-    """录屏按钮：悬在 eGPU 铭牌正上方。
+    """录屏按钮：胶囊形，悬在 eGPU 铭牌正上方。
 
     位置锚定右下角固定坐标，不随 eGPU 铭牌出现/消失而跳动。
     badge_h 取铭牌带温度/功率行时的最大高度 144，按钮因此永远落在铭牌上方；
     铭牌只有两行时只是多留 36px 空隙，不会重叠。
+
+    ★ 视觉与热区分离：热区 240x130，视觉是复刻旧版的 100px 实心圆
+      （见 rec_button.py）。旧版 76px 圆的触控目标约 5.4mm，低于 9mm
+      推荐下限，朋友反馈「要按很多次才能按到」。现在 rect 只决定位置与
+      可点范围，视觉半径由 rec_button 内部常量固定，做到「看着小、按着大」。
+      圆心 (2102, 844) 沿用原值；热区右侧超屏部分触摸不到，
+      有效可点区仍有 186x130（约 13.2x9.2mm）。
     """
-    d = 76
+    d = 76          # 旧版圆心基准（沿用上一轮定位，保证视觉位置不变）
     gap = 34
     margin = 20
     badge_h = 144
-    x = rect.x + rect.width - margin - d
-    y = rect.y + rect.height - badge_h - margin - gap - d
-    self._rec_button.render(rl.Rectangle(int(x), int(y), d, d))
+    cx = rect.x + rect.width - margin - d / 2
+    cy = rect.y + rect.height - badge_h - margin - gap - d / 2
+    # 触控热区 240x130（有效 178x130 ≈ 12.6x9.2mm）。
+    # 旧版 Qt 实现 setFixedSize(190,190)，raylib 重写时被缩成 76x76，
+    # 物理尺寸从 13.5mm 掉到 5.4mm，这才是「要按很多次」的真正原因。
+    #
+    # ★ 热区中心比视觉圆心高 13px，给 eGPU 铭牌让出间距：
+    #   视觉圆 794~894 本身距铭牌顶边 916 只有 22px。若热区以圆心为中心，
+    #   底边落在 914，与铭牌只剩 2px —— 手指按到铭牌上半部会误触发录屏。
+    #   上移 13px 后底边 896，间距 20px，且热区仍完整包住实心圆。
+    #   铭牌高度随是否有温度行在 108/144 之间变，顶边最坏情况 916，按此取值。
+    hot_w = 240
+    hot_h = 130
+    hot_cy = cy - 13
+    x = cx - hot_w / 2
+    y = hot_cy - hot_h / 2
+    self._rec_button.render(rl.Rectangle(int(x), int(y), hot_w, hot_h))
 
 
   def _draw_egpu_badge(self, rect: rl.Rectangle) -> None:
