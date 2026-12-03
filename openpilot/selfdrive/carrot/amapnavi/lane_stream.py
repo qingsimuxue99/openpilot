@@ -29,6 +29,9 @@
 相机采集、NV12 处理、JPEG 编码全部复用 ``lane.py``（直接继承 ``LaneStreamServer``），
 本文件只做「帧缓存 -> 长连接推送」这一层，避免两份取流代码各写一套。
 
+同一份文件可直接用于 carrot-wip / egpucp 分支（那两条分支的 ``lane.py`` 直接用 cv2，
+没有 ``imgcodec`` 模块，``codec_check()`` 会自动识别）。
+
 单独进程运行：
     python -m openpilot.selfdrive.carrot.amapnavi.lane_stream --port 8889
 """
@@ -279,9 +282,25 @@ class LaneStreamService(lane.LaneStreamServer):
       httpd.server_close()
 
 
+def codec_check():
+  """返回 (编码后端是否可用, 错误信息)。
+
+  本服务要同时跑在几条分支上，编码入口不一样：
+  * 3xl：``lane.py`` 走 ``imgcodec`` 包装（自动选 cv2 / PIL）
+  * carrot-wip、egpucp：``lane.py`` 直接用 cv2，没有 imgcodec 模块
+  """
+  imgcodec = getattr(lane, "imgcodec", None)
+  if imgcodec is not None:
+    return imgcodec.backend_ready(), getattr(lane, "CODEC_ERROR", "")
+  if getattr(lane, "cv2", None) is None:
+    return False, getattr(lane, "CV2_IMPORT_ERROR", "lane 需要 OpenCV")
+  return True, ""
+
+
 def main():
-  if not lane.imgcodec.backend_ready():
-    raise SystemExit(f"[lane_stream] {lane.CODEC_ERROR}")
+  ready, error = codec_check()
+  if not ready:
+    raise SystemExit(f"[lane_stream] {error}")
 
   parser = argparse.ArgumentParser(description="amapnavi lane MJPEG 推流服务")
   parser.add_argument("--host", default="0.0.0.0")
