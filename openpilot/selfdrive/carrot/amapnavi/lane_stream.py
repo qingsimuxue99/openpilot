@@ -149,6 +149,11 @@ class LaneStreamService(lane.LaneStreamServer):
         handler.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
       except Exception:
         pass
+      try:
+        # 客户端不读了（WiFi 掉线/进程被杀）时 write 会一直阻塞，用超时兜底释放名额
+        handler.connection.settimeout(10)
+      except Exception:
+        pass
 
       head = f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\n".encode()
 
@@ -161,7 +166,8 @@ class LaneStreamService(lane.LaneStreamServer):
         sleep_time = self.period - (time.monotonic() - started)
         if sleep_time > 0:
           time.sleep(sleep_time)
-    except (BrokenPipeError, ConnectionResetError):
+    except OSError:
+      # BrokenPipe / ConnectionReset / socket.timeout：客户端走了，正常收尾
       pass
     finally:
       self._exit_stream()
