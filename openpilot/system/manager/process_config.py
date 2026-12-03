@@ -126,6 +126,9 @@ procs = [
   PythonProcess("carrot_man", "openpilot.selfdrive.carrot.amapnavi.carrot_man", always_run),
   # 路面取图服务（http://<车机>:8888/roadgray.jpg）：App 用来取相机画面做车道线识别
   PythonProcess("amap_lane", "openpilot.selfdrive.carrot.amapnavi.lane", always_run),
+  # 同一条相机流的 MJPEG 推流服务（http://<车机>:8889/roadgray.mjpg）：
+  # 长连接取帧，省掉每帧一次 HTTP 往返；保留 8888 老服务用于兼容老 App
+  PythonProcess("amap_lane_stream", "openpilot.selfdrive.carrot.amapnavi.lane_stream", always_run),
   PythonProcess("beep", "openpilot.selfdrive.selfdrived.beep", always_run),
   PythonProcess("card", "openpilot.selfdrive.car.card", only_onroad),
   PythonProcess("deleter", "openpilot.system.loggerd.deleter", always_run),

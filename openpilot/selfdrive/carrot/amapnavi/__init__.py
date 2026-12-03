@@ -15,6 +15,8 @@
 
 ``lane``（车道线视频流服务）需要 OpenCV，是独立进程入口，因此**不在**本包
 ``__init__`` 中导入，请用 ``python -m ...amapnavi.lane`` 单独启动。
+``lane_stream``（同一相机流的 MJPEG 推流服务，默认 8889）同理，
+用 ``python -m ...amapnavi.lane_stream`` 单独启动，与 8888 的老服务并存。
 """
 
 from openpilot.selfdrive.carrot.amapnavi.amap_navi import AmapNaviServ
