@@ -19,6 +19,13 @@
   所以老 App 只改端口也能用。
 * 新增 ``/roadrgb.mjpg`` ``/roadgray.mjpg`` 两个推流地址。
 
+帧率协商
+========
+推流默认按启动参数 ``--fps``（8）编码；App 可以在推流地址上带 ``?fps=N`` 告诉
+本服务它要多少帧（N 限制在 1~``MAX_FPS``）。多个客户端时编码节拍取所有客户端里
+**最高**的帧率，慢客户端自己按请求的帧率取帧，不重复发旧帧；客户端全部断开后
+节拍退回默认帧率。这样 App 把「检测间隔」调大时，车机侧的 JPEG 编码量也跟着降。
+
 相机采集、NV12 处理、JPEG 编码全部复用 ``lane.py``（直接继承 ``LaneStreamServer``），
 本文件只做「帧缓存 -> 长连接推送」这一层，避免两份取流代码各写一套。
 
@@ -31,6 +38,7 @@ import socket
 import threading
 import time
 from http.server import ThreadingHTTPServer
+from urllib.parse import parse_qs
 
 from openpilot.selfdrive.carrot.amapnavi import lane
 
@@ -99,9 +107,12 @@ class LaneStreamService(lane.LaneStreamServer):
                      target_height=target_height, quality=quality)
     self.fps = max(1, min(MAX_FPS, int(fps)))
     self.period = 1.0 / self.fps
-    # 固定编码节拍：按推流帧率编码，不再按「请求数 × 2」自适应
-    # （推流时没有单帧请求，父类的自适应逻辑用不上）
+    # 编码节拍：没有客户端指定帧率时按 --fps 编码；有客户端时由 _apply_pacing()
+    # 改成「所有客户端里要求最高的帧率」，父类那套「请求数 × 2」的自适应在推流模式用不上
     self.req_frame_time = self.period
+    # 每个推流客户端期望的帧率（id -> fps），既决定编码节拍，也用于 /streams 展示
+    self.client_fps = {}
+    self.stream_seq = 0
     self.stream_clients = 0
     self.stream_lock = threading.Lock()
 
@@ -117,21 +128,45 @@ class LaneStreamService(lane.LaneStreamServer):
       jpeg = lane.blank_jpeg(self.target_width, self.target_height, self.quality, gray)
     return jpeg
 
-  def _try_enter_stream(self):
-    """原子地占一个推流名额；满了返回 False。"""
-    with self.stream_lock:
-      if self.stream_clients >= MAX_STREAM_CLIENTS:
-        return False
-      self.stream_clients += 1
-      return True
+  def _clamp_fps(self, fps):
+    """把客户端传进来的 fps 收进 [1, MAX_FPS]；无效值退回默认帧率。"""
+    try:
+      value = int(fps)
+    except (TypeError, ValueError):
+      return self.fps
+    return max(1, min(MAX_FPS, value))
 
-  def _exit_stream(self):
+  def _apply_pacing(self):
+    """编码节拍跟随要求最高的客户端；没有客户端时回到默认帧率。"""
     with self.stream_lock:
-      self.stream_clients = max(0, self.stream_clients - 1)
+      fps = max(self.client_fps.values()) if self.client_fps else self.fps
+    self.req_frame_time = 1.0 / fps
+    return fps
 
-  def stream_to(self, handler, gray):
+  def _enter_stream(self, fps):
+    """原子地占一个推流名额并登记期望帧率；满了返回 None。"""
+    with self.stream_lock:
+      if len(self.client_fps) >= MAX_STREAM_CLIENTS:
+        return None
+      cid = self.stream_seq
+      self.stream_seq += 1
+      self.client_fps[cid] = fps
+      self.stream_clients = len(self.client_fps)
+    self._apply_pacing()
+    return cid
+
+  def _exit_stream(self, cid):
+    with self.stream_lock:
+      self.client_fps.pop(cid, None)
+      self.stream_clients = len(self.client_fps)
+    self._apply_pacing()
+
+  def stream_to(self, handler, gray, fps=None):
     """把最新帧按 multipart/x-mixed-replace 持续写给客户端（阻塞直到断开）。"""
-    if not self._try_enter_stream():
+    fps = self._clamp_fps(fps)
+    period = 1.0 / fps
+    cid = self._enter_stream(fps)
+    if cid is None:
       handler.send_error(503, "too many stream clients")
       return
     try:
@@ -157,20 +192,24 @@ class LaneStreamService(lane.LaneStreamServer):
 
       head = f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\n".encode()
 
+      last_jpeg = None
       while True:
         started = time.monotonic()
         jpeg = self.snapshot_frame(gray)
-        if jpeg:
+        # 编码节拍由「要求最高的客户端」决定，请求帧率更低的客户端在这里只等新帧，
+        # 不把同一张 JPEG 重复发 N 次（否则带宽和 App 侧解码都白费）
+        if jpeg and jpeg is not last_jpeg:
           handler.wfile.write(
             head + f"Content-Length: {len(jpeg)}\r\n\r\n".encode() + jpeg + b"\r\n")
-        sleep_time = self.period - (time.monotonic() - started)
+          last_jpeg = jpeg
+        sleep_time = period - (time.monotonic() - started)
         if sleep_time > 0:
           time.sleep(sleep_time)
     except OSError:
       # BrokenPipe / ConnectionReset / socket.timeout：客户端走了，正常收尾
       pass
     finally:
-      self._exit_stream()
+      self._exit_stream(cid)
 
   def create_handler(self):
     base = super().create_handler()
@@ -190,10 +229,15 @@ class LaneStreamService(lane.LaneStreamServer):
           pass
 
       def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        path, _, query = self.path.partition("?")
 
         if path in ("/roadrgb.mjpg", "/roadgray.mjpg"):
-          service.stream_to(self, gray=(path == "/roadgray.mjpg"))
+          # App 用 ?fps=N 告诉车机它要多少帧（检测间隔换算而来），缺省用默认帧率
+          fps = None
+          params = parse_qs(query)
+          if params.get("fps"):
+            fps = params["fps"][0]
+          service.stream_to(self, gray=(path == "/roadgray.mjpg"), fps=fps)
           return
 
         if path == "/":
@@ -202,9 +246,11 @@ class LaneStreamService(lane.LaneStreamServer):
 
         if path == "/streams":
           with service.stream_lock:
-            clients = service.stream_clients
+            requested = sorted(service.client_fps.values())
+          encode_fps = 1.0 / service.req_frame_time if service.req_frame_time else 0.0
           self._send_text_bytes(
-            f"clients={clients} fps={service.fps}\n".encode(),
+            f"clients={len(requested)} encode_fps={encode_fps:.1f} "
+            f"default_fps={service.fps} requested={requested}\n".encode(),
             "text/plain; charset=utf-8")
           return
 
