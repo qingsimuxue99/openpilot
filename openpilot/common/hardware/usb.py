@@ -30,6 +30,7 @@ class _ChestnutProduct(str):
 CHESTNUT_USB_PRODUCT = _ChestnutProduct(f"custom {CHESTNUT_FW_VERSION}-CLEAN")
 USB_DEVICES_PATH = Path("/sys/bus/usb/devices")
 TYPEC_CC_ORIENTATION_PATH = Path("/sys/class/power_supply/usb/typec_cc_orientation")
+UDC_PATH = Path("/sys/class/udc")
 PRIMARY_USB_CONTROLLER = "a600000.ssusb"
 
 
@@ -61,6 +62,15 @@ def read_int(path: Path, base: int = 10) -> int:
 
 def cable_connected() -> bool:
   return read_int(TYPEC_CC_ORIENTATION_PATH) != 0
+
+
+def usb_host_connected() -> bool:
+  """Whether a USB host (PC with adb, CI UP) is on the USB-C port, also while it has suspended this device.
+  A chestnut is a USB device, so it cannot be on that port at the same time."""
+  try:
+    return any(read(p) not in (None, "not attached") for p in UDC_PATH.glob("*/state"))
+  except OSError:
+    return False
 
 
 def usb_devices() -> list[Path]:
