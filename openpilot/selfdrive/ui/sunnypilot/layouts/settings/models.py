@@ -158,8 +158,8 @@ class ModelsLayout(Widget):
 
     bundle = self.model_manager.selectedBundle if self.model_manager else None
     progresses = [model.artifact.downloadProgress for model in bundle.models if model.artifact.fileName] if bundle else []
-    if not progresses or bundle.status not in (custom.ModelManagerSP.DownloadStatus.downloading,
-                                               custom.ModelManagerSP.DownloadStatus.failed):
+    if bundle is None or not progresses or bundle.status not in (custom.ModelManagerSP.DownloadStatus.downloading,
+                                                                 custom.ModelManagerSP.DownloadStatus.failed):
       self.download_item.action_item.update(name="", segments=self._slot_segments())
       return
 
@@ -249,7 +249,11 @@ class ModelsLayout(Widget):
       return {"name": name, "downloading": True, "progress": progress, "status_text": tr("verifying")}
     if ds.downloading in statuses:
       speed = max((p.speed for p in progresses), default=0.0)
-      status_text = f"{speed / 1024 ** 2:.1f} MB/s" if speed > 0 else "--.- MB/s"
+      speed_text = f"{speed / 1024 ** 2:.1f} MB/s" if speed > 0 else "--.- MB/s"
+      if any(p.resuming for p in progresses):
+        status_text = tr("resuming...") + f"  {speed_text}"
+      else:
+        status_text = speed_text
       return {"name": name, "downloading": True, "progress": progress, "status_text": status_text}
     if statuses <= {ds.downloaded, ds.cached}:
       return {"name": name, "text_color": ON_COLOR, "icon": "icons/checkmark.png"}
@@ -257,7 +261,7 @@ class ModelsLayout(Widget):
     return {"name": name, "text_color": rl.GRAY, "icon": "icons/circled_slash.png", "icon_color": rl.WHITE}
 
   def _on_model_selected(self, result):
-    if result != DialogResult.CONFIRM:
+    if result != DialogResult.CONFIRM or self.model_dialog is None:
       self.model_dialog = None
       return
     selected_ref = self.model_dialog.selection_ref
@@ -309,13 +313,7 @@ class ModelsLayout(Widget):
     bundles = bundles_for_source(source)
     if not bundles:
       return []
-    folders_list = []
-    # only synthesize the Default row when the default model is not already listed
-    # in the catalog, otherwise the same model (e.g. CD210) would appear twice
-    from openpilot.sunnypilot.models.model_name import DEFAULT_BIG_MODEL_REF, DEFAULT_MODEL_REF
-    default_ref = DEFAULT_BIG_MODEL_REF if source == "chestnut" else DEFAULT_MODEL_REF
-    if not any(bundle.ref == default_ref for bundle in bundles):
-      folders_list.append(TreeFolder("", [TreeNode("Default", {'display_name': default_model_name(source)})]))
+    folders_list = [TreeFolder("", [TreeNode("Default", {'display_name': default_model_name(source)})])]
     folders_list.extend(self._get_folders(favorites, bundles))
     return folders_list
 
