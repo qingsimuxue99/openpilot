@@ -30,7 +30,7 @@ MIN_POINTS_TOTAL = 4000
 MIN_POINTS_TOTAL_QLOG = 600
 FIT_POINTS_TOTAL = 2000
 FIT_POINTS_TOTAL_QLOG = 600
-MIN_VEL = 15  # m/s
+MIN_VEL = 12  # m/s  [L1.5] 54 -> 43 km/h：原门槛使 65% 行驶时间完全不采样，右弯桶永远填不满
 FRICTION_FACTOR = 1.5  # ~85% of data coverage
 FACTOR_SANITY = 0.3
 FACTOR_SANITY_QLOG = 0.5
@@ -137,11 +137,11 @@ class TorqueEstimator(ParameterEstimator):
 
   @staticmethod
   def get_restore_key(CP, version):
-    a, b = None, None
-    if CP.lateralTuning.which() == 'torque':
-      a = CP.lateralTuning.torque.friction
-      b = CP.lateralTuning.torque.latAccelFactor
-    return (CP.carFingerprint, CP.lateralTuning.which(), a, b, version)
+    # [L1.5] 不再把 CP 里的 friction / latAccelFactor 计入恢复指纹。
+    # 学习点是「力矩 -> 横向加速度」的实测关系，与 CP 里的估算值无关；
+    # 旧实现下 CP 数值一旦随代码更新变化，全部学习值会被静默丢弃（无提示、无日志），
+    # 且 12 秒内就被新的小样本覆盖，表现为「学满 100% 后某天突然变回 50%」。
+    return (CP.carFingerprint, CP.lateralTuning.which(), version)
 
   def reset(self):
     self.resets += 1.0
