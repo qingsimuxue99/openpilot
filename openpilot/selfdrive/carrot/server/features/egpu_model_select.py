@@ -340,7 +340,19 @@ def _align_with_reviewed_catalog() -> None:
     # the picker polls this payload every second. Leave the newer pick alone.
     if big_model_catalog.preferences()['selected'] != key:
       return
-    if model_catalog.selected_sha() == sha or _active_sha() != sha:
+    # ★ fork 修复：用户在本页选的模型还在切换途中时，绝不覆盖。
+    #   本页的选择写在 models.json，而 ETCW / Fairy Tale 这类只存在于远程
+    #   catalog 的模型在 reviewed catalog 里没有 key（_reviewed_key 返回 None），
+    #   api_select 无法把这次选择镜像进 big_model_catalog，上面那条守卫因此失效；
+    #   页面每秒轮询都会把选择改回 reviewed 的模型（通常是已下载的 md-v3），
+    #   下载器随后读 models.json 看到的是旧模型 ⇒ 判定「已就位」⇒ 静默退出，
+    #   表现为「点下载没反应」、/tmp/big_model_update.log 为 0 字节。
+    current = model_catalog.selected_sha()
+    if current is not None and current != sha:
+      # 还在下载，或已下载但尚未重启（active 仍是旧模型）⇒ 属于切换途中，放手。
+      if _download_pending(current) or _active_sha() != current:
+        return
+    if current == sha or _active_sha() != sha:
       return
     model_catalog.select(sha)
   except Exception:
