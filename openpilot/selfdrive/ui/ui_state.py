@@ -72,7 +72,6 @@ class UIState:
         "customReservedRawData0",
         "customReservedRawData1",
         "chestnutGpuState",
-        "laneCenterState",
       ]
     )
 
@@ -245,15 +244,6 @@ class UIState:
       self._started_prev = self.started
 
   def update_params(self) -> None:
-    # 车道居中参数同步：params/d/ → carrot_state/
-    # ★ UI 进程常驻（不依赖点火），所以未点火时用户在 UI 改的值也能落进持久化副本，
-    #   不会出现「UI 改了，重启后又变回去」。
-    try:
-      from openpilot.selfdrive.controls.lib.lane_center_params_sync import sync_params_to_state
-      sync_params_to_state()
-    except Exception:
-      pass
-
     # For slower operations
     # Update longitudinal control state
     CP_bytes = self.params.get("CarParamsPersistent")
