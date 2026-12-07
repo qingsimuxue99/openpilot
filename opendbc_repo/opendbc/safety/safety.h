@@ -170,8 +170,11 @@ static void update_addr_timestamp(RxCheck addr_list[], int index) {
 
 static void update_counter(RxCheck addr_list[], int index, uint8_t counter) {
   if (index != -1) {
-    uint8_t expected_counter = (addr_list[index].status.last_counter + 1U) % (addr_list[index].msg[addr_list[index].status.index].max_counter + 1U);
-    uint8_t expected_counter2 = (addr_list[index].status.last_counter + 2U) % (addr_list[index].msg[addr_list[index].status.index].max_counter + 1U);
+    const CanMsgCheck *msg_check = &addr_list[index].msg[addr_list[index].status.index];
+    // 0 means 1, so every platform that does not set counter_step keeps the original +1/+2 behavior
+    const uint8_t step = (msg_check->counter_step != 0U) ? msg_check->counter_step : 1U;
+    const uint8_t expected_counter = (addr_list[index].status.last_counter + step) % (msg_check->max_counter + 1U);
+    const uint8_t expected_counter2 = (addr_list[index].status.last_counter + (2U * step)) % (msg_check->max_counter + 1U);
     addr_list[index].status.wrong_counters += (expected_counter == counter || expected_counter2 == counter) ? -1 : 1;
     addr_list[index].status.wrong_counters = CLAMP(addr_list[index].status.wrong_counters, 0, MAX_WRONG_COUNTERS);
     addr_list[index].status.last_counter = counter;

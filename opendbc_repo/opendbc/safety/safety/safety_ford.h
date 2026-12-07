@@ -372,6 +372,17 @@ static safety_config ford_init(uint16_t param) {
     {.msg = {{FORD_DesiredTorqBrk, 0, 8, .ignore_checksum = true, .ignore_counter = true, .frequency = 50U}, { 0 }, { 0 }}},
   };
 
+  // Edge Mk2's RCM increments the Yaw_Data_FD1 counter by 5 instead of 1.
+  // Identical to ford_rx_checks above except for .counter_step on the yaw message.
+  static RxCheck ford_rx_checks_yaw_counter_step_5[] = {
+    {.msg = {{FORD_BrakeSysFeatures, 0, 8, .max_counter = 15U, .quality_flag=true, .frequency = 50U}, { 0 }, { 0 }}},
+    {.msg = {{FORD_EngVehicleSpThrottle2, 0, 8, .ignore_checksum = true, .ignore_counter = true, .quality_flag=true, .frequency = 50U}, { 0 }, { 0 }}},
+    {.msg = {{FORD_Yaw_Data_FD1, 0, 8, .max_counter = 255U, .quality_flag=true, .frequency = 100U, .counter_step = 5U}, { 0 }, { 0 }}},
+    {.msg = {{FORD_EngBrakeData, 0, 8, .ignore_checksum = true, .ignore_counter = true, .frequency = 10U}, { 0 }, { 0 }}},
+    {.msg = {{FORD_EngVehicleSpThrottle, 0, 8, .ignore_checksum = true, .ignore_counter = true, .frequency = 100U}, { 0 }, { 0 }}},
+    {.msg = {{FORD_DesiredTorqBrk, 0, 8, .ignore_checksum = true, .ignore_counter = true, .frequency = 50U}, { 0 }, { 0 }}},
+  };
+
   #define FORD_COMMON_TX_MSGS       \
     {FORD_Steering_Data_FD1, 0, 8}, \
     {FORD_Steering_Data_FD1, 2, 8}, \
@@ -404,6 +415,9 @@ static safety_config ford_init(uint16_t param) {
   const uint16_t FORD_PARAM_CANFD = 2;
   ford_canfd = GET_FLAG(param, FORD_PARAM_CANFD);
 
+  const uint16_t FORD_PARAM_YAW_COUNTER_STEP_5 = 4;
+  const bool ford_yaw_counter_step_5 = GET_FLAG(param, FORD_PARAM_YAW_COUNTER_STEP_5);
+
   ford_longitudinal = false;
 
 #ifdef ALLOW_DEBUG
@@ -414,13 +428,24 @@ static safety_config ford_init(uint16_t param) {
   // Longitudinal is the default for CAN, and optional for CAN FD w/ ALLOW_DEBUG
   ford_longitudinal = !ford_canfd || ford_longitudinal;
 
+  // only the Edge Mk2 sets FORD_PARAM_YAW_COUNTER_STEP_5, so every other Ford platform is unaffected
   safety_config ret;
   if (ford_canfd) {
-    ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks, FORD_CANFD_LONG_TX_MSGS) : \
-                              BUILD_SAFETY_CFG(ford_rx_checks, FORD_CANFD_STOCK_TX_MSGS);
+    if (ford_yaw_counter_step_5) {
+      ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks_yaw_counter_step_5, FORD_CANFD_LONG_TX_MSGS) : \
+                                BUILD_SAFETY_CFG(ford_rx_checks_yaw_counter_step_5, FORD_CANFD_STOCK_TX_MSGS);
+    } else {
+      ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks, FORD_CANFD_LONG_TX_MSGS) : \
+                                BUILD_SAFETY_CFG(ford_rx_checks, FORD_CANFD_STOCK_TX_MSGS);
+    }
   } else {
-    ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks, FORD_LONG_TX_MSGS) : \
-                              BUILD_SAFETY_CFG(ford_rx_checks, FORD_STOCK_TX_MSGS);
+    if (ford_yaw_counter_step_5) {
+      ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks_yaw_counter_step_5, FORD_LONG_TX_MSGS) : \
+                                BUILD_SAFETY_CFG(ford_rx_checks_yaw_counter_step_5, FORD_STOCK_TX_MSGS);
+    } else {
+      ret = ford_longitudinal ? BUILD_SAFETY_CFG(ford_rx_checks, FORD_LONG_TX_MSGS) : \
+                                BUILD_SAFETY_CFG(ford_rx_checks, FORD_STOCK_TX_MSGS);
+    }
   }
   return ret;
 }

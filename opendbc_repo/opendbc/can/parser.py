@@ -44,6 +44,7 @@ class MessageState:
   timestamps: deque[int] = field(default_factory=lambda: deque(maxlen=500))
   counter: int = 0
   counter_fail: int = 0
+  counter_step: int = 1  # counter increment per message. 1 for most ECUs, 5 on some (e.g. Ford Edge Mk2)
   first_seen_nanos: int = 0
   last_warning_log_nanos: int = 0
 
@@ -103,7 +104,7 @@ class MessageState:
     return True
 
   def update_counter(self, cur_count: int, cnt_size: int) -> bool:
-    if ((self.counter + 1) & ((1 << cnt_size) - 1)) != cur_count:
+    if ((self.counter + self.counter_step) & ((1 << cnt_size) - 1)) != cur_count:
       self.counter_fail = min(self.counter_fail + 1, MAX_BAD_COUNTER)
     elif self.counter_fail > 0:
       self.counter_fail -= 1
@@ -136,10 +137,13 @@ class VLDict(dict):
 
 
 class CANParser:
-  def __init__(self, dbc_name: str, messages: list[tuple[str | int, int]], bus: int):
+  def __init__(self, dbc_name: str, messages: list[tuple[str | int, int]], bus: int,
+               counter_steps: dict[str | int, int] | None = None):
     self.dbc_name: str = dbc_name
     self.bus: int = bus
     self.dbc: DBC = DBC(dbc_name)
+    # per-message counter increment, keyed by message name or address. Absent => 1 (unchanged behavior)
+    self.counter_steps: dict[str | int, int] = dict(counter_steps or {})
 
     self.vl: dict[int | str, dict[str, float]] = VLDict(self)
     self.vl_all: dict[int | str, dict[str, list[float]]] = {}
@@ -193,6 +197,7 @@ class CANParser:
       signals=list(msg.sigs.values()),
       ignore_alive=freq is not None and math.isnan(freq),
       ignore_counter=ignore_counter,
+      counter_step=int(self.counter_steps.get(msg.name, self.counter_steps.get(msg.address, 1))),
     )
     state.first_seen_nanos = time.monotonic_ns()  # 등록시 즉시 타임스탬프 설정
     if freq is not None and freq > 0:
