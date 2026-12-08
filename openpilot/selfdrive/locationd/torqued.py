@@ -30,7 +30,7 @@ MIN_POINTS_TOTAL = 4000
 MIN_POINTS_TOTAL_QLOG = 600
 FIT_POINTS_TOTAL = 2000
 FIT_POINTS_TOTAL_QLOG = 600
-MIN_VEL = 12  # m/s  [L1.5] 54 -> 43 km/h：原门槛使 65% 行驶时间完全不采样，右弯桶永远填不满
+MIN_VEL = 15  # m/s
 FRICTION_FACTOR = 1.5  # ~85% of data coverage
 FACTOR_SANITY = 0.3
 FACTOR_SANITY_QLOG = 0.5
@@ -41,13 +41,6 @@ MIN_FILTER_DECAY = 50
 MAX_FILTER_DECAY = 250
 LAT_ACC_THRESHOLD = 1
 STEER_BUCKET_BOUNDS = [(-0.5, -0.3), (-0.3, -0.2), (-0.2, -0.1), (-0.1, 0), (0, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.5)]
-# [桶要求已回退] 2026-12-08 13:41 -------------------------------------------------
-# 放宽阈值后学习值首次真正生效：latAccelFactor 从出厂 3.169 向拟合值 2.299 收敛，
-# 扭矩增益被放大 17%（实测 2.703），收敛终点会到 +38%，实车表现为持续偏左
-# （车心偏移 +0.219m，为 12 个历史路由中最大；历史出厂值时均在 ±0.18m 内）。
-# 故恢复原始阈值，使 PointBuckets.is_valid() 恒假 => 不产出 Raw => 控制器用出厂标定。
-# 记录：本改动前学习值从未生效过，此前手感良好来自出厂值 3.169，而非学习结果。
-# 如需重新启用学习：须同时设 LateralTorqueCustom=0，并接受扭矩增益放大的副作用。
 MIN_BUCKET_POINTS = np.array([100, 300, 500, 500, 500, 500, 300, 100])
 MIN_ENGAGE_BUFFER = 2  # secs
 
