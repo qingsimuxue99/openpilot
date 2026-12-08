@@ -189,6 +189,8 @@ class CarrotPlanner:
     self._traffic_stop_model_lead_matcher = TrafficStopModelLeadMatcher()
     self.trafficStopModelLeadOffset = 0.0
     self.last_event_time = 0.0
+    self.vehicle_navi_junction_assist = False
+    self.vehicle_navi_junction_accel_limited = False
 
   def _params_update(self):
     self.frame += 1
@@ -232,6 +234,10 @@ class CarrotPlanner:
       self.autoNaviSpeedDecelRate = float(self.params.get_int("AutoNaviSpeedDecelRate")) * 0.01
       self.aChangeCostStarting = self.params.get_float("AChangeCostStarting")
       self.trafficStopDistanceAdjust = self.params.get_float("TrafficStopDistanceAdjust") / 100.
+      try:
+        self.vehicle_navi_junction_assist = bool(self.params.get_bool("VehicleNaviJunctionAssist"))
+      except (KeyError, AssertionError, TypeError, ValueError):
+        self.vehicle_navi_junction_assist = False
     elif self.params_count >= 100:
 
       self.params_count = 0
@@ -239,7 +245,21 @@ class CarrotPlanner:
   def get_carrot_accel(self, v_ego):
     cruiseMaxVals = [self.cruiseMaxVals0, self.cruiseMaxVals1, self.cruiseMaxVals2, self.cruiseMaxVals3, self.cruiseMaxVals4, self.cruiseMaxVals5, self.cruiseMaxVals6]
     factor = self.myHighModeFactor if self.myDrivingMode == DrivingMode.High else self.mySafeFactor
-    return np.interp(v_ego, A_CRUISE_MAX_BP_CARROT, cruiseMaxVals) * factor
+    accel = np.interp(v_ego, A_CRUISE_MAX_BP_CARROT, cruiseMaxVals) * factor
+    if self.vehicle_navi_junction_accel_limited:
+      accel = min(accel, 0.8)
+    return accel
+
+  def _update_vehicle_navi_junction_assist(self, sm, carstate):
+    # CarrotServ owns external-navigation priority. Raw carState intentionally
+    # retains stock observations even while external navigation is connected.
+    junction = get_carrot_man(sm)
+    jtype = int(getattr(junction, "vehicleNaviJunctionType", 0))
+    jdist = float(getattr(junction, "vehicleNaviJunctionDistance", -1.0))
+    self.vehicle_navi_junction_accel_limited = bool(
+      self.vehicle_navi_junction_assist and jtype in (1, 2) and 0.0 <= jdist <= 300.0 and
+      carstate.vEgo > 10.0 and not carstate.gasPressed
+    )
 
   def _get_base_t_follow(self, personality, v_ego):
     if personality == log.LongitudinalPersonality.moreRelaxed:
@@ -510,6 +530,7 @@ class CarrotPlanner:
     v_ego = carstate.vEgo
     a_ego = carstate.aEgo
     v_ego_kph = v_ego * CV.MS_TO_KPH
+    self._update_vehicle_navi_junction_assist(sm, carstate)
     v_ego_cluster = carstate.vEgoCluster
     v_ego_cluster_kph = v_ego_cluster * CV.MS_TO_KPH
 
@@ -533,6 +554,11 @@ class CarrotPlanner:
       self.myDrivingMode, self.myEcoModeFactor, self.mySafeModeFactor,
     )
 
+
+    # Red-light slow-roll hold: while a red stop rolls to the line below 3 m/s, a green/off frame does not end it.
+    # In a night drive log the model planned "go" 2 m before a red stop line and the car accelerated 1.4 -> 10 km/h.
+    # Once stopped (e2eStopped) a green starts the car as before.
+    stop_hold = self.xState == XState.e2eStop and v_ego < 3.0
 
     v_cruise_kph = self.cruise_eco_control(v_ego_cluster_kph, v_cruise_kph)
     v_cruise_kph, atc_active = self._update_carrot_man(sm, v_ego_kph, v_cruise_kph)
@@ -692,7 +718,7 @@ class CarrotPlanner:
       elif lead_in_stop_range:
         self.xState = XState.lead
       else:
-        if self.trafficState == TrafficState.green:
+        if self.trafficState == TrafficState.green and not stop_hold:
           self.add_signal_event(EventName.trafficSignGreen)
           self.xState = XState.e2eCruise
         else:
@@ -701,7 +727,13 @@ class CarrotPlanner:
           self.trafficStopAdjustRatio = np.interp(v_ego_kph, [0, 100], [1.0, 0.7])
           # 속도가 높을수록 먼 정지거리 추정값을 줄여 보정함.
           stop_dist = stop_model_x_rl * np.interp(stop_model_x_rl, [0, 50], [1.0, self.trafficStopAdjustRatio])
-          if stop_dist > 10.0:  # 10m 이상일 때만 실제 정지거리를 갱신함.
+          if stop_hold:
+            # A green/off frame carries the model's go plan (~140 m) into xStopFilter and _stop_x_rl for ~1 s. Track
+            # only frames that plan a stop, so the target dead-reckons through them and still converges on the line.
+            if self.actual_stop_distance > 10.0 and v[-1] < max(3.0, v[0] * 0.7):
+              hold_x = x[31] * np.interp(x[31], [0, 50], [1.0, self.trafficStopAdjustRatio])
+              self.actual_stop_distance += 0.1 * (hold_x - self.actual_stop_distance)
+          elif stop_dist > 10.0:  # 10m 이상일 때만 실제 정지거리를 갱신함.
             self.actual_stop_distance = stop_dist
           stop_model_x = 0
           self.fakeCruiseDistance = 0 if self.actual_stop_distance > 10.0 else 10.0
@@ -730,7 +762,9 @@ class CarrotPlanner:
       else:
         self.xState = XState.e2eCruise
 
-    if self.trafficState in [TrafficState.off, TrafficState.green] or self.xState not in [XState.e2eStop, XState.e2eStopped]:
+    # The slow-roll hold keeps its stop target through off/green frames.
+    if ((self.trafficState in [TrafficState.off, TrafficState.green] and not stop_hold)
+        or self.xState not in [XState.e2eStop, XState.e2eStopped]):
       stop_model_x = 1000.0
 
     if self.user_stop_distance >= 0 and not start_hold:

@@ -8,6 +8,7 @@ import json
 
 from openpilot.selfdrive.carrot.amapnavi.config import unified_params
 from openpilot.selfdrive.carrot.amapnavi.shared_state import BLINKER_NONE, f1, f2
+from openpilot.selfdrive.controls.lib.lc_exit import read_meta
 
 DISTANCE_FIELDS = ("lf_drel", "lb_drel", "rf_drel", "rb_drel",
                    "lf_xrel", "lb_xrel", "rf_xrel", "rb_xrel")
@@ -363,6 +364,8 @@ class NaviMessageBuilder:
     msg['l_edge_dist'] = round(meta.distanceToRoadEdgeLeft, 1)
     msg['r_edge_dist'] = round(meta.distanceToRoadEdgeRight, 1)
     msg['atc_state'] = meta.laneChangeState.raw
+    if hasattr(meta, 'laneChangeExitReason'):
+      msg['lc_exit_reason'], msg['lc_exit_seq'] = read_meta(meta)
     if hasattr(meta, 'laneWidth'):
       msg['lane_width'] = round(meta.laneWidth, 1)
 

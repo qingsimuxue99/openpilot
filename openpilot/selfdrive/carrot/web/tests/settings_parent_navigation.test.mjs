@@ -128,7 +128,7 @@ test("ATC add-on lives in the original mode selector's details", async () => {
   assert.equal(child.default, 0);
   assert.equal(child.control, "slider");
   assert.equal(child.min, 0);
-  assert.equal(child.max, 500);
+  assert.equal(child.max, 2000);
   assert.equal(child.unit, 50);
   assert.deepEqual(model.getItemEntriesForGroup("ATC").map((e) => e.item.name), [parent.name]);
   assert.deepEqual(model.getDetailEntries("ATC", parent.name).map((e) => e.item.name), [parent.name, child.name]);
@@ -168,7 +168,8 @@ test("geometry numeric entry and step buttons skip the unsupported gap in both d
 });
 
 test("geometry zero label shows vehicle default without a misleading percent suffix", () => {
-  const context = vm.createContext({ LANG: "ko", getDeclaredSettingOptionLabel: () => null, getSettingDisplayUnit: () => "%" });
+  const context = vm.createContext({ LANG: "ko", getDeclaredSettingOptionLabel: () => null,
+    getSettingUnits: () => ({ format: (value) => `${value}%` }) });
   vm.runInContext(functionSource(settings, "formatSettingDisplayValue"), context);
   const p = { name: "CenterToFrontRatio", zero_label: { ko: "0 · 차량 기본", en: "0 · Vehicle default" } };
   assert.equal(context.formatSettingDisplayValue(p, 0), "0 · 차량 기본");

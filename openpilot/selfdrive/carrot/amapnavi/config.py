@@ -132,11 +132,16 @@ class UnifiedParams:
         """
         return {
             "ShowDebugLog": 0,
+            "LogDebugData": 0,            # 1 = 把雷达原始量与判定结果写 /data/amapnavi_debug/（默认关，实测复盘时再开）
             "StockBlinkerCtrl": 0,
             "DynamicBlindRange": 0,
             "DynamicBlindDistance": 0,
+            # 静止（车速为 0）时是否保留激光盲区。
+            # 1 = 保留（默认）：停车/等灯时侧方来车照样报
+            # 0 = 屏蔽：静止时四角盲区一律清掉
+            "LidarKeepStandstillBlind": 1,
             "DisableBlindSpot": 0,
-            "EnableCruiseStateShow": 1,
+            "EnableCruiseStateShow": 0,
 
             # 盲区合并来源：选择哪些 amapnavi 盲区源并入 carState（位掩码之和）
             #   1 摄像头 / 2 激光侧方 / 4 激光前角 / 8 激光后角 / 16 车身 / 64 原车前雷达前侧
@@ -146,17 +151,18 @@ class UnifiedParams:
             #       不并入盲区(见 amap_navi.public_amap_navi 的说明)
             "XiaogeBlindSources": 95,
 
-            "LidarBsdDelayTime": 10,
-            "LidarFrontVDistTime": -50,
-            "LidarFrontVRelDistTime": 40,
-            "LidarBehindVDistTime": -100,
-            "LidarBehindVRelDistTime": 40,
+            "LidarBsdDelayTime": 5,           # x0.1s -> 0.5s
+            "LidarFrontVDistTime": -30,        # x0.1m -> 绝对距离 3.0m
+            "LidarFrontVRelDistTime": 30,      # x0.1s -> 3.0s
+            "LidarBehindVDistTime": -80,       # x0.1m -> 绝对距离 8.0m
+            "LidarBehindVRelDistTime": 30,     # x0.1s -> 3.0s
             "LaneLineDelayTime": 10,
 
-            # 风险评估（blindspot）：最小间距 4.0m / TTC 2.5s / 预测窗口 3.0s
-            "LidarMinClearance": 40,
-            "LidarTtcThreshold": 25,
-            "LidarRiskHorizon": 30,
+            # 风险评估阈值不在这里配：最小间距 4.0m、TTC 阈值 2.5s 固定写在
+            # protocol.BlindSpotPacketHandler 里。原来有 LidarMinClearance /
+            # LidarTtcThreshold / LidarRiskHorizon 三个参数，经核实都不影响结果
+            # ——前者被 LidarFrontVDistTime 的绝对值压过、中者被判据数学上完全
+            # 覆盖（horizon 4.0s > TTC 2.5s，永不先触发）、后者从未被读取。
 
             # 让行速度规划（decel_advisor）
             "BsdTimeHeadway": 12,      # x0.1s -> 1.2s
@@ -171,18 +177,40 @@ class UnifiedParams:
             "BsdCommitTime": 25,       # x0.1s -> 2.5s
 
             # 原车前雷达的「前侧盲区」(stock_front_blind)
+            # 横向筛选不在这里配：leadLeft/leadRight 由 controls/lib/side_leads.py
+            # 产出，那里已经用 dPath 限定 |dPath| ∈ [1.8, 3.5) m 并滤掉 dRel <= 5.0
+            # 的目标，本模块再判一遍是重复的。原 StockFrontLatMin/LatMax/
+            # LatLaneFactor 门槛比上游宽（直路上永不触发）、StockFrontDrelMin
+            # 更是不可能命中，四个一并移除。
             "StockFrontBlindEnable": 1,
-            "StockFrontLatMin": 12,       # x0.1m -> 1.2m（横向下限，小于此值算本车道）
-            "StockFrontLatMax": 50,       # x0.1m -> 5.0m（横向上限硬顶）
-            "StockFrontLatLaneFactor": 18, # x0.1 -> 1.8 倍车道宽（横向上限）
-            "StockFrontDrelMin": -200,    # x0.1m -> -20m（纵向窗口：身后）
             "StockFrontDrelMax": 800,     # x0.1m -> 80m（纵向窗口：前方）
-            "StockFrontTimeHeadway": 15,  # x0.1s -> 1.5s
+            "StockFrontTimeHeadway": 0,   # x0.1s -> 0s（0 = 不启用时距判据，只用绝对距离）
             "StockFrontMinClearance": 40, # x0.1m -> 4.0m
             "StockFrontTtc": 25,          # x0.1s -> 2.5s
             "StockFrontHorizon": 30,      # x0.1s -> 3.0s
             "StockFrontOnTime": 3,        # x0.1s -> 0.3s（置位延时）
             "StockFrontOffTime": 8,       # x0.1s -> 0.8s（清除延时）
+
+            # Carrot Web 导航搜索（carrot_server 直接读 nav_params.json）。
+            #   NavSearchProvider: auto / amap / baidu / mapbox
+            #   auto = 有高德 key 用高德，其次百度，最后 Mapbox
+            #   AmapWebKey 需要「Web服务」类型的 key；BaiduWebAk 是服务端 AK。
+            "NavSearchProvider": "auto",
+            "AmapWebKey": "",
+            "BaiduWebAk": "",
+
+            # navd 路线规划服务（navd 直接读 nav_params.json）。
+            #   NavRouteProvider: auto / amap / mapbox
+            #   auto = 有高德 Web 服务 key 用高德，否则 Mapbox
+            "NavRouteProvider": "auto",
+
+            # 下坡/跟停制动辅助（selfdrive/carrot/braking_assist.py 直接读本文件）。
+            #   BrakingAssistEnable: 0/1  整体开关；0 = 完全回到原车纵向，用于对比
+            #   GradeCompEnable:     0/1  只关坡度前馈，保留前车提前量与减速度放宽
+            #   GradeCompMax:        百分之一个 m/s^2；150 = 1.5（约 8.6° 下坡）
+            "BrakingAssistEnable": 0,
+            "GradeCompEnable": 0,
+            "GradeCompMax": 150,
         }
 
     def get_bool(self, key, default=False):

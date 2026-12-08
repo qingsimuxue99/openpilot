@@ -45,8 +45,10 @@ def create_static_cache_middleware(web_dir: str) -> Middleware:
   async def static_cache_middleware(request: web.Request, handler: Handler) -> web.StreamResponse:
     path = request.path
     is_static_method = request.method in ("GET", "HEAD")
-    is_static_request = is_static_method and any(
-      path.startswith(prefix) for prefix in IMMUTABLE_STATIC_PREFIXES
+    # HTML is included so a replaced page cannot linger in a heuristic cache when
+    # the user opens the .html path directly instead of the routed page URL.
+    is_static_request = is_static_method and (
+      any(path.startswith(prefix) for prefix in IMMUTABLE_STATIC_PREFIXES) or path.endswith(".html")
     )
     if is_static_request and path.endswith(_COMPRESS_EXTS):
       await asyncio.to_thread(_refresh_requested_gzip, web_dir, path)
@@ -60,6 +62,10 @@ def create_static_cache_middleware(web_dir: str) -> Middleware:
       )
       if has_current_version:
         response.headers.setdefault("Cache-Control", f"public, max-age={_ONE_YEAR}, immutable")
+      else:
+        # Unversioned or stale-fingerprint requests must revalidate. Without this
+        # a replaced JS/CSS file keeps serving from the browser's heuristic cache.
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
   return static_cache_middleware

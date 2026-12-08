@@ -7,7 +7,8 @@ from openpilot.system.hardware.hw import Paths
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.loggerd.config import get_available_bytes, get_available_percent
 from openpilot.system.loggerd.uploader import listdir_by_creation
-from openpilot.system.loggerd.xattr_cache import getxattr
+from openpilot.system.loggerd.xattr_cache import getxattr, cached_attribute_count
+from openpilot.system.memory_trace import FullGCTrace
 
 MIN_BYTES = 5 * 1024 * 1024 * 1024
 MIN_PERCENT = 30
@@ -140,7 +141,7 @@ def enforce_segment_cap() -> int:
   return removed
 
 
-def deleter_thread(exit_event: threading.Event):
+def deleter_thread(exit_event: threading.Event, trace: FullGCTrace | None = None):
   while not exit_event.is_set():
     # 常态维护：日志总量到 5G 就按数量上限清理（保留最新 100 段）
     enforce_segment_cap()
@@ -148,6 +149,9 @@ def deleter_thread(exit_event: threading.Event):
     out_of_bytes = get_available_bytes(default=MIN_BYTES + 1) < MIN_BYTES
     out_of_percent = get_available_percent(default=MIN_PERCENT + 1) < MIN_PERCENT
 
+    now = time.monotonic()
+    if trace is not None and trace.due(now):
+      trace.report(now, xattr_entries=cached_attribute_count(), under_threshold=out_of_percent or out_of_bytes)
     if out_of_percent or out_of_bytes:
       dirs = listdir_by_creation(Paths.log_root())
       preserved_dirs = get_preserved_segments(dirs)
@@ -174,7 +178,8 @@ def deleter_thread(exit_event: threading.Event):
 
 
 def main():
-  deleter_thread(threading.Event())
+  with FullGCTrace('deleter') as trace:
+    deleter_thread(threading.Event(), trace)
 
 
 if __name__ == "__main__":

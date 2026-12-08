@@ -16,6 +16,7 @@ from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.modeld.parse_model_outputs import Parser
 from openpilot.selfdrive.modeld.egpu_worker_progress import worker_snapshot
 from openpilot.selfdrive.modeld.egpu_output_recovery import MAX_HOLD_SECONDS
+from openpilot.selfdrive.navigation.nav_input_status import record as record_nav_inputs
 
 # fork: the generic runtime re-verifies its warp sampling boundary once real camera frames
 # flow. Measured on the C3 USB GPU that costs ~1.07s for an early frame against a ~50-100ms
@@ -142,6 +143,8 @@ class PrecompiledModelState:
     for name in ('nav_map', 'navigation'):
       if name in self.views:
         self.views[name][:] = inputs.get(name, 0)
+    # Recorded after the copy: these are the bytes the worker reads this frame.
+    record_nav_inputs(self.views, source='egpu', model=getattr(self, 'checkpoint', ''))
     self.views['tfm'][:] = transforms['img']
     self.views['big_tfm'][:] = transforms['big_img']
     try:

@@ -100,7 +100,8 @@ def xiaoge_blindspot_vision(result: XiaogeVisionResult | None, now_nanos: int) -
   )
 
 
-def apply_xiaoge_vision_result(CS: VisionState, result: XiaogeVisionResult | None, now_nanos: int) -> bool:
+def apply_xiaoge_vision_result(CS: VisionState, result: XiaogeVisionResult | None, now_nanos: int,
+                               *, merge_blindspot: bool = True) -> bool:
   if result is None:
     return False
 
@@ -113,9 +114,10 @@ def apply_xiaoge_vision_result(CS: VisionState, result: XiaogeVisionResult | Non
       CS.rightLaneLine = merge_xiaoge_lane_type(CS.rightLaneLine, result.right_lane)
       applied = True
 
-  left_vision, right_vision = xiaoge_blindspot_vision(result, now_nanos)
-  if left_vision or right_vision:
-    CS.leftBlindspot = bool(CS.leftBlindspot) or left_vision
-    CS.rightBlindspot = bool(CS.rightBlindspot) or right_vision
-    applied = True
+  if merge_blindspot:
+    left_vision, right_vision = xiaoge_blindspot_vision(result, now_nanos)
+    if left_vision or right_vision:
+      CS.leftBlindspot = bool(CS.leftBlindspot) or left_vision
+      CS.rightBlindspot = bool(CS.rightBlindspot) or right_vision
+      applied = True
   return applied

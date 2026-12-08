@@ -32,10 +32,12 @@ from openpilot.system.hardware import PC, TICI
 from openpilot.selfdrive.navd.helpers import Coordinate
 from openpilot.selfdrive.navigation.source import RouteSource, coordinates as route_coordinates
 from openpilot.common.constants import CV
+from openpilot.common.egpu_diagnostics import append_report
 
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
 from openpilot.selfdrive.carrot.curve_speed import VisionCurveSpeed, curve_speed
 from openpilot.selfdrive.carrot.carrot_navi_control import CarrotNaviControl, parse_carrot_navi_control
+from openpilot.selfdrive.carrot.carrot_navi_v2_route import resolve_nav_route
 from openpilot.selfdrive.carrot.server.services.web_settings import read_web_settings
 from openpilot.selfdrive.carrot.web_upload import (
   carrot_logs_web_target,
@@ -486,7 +488,7 @@ class CarrotMan:
 
 
   def _select_navigation_route(self, carrot_navi):
-    selected = self.route_source.select(self.carrot_serv._external_navigation_connected(), carrot_navi)
+    selected = self.route_source.select(self.carrot_serv._external_route_connected(), carrot_navi)
     if selected is not None:
       self.navi_points = [(c['longitude'], c['latitude']) for c in selected]
       self.navi_points_start_index = 0
@@ -498,7 +500,7 @@ class CarrotMan:
     elif time.monotonic() >= getattr(self, 'nav_route_next', 0.):
       self.nav_route_next = time.monotonic() + 2.
       # Late-starting/restarted model, maps and UI clients receive the current route.
-      self.send_routes([{'latitude': lat, 'longitude': lon} for lat, lon in self.route_source.selected[1]], selected=True)
+      self.send_routes(resolve_nav_route(self), selected=True)
 
   def carrot_navi_route(self):
 
@@ -787,7 +789,6 @@ class CarrotMan:
     try:
       subprocess.run("rm -f /data/media/tmux.log; tmux capture-pane -pq -S-1000 > /data/media/tmux.log", shell=True, capture_output=True, text=False, check=True)
       subprocess.run("/data/openpilot/openpilot/selfdrive/apilot.py", shell=True, capture_output=True, text=False)
-      from openpilot.common.egpu_diagnostics import append_report
       append_report('/data/media/tmux.log')
       return True
     except Exception as e:

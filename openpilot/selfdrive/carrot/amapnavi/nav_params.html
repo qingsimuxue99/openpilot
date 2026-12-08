@@ -26,27 +26,6 @@
             width: 100%;
         }
 
-        .header {
-            text-align: center;
-            margin-bottom: 15px;
-            padding: 12px;
-            background: #2d2d2d;
-            border-radius: 8px;
-            flex-shrink: 0;
-        }
-
-        .header h1 {
-            color: #4CAF50;
-            margin-bottom: 8px;
-            font-size: clamp(1.0rem, 4vw, 1.5rem);
-        }
-
-        .header p {
-            color: #ccc;
-            margin-bottom: 10px;
-            font-size: clamp(0.8rem, 3vw, 1rem);
-        }
-
         .search-container {
             margin-bottom: 15px;
             position: sticky;
@@ -162,6 +141,31 @@
             outline: none;
             border: none;
             box-shadow: none;
+        }
+
+        /* 可编辑文本（高德/百度 key）需要明显可见，否则跟背景一样看不出来 */
+        .param-text {
+            flex: 1;
+            min-width: 160px;
+            padding: 8px 10px;
+            border: none;
+            border-bottom: 2px solid #4CAF50;
+            border-radius: 4px 4px 0 0;
+            background: #262626;
+            color: #fff;
+            font-size: 14px;
+            text-align: left;
+            box-shadow: inset 0 -1px 0 rgba(76, 175, 80, 0.2);
+        }
+
+        .param-text::placeholder {
+            color: #777;
+        }
+
+        .param-text:focus {
+            border-bottom-color: #81C784;
+            background: #2f2f2f;
+            box-shadow: 0 2px 8px rgba(76, 175, 80, 0.28);
         }
 
         /* 数字输入框允许键盘直接输入，聚焦时给出可编辑提示 */
@@ -337,7 +341,10 @@
         }
 
         .expand-all {
-            text-align: right;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            align-items: center;
             margin-bottom: 10px;
             position: sticky;
             top: 45px;
@@ -346,14 +353,21 @@
             padding: 5px 0;
         }
 
+        /* <a> and <button> share this class: fix the box metrics explicitly so all
+           the toolbar entries render at exactly the same height (a button's UA
+           style otherwise uses a different font/line-height than an anchor). */
         .expand-btn {
+            display: inline-block;
             background: transparent;
             color: #4CAF50;
             border: 1px solid #4CAF50;
-            padding: 4px 8px;
+            padding: 3px 8px;
             border-radius: 4px;
             cursor: pointer;
+            font-family: inherit;
             font-size: 12px;
+            line-height: 18px;
+            vertical-align: middle;
             margin-left: 6px;
             /* Applied to <a class="expand-btn"> too: the carrot-web shortcut below
                is an anchor, which would otherwise inherit the default underline. */
@@ -431,37 +445,224 @@
             font-size: clamp(0.7rem, 2.5vw, 0.85rem);
             padding: 0 5px;
         }
+        /* 离线地图面板与参数分组共用 params-container 这一个组合框，不再各自套外框 */
+        .osm-panel {
+            margin-top: 15px;
+        }
+        .osm-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            background: #00695C;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+        }
+        /* OSM离线街道地图用单独底色，与上面的导航离线底图瓦片区分 */
+        #osm-panel > .osm-title { background: #4527A0; }
+
+        /* 备份弹窗：安卓 WebView 没有 DownloadListener 时，至少能复制 JSON 原文 */
+        .backup-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 200;
+            padding: 15px;
+        }
+        .backup-overlay.show { display: flex; align-items: center; justify-content: center; }
+        .backup-dialog {
+            width: 100%;
+            max-width: 700px;
+            background: #2d2d2d;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .backup-title { font-weight: bold; font-size: 16px; margin-bottom: 8px; }
+        .backup-hint { color: #aaa; font-size: 12px; line-height: 1.5; margin-bottom: 8px; }
+        .backup-text {
+            width: 100%;
+            height: 40vh;
+            box-sizing: border-box;
+            background: #1a1a1a;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 8px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .backup-actions { margin-top: 10px; }
+        .backup-actions > * { margin-right: 10px; margin-top: 6px; }
+        /* 与上面 .category-title 完全一致：同一个 ▶ 字形 + 旋转，避免大小不一 */
+        .osm-title::before {
+            content: '▶';
+            font-size: 12px;
+            margin-right: 8px;
+            transition: transform 0.3s;
+        }
+        .osm-panel:not(.collapsed) .osm-title::before { transform: rotate(90deg); }
+        /* 折叠时只留标题行；面板内的行/进度/提示都是直接子元素 */
+        .osm-panel.collapsed > *:not(.osm-title) { display: none; }
+        .osm-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            margin: 12px 0;
+        }
+        .osm-row > * { margin-right: 10px; }
+        .osm-label { color: #4CAF50; min-width: 100px; font-weight: bold; }
+        .osm-select {
+            flex: 1;
+            min-width: 160px;
+            padding: 8px;
+            border: 1px solid #555;
+            border-radius: 4px;
+            background: #262626;
+            color: white;
+            font-size: 13px;
+        }
+        .osm-btn {
+            padding: 9px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            color: white;
+            background: #00897B;
+        }
+        .osm-btn.danger { background: #c62828; }
+        .osm-btn:disabled { background: #555; cursor: default; }
+        .osm-progress {
+            height: 18px;
+            background: #1a1a1a;
+            border-radius: 9px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+        .osm-progress > div {
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, #00897B, #4CAF50);
+            transition: width .3s;
+        }
+        .osm-hint { color: #aaa; font-size: 12px; line-height: 1.5; }
+        .osm-tiles { color: #bbb; font-size: 12px; word-break: break-all; margin-top: 6px; }
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>⚙️ AMAPNAVI 参数设置</h1>
-            <p>根据参数下面的说明设置适合的值</p>
-        </div>
-
         <div class="search-container">
             <input type="text" class="search-input" id="search-input" placeholder="搜索参数名称或描述...">
         </div>
         <div class="expand-all">
+            <a class="expand-btn" href="/nav_search">🔍 导航搜索</a>
             <button class="expand-btn" onclick="exportConfig()">备份</button>
             <button class="expand-btn" onclick="pickConfigFile()">恢复</button>
             <input
                 type="file"
                 id="configFileInput"
                 accept=".json,application/json"
-                style="display:none"
+                style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;"
                 onchange="onConfigFileSelected(event)"
             >
             <button class="expand-btn" id="expand-all-btn">展开参数</button>
-            <button class="expand-btn" id="collapse-all-btn" style="display:none;">折叠所有参数</button>
+            <button class="expand-btn" id="collapse-all-btn" style="display:none;">折叠参数</button>
             <!-- Carrot web (port 7000) is served on the same device: the href is filled
                  in from location.hostname so it works whatever the device address is. -->
-            <a class="expand-btn" id="navCarrotWeb" href="#" title="打开 carrot 设置页">carrot 设置页</a>
+            <a class="expand-btn" id="navCarrotWeb" href="#" title="打开 Carrot 设置页">Carrot</a>
         </div>
 
         <div class="params-container" id="params-container">
+        <!-- 导航搜索设置 / 导航离线底图瓦片 / OSM离线街道地图：3 组统一置顶，
+             排在「公共参数设置」之前，并与后面的参数分组共用同一个组合框 -->
+        <div id="nav-search-mount"></div>
+
+        <div class="osm-panel collapsed" id="offline-panel">
+            <div class="osm-title" onclick="toggleNavPanel('offline-panel')">导航离线底图瓦片</div>
+            <div class="osm-row">
+                <span class="osm-label">预览底图</span>
+                <select class="osm-select" id="offline-provider" onchange="setOfflineProvider()">
+                    <option value="amap">高德静态图（在线）</option>
+                    <option value="mapbox">Mapbox 静态图（在线）</option>
+                    <option value="osm">OSM 离线瓦片（本地）</option>
+                </select>
+                <span id="offline-provider-hint" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">缓存情况</span>
+                <span id="offline-cache-size">读取中…</span>
+                <span id="offline-active" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">下载区域</span>
+                <select class="osm-select" id="offline-region" onchange="onOfflineRegionChange()"></select>
+                <span id="offline-region-hint" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">下载精度</span>
+                <select class="osm-select" id="offline-zoom" onchange="onOfflineRegionChange()">
+                    <option value="">自动（城市 / 省份 z15，全国 z12）</option>
+                    <option value="15">z15 最精细（含县乡道、小路）</option>
+                    <option value="14">z14 精细（约省一半空间）</option>
+                    <option value="13">z13 概览</option>
+                    <option value="12">z12 主干道</option>
+                </select>
+                <span id="offline-estimate" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">使用归档</span>
+                <select class="osm-select" id="offline-active-select" onchange="setOfflineActive()"></select>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">裁剪工具</span>
+                <span id="offline-cli" class="osm-hint">检测中…</span>
+                <button class="osm-btn" id="offline-cli-install" onclick="installOfflineCli()">安装裁剪工具</button>
+            </div>
+            <div class="osm-row">
+                <button class="osm-btn" id="offline-download" onclick="startOfflineDownload()">下载离线瓦片</button>
+                <button class="osm-btn danger" id="offline-delete" onclick="deleteOfflineArchive()">删除选中归档</button>
+            </div>
+            <div class="osm-progress"><div id="offline-progress-bar"></div></div>
+            <div class="osm-hint" id="offline-progress-text">空闲</div>
+            <div class="osm-tiles" id="offline-archives"></div>
+            <div class="osm-hint" style="margin-top:10px;">
+                城市按 z15 裁剪（约 8 MB/城），全国按 z12（约 1 GB）。下载完成后 mapsd 直接读本地归档，
+                导航渲染图和预览页选「OSM 离线瓦片」都不再需要联网。
+            </div>
         </div>
+
+        <div class="osm-panel collapsed" id="osm-panel">
+            <div class="osm-title" onclick="toggleNavPanel('osm-panel')">OSM离线街道地图</div>
+            <div class="osm-row">
+                <span class="osm-label">缓存情况</span>
+                <span id="osm-cache-size">读取中…</span>
+                <span id="osm-tile-count" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <span class="osm-label">选择区域</span>
+                <select class="osm-select" id="osm-region" onchange="onOsmRegionChange()"></select>
+                <span id="osm-region-tiles" class="osm-hint"></span>
+            </div>
+            <div class="osm-row">
+                <button class="osm-btn" id="osm-download" onclick="startOsmDownload()">下载地图数据</button>
+                <button class="osm-btn danger" id="osm-delete" onclick="clearOsmCache()">清空缓存</button>
+            </div>
+            <div class="osm-progress"><div id="osm-progress-bar"></div></div>
+            <div class="osm-hint" id="osm-progress-text">空闲</div>
+            <div class="osm-tiles" id="osm-tiles"></div>
+            <div class="osm-hint" style="margin-top:10px;">
+                数据源：sunnypilot mapd 的 OSM 路网分片（2°×2°，单个约 10–60 MB）。这是离线路网/限速数据，
+                <b>不是用于画底图的瓦片</b>，导航渲染图不会用它；已放开全国下载（约 576 个分片、数 GB），
+                空间不足时会自动停止。画底图请用上面的「导航离线底图瓦片」。
+            </div>
+        </div>
+
+        <div id="params-list"></div>
+        </div><!-- /params-container -->
 
         <div class="no-results" id="no-results">
             没有找到匹配的参数
@@ -479,24 +680,102 @@
         </div>
     </div>
 
+    <!-- 安卓 WebView 里下载可能被吞掉，用弹窗给出可复制的 JSON 原文作为兜底 -->
+    <div class="backup-overlay" id="backup-overlay" onclick="closeBackupDialog(event)">
+        <div class="backup-dialog">
+            <div class="backup-title">备份参数（JSON）</div>
+            <div class="backup-hint">
+                安卓 App 内若下载文件无反应，请点「复制内容」后自行粘贴保存；
+                App 已支持下载时可直接点「下载文件」。
+            </div>
+            <textarea class="backup-text" id="backup-text" readonly></textarea>
+            <div class="backup-actions">
+                <button class="expand-btn" id="backup-copy-btn" onclick="copyBackupText()">复制内容</button>
+                <button class="expand-btn" onclick="downloadBackupFile()">下载文件</button>
+                <button class="expand-btn" onclick="closeBackupDialog()">关闭</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // 使用ES5兼容的语法
         var paramConfig = {
-            "DisableBlindSpot": {
-                chineseName: "禁用原车盲区信号(0)",
+            "NavSearchProvider": {
+                chineseName: "目的地搜索服务",
+                defaultValue: "auto",
+                description: "Carrot Web 导航搜索使用的服务。auto：有高德 key 用高德，其次百度，最后 Mapbox",
+                uiType: "select",
+                options: [
+                    { value: "auto", text: "自动（高德 → 百度 → Mapbox）" },
+                    { value: "amap", text: "高德 AMap" },
+                    { value: "baidu", text: "百度 Baidu" },
+                    { value: "mapbox", text: "Mapbox" }
+                ],
+                category: "导航搜索配置"
+            },
+            "NavRouteProvider": {
+                chineseName: "路线规划服务",
+                defaultValue: "auto",
+                description: "navd 使用的路线规划服务。auto：有高德 key 用高德，否则 Mapbox。高德更贴合国内路况，但按调用次数限流（偏航重算最小间隔 10 秒）",
+                uiType: "select",
+                options: [
+                    { value: "auto", text: "自动（高德 → Mapbox）" },
+                    { value: "amap", text: "高德 AMap" },
+                    { value: "mapbox", text: "Mapbox" }
+                ],
+                category: "导航搜索配置"
+            },
+            "AmapWebKey": {
+                chineseName: "高德 Web 服务 Key",
+                defaultValue: "",
+                description: "高德开放平台申请，应用类型选「Web服务」。留空则不使用高德搜索",
+                uiType: "text",
+                placeholder: "在此粘贴高德 Web服务 Key",
+                category: "导航搜索配置"
+            },
+            "BaiduWebAk": {
+                chineseName: "百度地图 AK",
+                defaultValue: "",
+                description: "百度地图开放平台申请的服务端 AK。留空则不使用百度搜索",
+                uiType: "text",
+                placeholder: "在此粘贴百度服务端 AK",
+                category: "导航搜索配置"
+            },
+            "BrakingAssistEnable": {
+                chineseName: "制动加强总开关",
                 defaultValue: 0,
-                description: "0:不禁用,1:禁用",
+                description: "1:开启（静止/低速前车提前量 + 跟车减速度加大 + 坡度前馈 + 前馈）。0:全部关闭，减速完全回到原CP表现",
                 inputRange: [0, 1],
                 uiType: "select",
                 options: [
-                    { value: 0, text: "不禁用原车盲区" },
-                    { value: 1, text: "禁用原车盲区" }
+                    { value: 0, text: "关闭" },
+                    { value: 1, text: "开启" }
                 ],
-                category: "公共参数设置"
+                category: "制动加强"
+            },
+            "GradeCompEnable": {
+                chineseName: "坡度前馈补偿",
+                defaultValue: 0,
+                description: "下坡时按估计的 g·sinθ 把多出来的加速度补回去。关闭后仍保留前车提前量与减速度放宽",
+                inputRange: [0, 1],
+                uiType: "select",
+                options: [
+                    { value: 0, text: "关闭" },
+                    { value: 1, text: "开启" }
+                ],
+                category: "制动加强"
+            },
+            "GradeCompMax": {
+                chineseName: "坡度补偿限幅",
+                defaultValue: 150,
+                description: "坡度估计的最大补偿量，百分之一 m/s^2。150 = 1.5 m/s^2（约 8.6° 下坡），范围 10~300",
+                inputRange: [10, 300],
+                uiType: "number",
+                category: "制动加强"
             },
             "EnableCruiseStateShow": {
                 chineseName: "显示巡航小蓝灯(1)",
-                defaultValue: 1,
+                defaultValue: 0,
                 description: "0:不显示,1:显示",
                 inputRange: [0, 1],
                 uiType: "select",
@@ -517,7 +796,7 @@
                     { value: 1, text: "导航时动态调整盲区宽度" },
                     { value: 2, text: "动态调整盲区宽度" }
                 ],
-                category: "公共参数设置"
+                category: "盲区风险评估(激光)"
             },
             "DynamicBlindDistance": {
                 chineseName: "动态盲区距离",
@@ -530,52 +809,19 @@
                     { value: 1, text: "导航变道时动态盲区距离" },
                     { value: 2, text: "车速时距动态盲区距离" }
                 ],
-                category: "公共参数设置"
+                category: "盲区风险评估(激光)"
             },
-            "LidarBsdDelayTime": {
-                chineseName: "激光雷达侧面车道有车延时(x0.1s)",
-                defaultValue: 10,
-                description: "当激光雷达探测侧面车道有车信号消失后，经过延时的秒数后允许变道",
-                inputRange: [0, 100],
-                step: 1,
-                uiType: "number",
-                category: "公共参数设置"
-            },
-            "LidarFrontVDistTime": {
-                chineseName: "激光雷达侧前方有车允许变道绝对速度时距(x0.1s)",
-                defaultValue: -50,
-                description: "当与激光雷达侧前方车辆的距离大于'本车速度x时间'时允许变道，单位0.1秒;如果设置为负值，表示绝对距离(单位为0.1m)，如-100，表示绝对距离大于10米时允许变道",
-                inputRange: [-500, 50],
-                step: 1,
-                uiType: "number",
-                category: "公共参数设置"
-            },
-            "LidarFrontVRelDistTime": {
-                chineseName: "激光雷达侧前方有车允许变道相对速度时距(x0.1s)",
-                defaultValue: 40,
-                description: "当'本车相对于侧前方车辆的速度差x时间'小于两车距离时，允许变道，单位0.1秒",
-                inputRange: [0, 200],
-                step: 1,
-                uiType: "number",
-                category: "公共参数设置"
-            },
-            "LidarBehindVDistTime": {
-                chineseName: "激光雷达侧后方有车允许变道的绝对速度时距(x0.1s)",
-                defaultValue: -100,
-                description: "当与激光雷达侧后方车辆的距离大于'对方速度x时间'时允许变道，单位0.1秒;如果设置为负值，表示绝对距离(单位为0.1m)，如-100，表示绝对距离大于10米时允许变道",
-                inputRange: [-500, 50],
-                step: 1,
-                uiType: "number",
-                category: "公共参数设置"
-            },
-            "LidarBehindVRelDistTime": {
-                chineseName: "激光雷达侧后方有车允许变道的相对速度时距(x0.1s)",
-                defaultValue: 40,
-                description: "当'侧后方车辆的相对于本车的速度差x时间'小于两车距离时，允许变道，单位0.1秒",
-                inputRange: [0, 200],
-                step: 1,
-                uiType: "number",
-                category: "公共参数设置"
+            "LidarKeepStandstillBlind": {
+                chineseName: "静止时保留盲区",
+                defaultValue: 1,
+                description: "本车停住时是否仍然显示激光盲区；1=保留，0=静止时清掉",
+                inputRange: [0, 1],
+                uiType: "select",
+                options: [
+                    { value: 0, text: "静止时清掉盲区" },
+                    { value: 1, text: "静止时保留盲区" }
+                ],
+                category: "盲区风险评估(激光)"
             },
             "LaneLineDelayTime": {
                 chineseName: "实线阻止变道延时(x0.1s)",
@@ -607,33 +853,63 @@
                 uiType: "number",
                 category: "公共参数设置"
             },
+            "LogDebugData": {
+                chineseName: "记录实测数据",
+                defaultValue: 0,
+                description: "把前雷达/激光雷达的原始距离、相对速度和判定结果写进 /data/amapnavi_debug/，用于事后复盘；默认不记录，需要时填 1",
+                inputRange: [0, 1],
+                uiType: "select",
+                options: [
+                    { value: 0, text: "不记录" },
+                    { value: 1, text: "记录" }
+                ],
+                category: "公共参数设置"
+            },
 
-            "LidarMinClearance": {
-                chineseName: "侧向目标最小安全间距(x0.1m)",
-                defaultValue: 40,
-                description: "侧向目标与本车的最小纵向间距，低于该值判定为危险；速度时距算出的安全距离也不会小于这个值",
-                inputRange: [10, 150],
-                step: 5,
-                uiType: "number",
-                category: "盲区风险评估"
-            },
-            "LidarTtcThreshold": {
-                chineseName: "侧向目标危险TTC(x0.1s)",
-                defaultValue: 25,
-                description: "侧向目标正在接近时，碰撞时间(TTC)低于该值判定为危险；越大越保守",
-                inputRange: [10, 60],
+            "LidarBsdDelayTime": {
+                chineseName: "激光雷达侧面车道有车延时(x0.1s)",
+                defaultValue: 5,
+                description: "当激光雷达探测侧面车道有车信号消失后，经过延时的秒数后允许变道",
+                inputRange: [0, 100],
                 step: 1,
                 uiType: "number",
-                category: "盲区风险评估"
+                category: "盲区风险评估(激光)"
             },
-            "LidarRiskHorizon": {
-                chineseName: "侧向目标预测窗口(x0.1s)",
+            "LidarFrontVDistTime": {
+                chineseName: "激光雷达侧前方有车允许变道绝对速度时距(x0.1s)",
+                defaultValue: -30,
+                description: "当与激光雷达侧前方车辆的距离大于'本车速度x时间'时允许变道，单位0.1秒;如果设置为负值，表示绝对距离(单位为0.1m)，如-100，表示绝对距离大于10米时允许变道",
+                inputRange: [-500, 50],
+                step: 1,
+                uiType: "number",
+                category: "盲区风险评估(激光)"
+            },
+            "LidarFrontVRelDistTime": {
+                chineseName: "激光雷达侧前方有车允许变道相对速度时距(x0.1s)",
                 defaultValue: 30,
-                description: "预测侧向目标未来多少秒内的最近距离，应覆盖一次完整变道所需时间",
-                inputRange: [10, 80],
+                description: "当'本车相对于侧前方车辆的速度差x时间'小于两车距离时，允许变道，单位0.1秒",
+                inputRange: [0, 200],
                 step: 1,
                 uiType: "number",
-                category: "盲区风险评估"
+                category: "盲区风险评估(激光)"
+            },
+            "LidarBehindVDistTime": {
+                chineseName: "激光雷达侧后方有车允许变道的绝对速度时距(x0.1s)",
+                defaultValue: -80,
+                description: "当与激光雷达侧后方车辆的距离大于'对方速度x时间'时允许变道，单位0.1秒;如果设置为负值，表示绝对距离(单位为0.1m)，如-100，表示绝对距离大于10米时允许变道",
+                inputRange: [-500, 50],
+                step: 1,
+                uiType: "number",
+                category: "盲区风险评估(激光)"
+            },
+            "LidarBehindVRelDistTime": {
+                chineseName: "激光雷达侧后方有车允许变道的相对速度时距(x0.1s)",
+                defaultValue: 30,
+                description: "当'侧后方车辆的相对于本车的速度差x时间'小于两车距离时，允许变道，单位0.1秒",
+                inputRange: [0, 200],
+                step: 1,
+                uiType: "number",
+                category: "盲区风险评估(激光)"
             },
 
             "BsdTimeHeadway": {
@@ -643,7 +919,7 @@
                 inputRange: [5, 30],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdMinGap": {
                 chineseName: "变道所需绝对最小空档(x0.1m)",
@@ -652,7 +928,7 @@
                 inputRange: [30, 200],
                 step: 5,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdMergeMargin": {
                 chineseName: "变道额外余量(x0.1m)",
@@ -661,7 +937,7 @@
                 inputRange: [0, 100],
                 step: 5,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdRearDangerGap": {
                 chineseName: "后车贴太近禁止减速的距离(x0.1m)",
@@ -670,7 +946,7 @@
                 inputRange: [20, 150],
                 step: 5,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdSpeedMargin": {
                 chineseName: "与目标车的期望速度差(km/h)",
@@ -679,7 +955,7 @@
                 inputRange: [0, 20],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdMaxSpeedup": {
                 chineseName: "最大加速让行幅度(km/h)",
@@ -688,7 +964,7 @@
                 inputRange: [0, 30],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdMaxSlowdown": {
                 chineseName: "最大减速让行幅度(km/h)",
@@ -697,7 +973,7 @@
                 inputRange: [0, 40],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdAccelLimit": {
                 chineseName: "让行加速变化率(x0.1 km/h/s)",
@@ -706,7 +982,7 @@
                 inputRange: [3, 50],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdDecelLimit": {
                 chineseName: "让行减速变化率(x0.1 km/h/s)",
@@ -715,7 +991,7 @@
                 inputRange: [3, 60],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
             "BsdCommitTime": {
                 chineseName: "让行决策保持时间(x0.1s)",
@@ -724,9 +1000,21 @@
                 inputRange: [0, 80],
                 step: 1,
                 uiType: "number",
-                category: "盲区让行参数"
+                category: "盲区让行参数(激光)"
             },
 
+            "DisableBlindSpot": {
+                chineseName: "禁用原车盲区信号(0)",
+                defaultValue: 0,
+                description: "0:不禁用,1:禁用",
+                inputRange: [0, 1],
+                uiType: "select",
+                options: [
+                    { value: 0, text: "不禁用原车盲区" },
+                    { value: 1, text: "禁用原车盲区" }
+                ],
+                category: "原车雷达前侧盲区"
+            },
             "StockFrontBlindEnable": {
                 chineseName: "原车前侧盲区检测",
                 defaultValue: 1,
@@ -737,43 +1025,7 @@
                     { value: 0, text: "关闭" },
                     { value: 1, text: "启用" }
                 ],
-                category: "原车前侧盲区"
-            },
-            "StockFrontLatMin": {
-                chineseName: "横向下限(x0.1m)",
-                defaultValue: 12,
-                description: "横向偏移小于该值视为还在本车道（前车），不算前侧盲区；实际取该值与半个车道宽的较大者",
-                inputRange: [0, 30],
-                step: 1,
-                uiType: "number",
-                category: "原车前侧盲区"
-            },
-            "StockFrontLatMax": {
-                chineseName: "横向上限硬顶(x0.1m)",
-                defaultValue: 50,
-                description: "横向偏移的绝对上限，防止把远处车道的车算进来",
-                inputRange: [20, 100],
-                step: 1,
-                uiType: "number",
-                category: "原车前侧盲区"
-            },
-            "StockFrontLatLaneFactor": {
-                chineseName: "横向上限倍数(x0.1倍车道宽)",
-                defaultValue: 18,
-                description: "横向上限 = 该倍数 x 车道宽（1.8=只认相邻车道），与上面的硬顶取较小者",
-                inputRange: [10, 30],
-                step: 1,
-                uiType: "number",
-                category: "原车前侧盲区"
-            },
-            "StockFrontDrelMin": {
-                chineseName: "纵向窗口-身后(x0.1m)",
-                defaultValue: -200,
-                description: "负值表示在本车身后多少米以内才纳入判断（如 -200 = 身后20米）",
-                inputRange: [-500, 0],
-                step: 10,
-                uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontDrelMax": {
                 chineseName: "纵向窗口-前方(x0.1m)",
@@ -782,16 +1034,16 @@
                 inputRange: [100, 2000],
                 step: 50,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontTimeHeadway": {
                 chineseName: "安全时距(x0.1s)",
-                defaultValue: 15,
-                description: "安全纵向间距 = 本车速度 x 该时距，越大越保守",
-                inputRange: [5, 40],
+                defaultValue: 0,
+                description: "安全纵向间距 = 本车速度 x 该时距，越大越保守；设为 0 = 不启用时距，只用下面的「绝对最小间距」判定",
+                inputRange: [0, 40],
                 step: 1,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontMinClearance": {
                 chineseName: "绝对最小间距(x0.1m)",
@@ -800,25 +1052,25 @@
                 inputRange: [10, 150],
                 step: 5,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontTtc": {
                 chineseName: "危险TTC(x0.1s)",
                 defaultValue: 25,
-                description: "目标正在接近时，碰撞时间低于该值判定为危险（含后方快速追上来的目标）。只走 TTC 判据，与「预测窗口」无关。越大越保守",
+                description: "正在接近目标时，碰撞时间低于该值判定为危险；越大越保守",
                 inputRange: [10, 60],
                 step: 1,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontHorizon": {
                 chineseName: "预测窗口(x0.1s)",
                 defaultValue: 30,
-                description: "把目标的纵向相对位置按相对速度线性外推到该时长，取窗口内的最小间距作为间距判据；若期间会与目标并肩通过（相对位置变号），间距按 0 算。越大越早判定「会追上去/会擦身」，只影响间距判据，不影响「危险TTC」。默认 30=3.0s，建议覆盖一次完整变道（约3s）",
+                description: "把目标位置按相对速度外推到该时长，取窗口内的最小间距判定；越大越早发现接近",
                 inputRange: [10, 80],
                 step: 1,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontOnTime": {
                 chineseName: "置位延时(x0.1s)",
@@ -827,7 +1079,7 @@
                 inputRange: [0, 20],
                 step: 1,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "StockFrontOffTime": {
                 chineseName: "清除延时(x0.1s)",
@@ -836,7 +1088,7 @@
                 inputRange: [0, 50],
                 step: 1,
                 uiType: "number",
-                category: "原车前侧盲区"
+                category: "原车雷达前侧盲区"
             },
             "XiaogeBlindSources": {
                 chineseName: "盲区合并来源",
@@ -857,17 +1109,19 @@
 
         var categoryColors = {
             "公共参数设置": "#3F51B5",
-            "盲区风险评估": "#2196F3",
-            "盲区让行参数": "#FF5722",
+            "盲区风险评估(激光)": "#2196F3",
+            "盲区让行参数(激光)": "#FF5722",
             "高速公路参数": "#E91E63",
             "普通公路参数": "#9C27B0",
             "ATC参数": "#009688",
             "速度参数": "#FF9800",
-            "原车前侧盲区": "#00BCD4",
+            "原车雷达前侧盲区": "#00BCD4",
             "盲区合并来源": "#795548",
+            "制动辅助(下坡)": "#F44336",
         };
 
         var NavParamsData = {};
+        // 默认全部折叠，包括第一组参数
         var expandedCategories = {};
 
         function loadNavParams() {
@@ -916,7 +1170,8 @@
         }
 
         function renderParams() {
-            var container = document.getElementById('params-container');
+            // 只渲染参数列表，避免覆盖同一个组合框里的离线地图面板
+            var container = document.getElementById('params-list');
             var html = '';
 
             var categories = {};
@@ -1020,9 +1275,26 @@
 
             container.innerHTML = html;
 
+            // 「导航搜索配置」是动态生成的分组，挂到置顶区域，排在
+            // 导航离线底图瓦片 / OSM离线街道地图之前；清空重挂保证重复渲染不产生副本
+            var mount = document.getElementById('nav-search-mount');
+            mount.innerHTML = '';
+            var navTitle = container.querySelector('[data-category="导航搜索配置"]');
+            if (navTitle) {
+                var navContent = navTitle.nextElementSibling;
+                mount.appendChild(navTitle);
+                mount.appendChild(navContent);
+            }
+
             setupCategoryToggles();
             setupSearch();
             disableInputFields();
+        }
+
+        function escapeAttr(value) {
+            return String(value === undefined || value === null ? '' : value)
+                .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
 
         function generateInputField(key, config, value) {
@@ -1055,6 +1327,10 @@
                         mopt.text + '</label>';
                 }
                 return '<div class="param-multiselect" id="' + key + '">' + boxes + '</div>';
+            } else if (config.uiType === 'text') {
+                return '<input type="text" class="param-input param-text" id="' + key + '" autocomplete="off" spellcheck="false" ' +
+                       'placeholder="' + escapeAttr(config.placeholder || '点击这里输入') + '" ' +
+                       'value="' + escapeAttr(value) + '">';
             } else {
                 return '<input type="text" class="param-input" id="' + key + '" value="' + value + '" readonly>';
             }
@@ -1065,8 +1341,8 @@
             for (var i = 0; i < inputs.length; i++) {
                 var input = inputs[i];
 
-                // 数字输入框允许直接键盘输入（含粘贴/拖入），仅把非 number 的输入框设为只读
-                if (input.type === 'number') {
+                // 数字输入框和可编辑文本（如高德 key）允许直接键盘输入，仅把只读框锁住
+                if (input.type === 'number' || (input.type === 'text' && !input.readOnly)) {
                     continue;
                 }
 
@@ -1273,7 +1549,9 @@
                         var value;
 
                         if (paramConfig[key].uiType === 'select') {
-                            value = parseInt(element.value, 10);
+                            // 选项值可能是字符串（如搜索服务的 auto/amap），只有纯数字才转 int
+                            var rawValue = element.value;
+                            value = /^-?\d+$/.test(rawValue) ? parseInt(rawValue, 10) : rawValue;
                         } else if (paramConfig[key].uiType === 'number') {
                             value = parseFloat(element.value);
                             // 允许直接键盘输入后，用户可能清空字段，避免把 NaN 发给服务端
@@ -1452,12 +1730,61 @@
 
         // 备份/恢复只针对本页(config.py -> nav_params.json)管理的参数，
         // 不涉及 openpilot 系统参数。备份=下载 JSON 文件，恢复=选择 JSON 文件。
-        // 备份走服务端下载接口（带 Content-Disposition），
-        // iOS Safari 不支持 a[download] + Blob，用这个方式全平台通用。
+        // 备份走服务端下载接口（带 Content-Disposition），普通浏览器 / iOS Safari 通用。
+        // 安卓 App 的 WebView 默认没有 DownloadListener，直接导航到下载链接会没反应，
+        // 甚至把设置页替换成 JSON 文本；在 WebView 里改用弹窗 + 复制兜底。
         function exportConfig() {
+            var ua = navigator.userAgent || '';
+            var inWebView = /Android/i.test(ua) && (/;\s*wv\b/i.test(ua) || /Version\/4\.0/i.test(ua));
+            if (inWebView) {
+                openBackupDialog();
+                return;
+            }
             showStatus("正在备份参数...", "tip");
             window.location.href = "/nav_params_download";
             showStatus("备份文件已开始下载", "success");
+        }
+
+        function openBackupDialog() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/nav_params_data', true);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4) return;
+                if (xhr.status !== 200 || !xhr.responseText) {
+                    showStatus('读取配置失败(' + xhr.status + ')，请重试', 'error');
+                    return;
+                }
+                var text = xhr.responseText;
+                try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {}
+                var area = document.getElementById('backup-text');
+                area.value = text;
+                document.getElementById('backup-overlay').classList.add('show');
+                area.focus();
+                area.select();
+            };
+            xhr.send();
+        }
+
+        function closeBackupDialog(event) {
+            if (event && event.target && event.target.id !== 'backup-overlay') return;
+            document.getElementById('backup-overlay').classList.remove('show');
+        }
+
+        function copyBackupText() {
+            var area = document.getElementById('backup-text');
+            var btn = document.getElementById('backup-copy-btn');
+            area.focus();
+            area.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            btn.textContent = ok ? '已复制' : '请长按文本框复制';
+            setTimeout(function () { btn.textContent = '复制内容'; }, 2000);
+        }
+
+        function downloadBackupFile() {
+            // App 端加了 DownloadListener 后会真正保存成文件；旧版 APK 仍可能无效，
+            // 此时用「复制内容」兜底。
+            window.location.href = "/nav_params_download";
         }
 
         function pickConfigFile() {
@@ -1524,6 +1851,429 @@
             xhr.send(JSON.stringify(data));
         }
 
+        // ── OSM 离线地图缓存 ──────────────────────────────────────────
+        var osmRegions = [];
+        var osmMaxTiles = 12;
+        var osmTimer = null;
+
+        function fmtOsmBytes(value) {
+            var n = Number(value) || 0;
+            if (n < 1024) return n + ' B';
+            if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+            if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+            return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+        }
+
+        function osmRequest(path, payload, callback) {
+            var xhr = new XMLHttpRequest();
+            xhr.open(payload ? 'POST' : 'GET', path, true);
+            if (payload) xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4) return;
+                var data = {};
+                try { data = JSON.parse(xhr.responseText); } catch (e) {}
+                callback(xhr.status, data);
+            };
+            xhr.send(payload ? JSON.stringify(payload) : null);
+        }
+
+        // 下拉框记住上次选择：区域、下载精度刷新后都不再跳回默认项
+        var SELECT_STATE_KEY = 'nav_params.selects';
+
+        function readSelectState() {
+            try {
+                var raw = localStorage.getItem(SELECT_STATE_KEY);
+                return raw ? (JSON.parse(raw) || {}) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveSelectChoice(id, value) {
+            if (value === undefined || value === null) return;
+            var state = readSelectState();
+            state[id] = value;
+            try { localStorage.setItem(SELECT_STATE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        // 上次选的项可能已经不存在（例如列表调整过），这时保留默认项
+        function restoreSelectChoice(id) {
+            var select = document.getElementById(id);
+            if (!select) return false;
+            var saved = readSelectState()[id];
+            if (saved === undefined || saved === null) return false;
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === saved) {
+                    select.value = saved;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function loadOsmRegions() {
+            osmRequest('/nav_search/api/osm/regions', null, function (status, data) {
+                var select = document.getElementById('osm-region');
+                if (!select) return;
+                osmRegions = data.regions || [];
+                var html = '';
+                var group = '';
+                for (var i = 0; i < osmRegions.length; i++) {
+                    var r = osmRegions[i];
+                    var label = r.kind === 'city' ? '城市' : '国家 / 地区';
+                    if (label !== group) {
+                        if (group) html += '</optgroup>';
+                        html += '<optgroup label="' + label + '">';
+                        group = label;
+                    }
+                    html += '<option value="' + r.key + '">' + r.name + '（' + r.tiles + ' 个分片）</option>';
+                }
+                if (group) html += '</optgroup>';
+                select.innerHTML = html;
+                restoreSelectChoice('osm-region');
+                onOsmRegionChange();
+            });
+        }
+
+        function onOsmRegionChange() {
+            var select = document.getElementById('osm-region');
+            var hint = document.getElementById('osm-region-tiles');
+            if (select) saveSelectChoice('osm-region', select.value);
+            var found = null;
+            for (var i = 0; i < osmRegions.length; i++) {
+                if (osmRegions[i].key === select.value) { found = osmRegions[i]; break; }
+            }
+            if (!found) { hint.textContent = ''; return; }
+            hint.textContent = found.tiles > osmMaxTiles
+                ? '这个区域需要 ' + found.tiles + ' 个分片，超出单次上限'
+                : (found.tiles > 20
+                    ? '全国/大区约 ' + found.tiles + ' 个分片、数 GB，下载时间较长'
+                    : '将下载 ' + found.tiles + ' 个分片');
+        }
+
+        function refreshOsmStatus() {
+            osmRequest('/nav_search/api/osm/status', null, function (status, data) {
+                var p = data.progress || {};
+                if (data.max_tiles) osmMaxTiles = data.max_tiles;
+                document.getElementById('osm-cache-size').textContent = fmtOsmBytes(data.cache_bytes);
+                document.getElementById('osm-tile-count').textContent = (data.tiles || []).length + ' 个分片';
+                var total = Number(p.total_files) || 0;
+                var done = Number(p.downloaded_files) || 0;
+                var pct = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+                if (p.state === 'done') pct = 100;
+                document.getElementById('osm-progress-bar').style.width = pct + '%';
+                document.getElementById('osm-progress-text').textContent = p.state === 'running'
+                    ? '下载中 ' + pct + '%（' + done + '/' + total + '）· ' + (p.current || '') + ' · ' + fmtOsmBytes(p.bytes)
+                    : (p.message || (total ? '上次下载 ' + done + '/' + total : '空闲'));
+                var cached = [];
+                for (var i = 0; i < (data.tiles || []).length; i++) {
+                    var t = data.tiles[i];
+                    cached.push(t.key + ' (' + fmtOsmBytes(t.bytes) +
+                        (t.regions && t.regions.length ? ' · ' + t.regions.join('/') : '') + ')');
+                }
+                document.getElementById('osm-tiles').textContent = cached.length ? '已缓存：' + cached.join('，') : '';
+                var running = p.state === 'running';
+                document.getElementById('osm-download').disabled = running;
+                document.getElementById('osm-delete').disabled = running;
+                if (osmTimer) clearTimeout(osmTimer);
+                osmTimer = setTimeout(refreshOsmStatus, running ? 1500 : 10000);
+            });
+        }
+
+        function startOsmDownload() {
+            var select = document.getElementById('osm-region');
+            if (!select || !select.value) return;
+            document.getElementById('osm-download').disabled = true;
+            osmRequest('/nav_search/api/osm/download', {region: select.value}, function (status, data) {
+                if (status !== 200) {
+                    showStatus('下载启动失败: ' + (data.error || status), 'error');
+                    document.getElementById('osm-download').disabled = false;
+                } else {
+                    showStatus('已开始下载 OSM 地图数据', 'tip');
+                }
+                refreshOsmStatus();
+            });
+        }
+
+        function clearOsmCache() {
+            if (!window.confirm('确定删除设备上全部 OSM 离线地图缓存吗？')) return;
+            osmRequest('/nav_search/api/osm/delete', {}, function (status, data) {
+                if (status !== 200) showStatus('清空失败: ' + (data.error || status), 'error');
+                else showStatus('OSM 缓存已清空', 'success');
+                refreshOsmStatus();
+            });
+        }
+
+        // ── 离线底图瓦片（Protomaps PMTiles） ────────────────────────
+        var offlineRegions = [];
+        var offlineTimer = null;
+        var offlineActiveName = '';
+        var offlinePendingDownload = null;
+        var offlineLastProgressState = '';
+        var offlineLastCliState = '';
+        var offlineAutoInstallKey = 'nav_params.cli_auto_install_at';
+
+        function loadOfflineRegions() {
+            osmRequest('/nav_search/api/offline/regions', null, function (status, data) {
+                var select = document.getElementById('offline-region');
+                if (!select) return;
+                offlineRegions = data.regions || [];
+                var html = '', group = '';
+                for (var i = 0; i < offlineRegions.length; i++) {
+                    var r = offlineRegions[i];
+                    var label = r.kind === 'city' ? '城市（z15 精细）'
+                              : (r.kind === 'province' ? '省份（z15 精细，整省）'
+                              : (r.kind === 'national' ? '全国' : '国家 / 地区'));
+                    if (label !== group) {
+                        if (group) html += '</optgroup>';
+                        html += '<optgroup label="' + label + '">';
+                        group = label;
+                    }
+                    var note = r.est_bytes ? '约 ' + fmtOsmBytes(r.est_bytes)
+                             : (r.kind === 'national' ? '约 1 GB' : r.tiles + ' 分片');
+                    html += '<option value="' + r.key + '">' + r.name + '（' + note + '）</option>';
+                }
+                if (group) html += '</optgroup>';
+                select.innerHTML = html;
+                restoreSelectChoice('offline-region');
+                onOfflineRegionChange();
+            });
+        }
+
+        function currentOfflineEstimate() {
+            var select = document.getElementById('offline-region');
+            var zoomSel = document.getElementById('offline-zoom');
+            if (!select) return null;
+            var region = null;
+            for (var i = 0; i < offlineRegions.length; i++) {
+                if (offlineRegions[i].key === select.value) { region = offlineRegions[i]; break; }
+            }
+            if (!region) return null;
+            var manual = zoomSel && zoomSel.value && select.value !== 'nationwide';
+            var zoom = manual ? parseInt(zoomSel.value, 10) : region.zoom;
+            // 每升一级瓦片数 ×4，但低层级单片更小，实测总体积约 ×2
+            var bytes = (region.est_bytes || 0) * (manual ? Math.pow(2, zoom - region.zoom) : 1);
+            return {region: region, zoom: zoom, bytes: bytes};
+        }
+
+        function onOfflineRegionChange() {
+            var select = document.getElementById('offline-region');
+            var hint = document.getElementById('offline-region-hint');
+            var est = document.getElementById('offline-estimate');
+            var zoomSel = document.getElementById('offline-zoom');
+            if (select) saveSelectChoice('offline-region', select.value);
+            if (zoomSel) saveSelectChoice('offline-zoom', zoomSel.value);
+            var cur = currentOfflineEstimate();
+            if (!cur) { hint.textContent = ''; if (est) est.textContent = ''; return; }
+            if (select.value === 'nationwide') {
+                hint.textContent = '全国 z12，约 1 GB，需数分钟';
+                if (est) est.textContent = '精度固定 z12';
+                return;
+            }
+            var b = cur.region.bbox;
+            hint.textContent = '覆盖 ' + b[0] + ',' + b[1] + ' ~ ' + b[2] + ',' + b[3];
+            if (est) est.textContent = 'z' + cur.zoom + '，预计约 ' + fmtOsmBytes(cur.bytes);
+        }
+
+        function refreshOfflineStatus() {
+            osmRequest('/nav_search/api/offline/status', null, function (status, data) {
+                var p = data.progress || {};
+                var archives = data.archives || [];
+                offlineActiveName = data.active || '';
+                document.getElementById('offline-provider').value = data.provider || 'amap';
+                document.getElementById('offline-provider-hint').textContent = data.provider === 'osm'
+                    ? (archives.length ? '导航渲染图将使用本地归档' : '尚未下载归档，暂时回退在线')
+                    : (data.provider === 'mapbox' ? 'Mapbox 静态图（需 key）' : '高德静态图（需 key）');
+                document.getElementById('offline-cache-size').textContent = fmtOsmBytes(data.total_bytes);
+                document.getElementById('offline-active').textContent = archives.length + ' 个归档'
+                    + (offlineActiveName ? ' · 当前 ' + offlineActiveName : '');
+                var pct = Number(p.percent) || 0;
+                document.getElementById('offline-progress-bar').style.width = pct + '%';
+                document.getElementById('offline-progress-text').textContent = p.state === 'running'
+                    ? '下载中 ' + pct + '% · ' + fmtOsmBytes(p.bytes)
+                        + (p.total_bytes ? ' / ' + fmtOsmBytes(p.total_bytes) : '') + ' · ' + (p.message || '')
+                    : (p.message || '空闲');
+                var list = [], options = '';
+                for (var i = 0; i < archives.length; i++) {
+                    var a = archives[i];
+                    list.push(a.name + ' (' + fmtOsmBytes(a.bytes) + ')');
+                    options += '<option value="' + a.name + '">' + a.name + ' (' + fmtOsmBytes(a.bytes) + ')</option>';
+                }
+                document.getElementById('offline-active-select').innerHTML = options;
+                if (offlineActiveName) { document.getElementById('offline-active-select').value = offlineActiveName; }
+                document.getElementById('offline-archives').textContent = list.length ? '已下载：' + list.join('，') : '';
+                var running = p.state === 'running';
+                document.getElementById('offline-download').disabled = running || !data.cli_ready;
+                document.getElementById('offline-delete').disabled = running || !archives.length;
+                var cli = data.cli_progress || {};
+                var cliInstalling = cli.state === 'running';
+                var cliPct = Number(cli.percent) || 0;
+                document.getElementById('offline-cli').textContent = data.cli_ready
+                    ? '已就绪（' + (data.cli_arch || '') + '）'
+                    : (cliInstalling
+                        ? '安装中 ' + cliPct + '% · ' + (cli.message || '')
+                        : (!data.cli_supported
+                            ? '当前平台（' + (data.cli_arch || '未知') + '）不支持自动安装'
+                            : (cli.state === 'error' ? '安装失败: ' + (cli.message || '') : '未安装')));
+                document.getElementById('offline-cli-install').disabled =
+                    data.cli_ready || cliInstalling || !data.cli_supported;
+                if (p.state === 'error' && offlineLastProgressState !== 'error') {
+                    showStatus('下载失败: ' + (p.message || ''), 'error');
+                }
+                offlineLastProgressState = p.state;
+                if (cli.state === 'error' && offlineLastCliState !== 'error') {
+                    showStatus('裁剪工具安装失败: ' + (cli.message || ''), 'error');
+                }
+                offlineLastCliState = cli.state;
+                // 裁剪工具缺就自动补装：失败后 10 分钟内不重复点，避免弱网下刷屏
+                if (!data.cli_ready && data.cli_supported && cli.state !== 'running') {
+                    var lastAuto = 0;
+                    try { lastAuto = Number(localStorage.getItem(offlineAutoInstallKey) || 0); } catch (e) {}
+                    if (Date.now() - lastAuto > 10 * 60 * 1000) {
+                        try { localStorage.setItem(offlineAutoInstallKey, Date.now()); } catch (e) {}
+                        osmRequest('/nav_search/api/offline/install', {}, function () { refreshOfflineStatus(); });
+                    }
+                }
+                // 用户点下载时工具还没装好：装好后自动续上那一次请求
+                if (data.cli_ready && offlinePendingDownload) {
+                    var pending = offlinePendingDownload;
+                    offlinePendingDownload = null;
+                    setTimeout(function () { postOfflineDownload(pending); }, 200);
+                }
+                if (offlineTimer) clearTimeout(offlineTimer);
+                offlineTimer = setTimeout(refreshOfflineStatus,
+                                          (running || cliInstalling) ? 1500 : 10000);
+            });
+        }
+
+        function installOfflineCli() {
+            try { localStorage.setItem(offlineAutoInstallKey, Date.now()); } catch (e) {}
+            document.getElementById('offline-cli-install').disabled = true;
+            osmRequest('/nav_search/api/offline/install', {}, function (status, data) {
+                if (status !== 200) {
+                    showStatus('安装失败: ' + (data.error || status), 'error');
+                    document.getElementById('offline-cli-install').disabled = false;
+                } else {
+                    showStatus('已开始安装裁剪工具', 'tip');
+                }
+                refreshOfflineStatus();
+            });
+        }
+
+        function setOfflineProvider() {
+            var select = document.getElementById('offline-provider');
+            osmRequest('/nav_search/api/offline/provider', {provider: select.value}, function (status, data) {
+                if (status !== 200) showStatus('切换底图失败: ' + (data.error || status), 'error');
+                else showStatus('预览底图已切换', 'success');
+                refreshOfflineStatus();
+            });
+        }
+
+        function startOfflineDownload() {
+            var select = document.getElementById('offline-region');
+            if (!select || !select.value) return;
+            var cur = currentOfflineEstimate();
+            if (select.value === 'nationwide'
+                && !window.confirm('全国底图约 1 GB，下载可能需要数分钟，确认开始？')) return;
+            if (cur && select.value !== 'nationwide' && cur.bytes > 500 * 1024 * 1024
+                && !window.confirm('预计需要约 ' + fmtOsmBytes(cur.bytes) + '，确认下载？')) return;
+            var payload = {region: select.value};
+            var zoomSel = document.getElementById('offline-zoom');
+            if (zoomSel && zoomSel.value && select.value !== 'nationwide') {
+                payload.zoom = parseInt(zoomSel.value, 10);
+            }
+            offlinePendingDownload = payload;
+            postOfflineDownload(payload);
+        }
+
+        function postOfflineDownload(payload) {
+            document.getElementById('offline-download').disabled = true;
+            osmRequest('/nav_search/api/offline/download', payload, function (status, data) {
+                if (status !== 200) {
+                    offlinePendingDownload = null;
+                    showStatus('下载启动失败: ' + (data.error || status), 'error');
+                    document.getElementById('offline-download').disabled = false;
+                } else if (data.installing_cli) {
+                    showStatus('正在自动安装裁剪工具，完成后开始下载', 'tip');
+                } else {
+                    offlinePendingDownload = null;
+                    showStatus('已开始下载离线瓦片', 'tip');
+                }
+                refreshOfflineStatus();
+            });
+        }
+
+        function setOfflineActive() {
+            var select = document.getElementById('offline-active-select');
+            if (!select.value) return;
+            osmRequest('/nav_search/api/offline/active', {name: select.value}, function (status, data) {
+                if (status !== 200) showStatus('切换归档失败: ' + (data.error || status), 'error');
+                else showStatus('已切换离线归档', 'success');
+                refreshOfflineStatus();
+            });
+        }
+
+        function deleteOfflineArchive() {
+            if (!offlineActiveName) return;
+            if (!window.confirm('确定删除归档 ' + offlineActiveName + ' 吗？')) return;
+            osmRequest('/nav_search/api/offline/delete', {name: offlineActiveName}, function (status, data) {
+                if (status !== 200) showStatus('删除失败: ' + (data.error || status), 'error');
+                else showStatus('归档已删除', 'success');
+                refreshOfflineStatus();
+            });
+        }
+
+        function initOfflinePanel() {
+            // 精度是静态选项，先恢复再拉区域，估算提示才会用上记忆值
+            restoreSelectChoice('offline-zoom');
+            loadOfflineRegions();
+            refreshOfflineStatus();
+        }
+
+        // ── 面板折叠：默认收起，用户展开过就记住（localStorage）──────────
+        var NAV_PANEL_KEY = 'nav_params.nav_panels';
+        var NAV_PANELS = ['osm-panel', 'offline-panel'];
+
+        function readNavPanelState() {
+            try {
+                var raw = localStorage.getItem(NAV_PANEL_KEY);
+                return raw ? (JSON.parse(raw) || {}) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function applyNavPanel(id, expanded) {
+            var panel = document.getElementById(id);
+            if (!panel) return;
+            if (expanded) panel.classList.remove('collapsed');
+            else panel.classList.add('collapsed');
+        }
+
+        function toggleNavPanel(id) {
+            var panel = document.getElementById(id);
+            if (!panel) return;
+            var expanded = panel.classList.contains('collapsed');
+            applyNavPanel(id, expanded);
+            var state = readNavPanelState();
+            state[id] = expanded ? 1 : 0;
+            try { localStorage.setItem(NAV_PANEL_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        function restoreNavPanels() {
+            var state = readNavPanelState();
+            for (var i = 0; i < NAV_PANELS.length; i++) {
+                applyNavPanel(NAV_PANELS[i], !!state[NAV_PANELS[i]]);
+            }
+        }
+
+        function initOsmPanel() {
+            restoreNavPanels();
+            loadOsmRegions();
+            refreshOsmStatus();
+            initOfflinePanel();
+        }
+
         // carrot web (7000) lives on the same device: build the link from the current
         // hostname so it keeps working when the device address changes.
         const navCarrotWeb = document.getElementById('navCarrotWeb');
@@ -1536,6 +2286,7 @@
             loadNavParams();
         }
 		document.getElementById('nav_params-ip').textContent = window.location.hostname;
+        initOsmPanel();
     </script>
 </body>
 </html>

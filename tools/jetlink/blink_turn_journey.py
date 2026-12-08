@@ -8,7 +8,11 @@ class Travel:
     self.distance = 0.
     self.epoch = 0
 
-  def update(self, now, speed, valid):
+  def update(self, now, speed, valid, *, standstill=False, gear=None):
+    # The filtered estimate can cross zero while the wheels confirm a D stop.
+    # Preserve the distance anchor through that noise, including a long red light.
+    if standstill and gear == 'drive' and -.1 < speed < 0:
+      speed = 0.
     old, self.previous = self.previous, (now, speed) if valid and math.isfinite(speed) and speed >= 0 else None
     if self.previous is None or old is not None and not 0 < now-old[0] <= .35:
       self.epoch += 1
@@ -86,8 +90,8 @@ class TurnJourney:
     complete = a['centred'] is not None and now-a['centred'] >= .4
     # Only a turn with measured rotation and selected-side steering can finish
     # on wheel return. Approach/traffic-light waits must not end at a straight
-    # wheel. No settling delay after return within 15 degrees while moving.
-    returned = a['entered'] and a['peak_angle'] > 30 and abs(angle) <= 15 and speed >= 1/3.6
+    # wheel. No settling delay after return within 20 degrees while moving.
+    returned = a['entered'] and a['peak_angle'] > 30 and abs(angle) <= 20 and speed >= 1/3.6
     expired = travel[1] >= a['end'] and (complete or travel[1] >= a['end']+30)
     if returned or expired:
       self.active, self.reason = None, 'completed'

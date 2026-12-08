@@ -18,7 +18,9 @@ async function start(dir, port = 0) {
   const http = createServer().listen(port, '127.0.0.1');
   await new Promise(r => http.once('listening', r));
   const base = `http://127.0.0.1:${http.address().port}`;
-  const app = createApp({ oauthIssuer: base, ...(dir ? { statePath: join(dir, 'bridge.json'), oauthStatePath: join(dir, 'oauth.json') } : {}) });
+  const driveTimings = [];
+  const app = createApp({ oauthIssuer: base, onDriveTiming: timing => driveTimings.push(timing),
+    ...(dir ? { statePath: join(dir, 'bridge.json'), oauthStatePath: join(dir, 'oauth.json') } : {}) });
   // The restart test reuses a port. Do not reuse fetch sockets from its previous server.
   http.on('request', (req, res) => { res.setHeader('Connection', 'close'); app(req, res); });
   const post = (path, body, headers = {}) => fetch(`${base}${path}`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -56,8 +58,54 @@ async function start(dir, port = 0) {
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/account/mcp`), { requestInit: { headers: { Authorization: `Bearer ${access}` } } }));
     return client;
   }
-  return { http, base, post, form, browser, register, begin, link, mcp, close: () => new Promise(r => http.close(r)) };
+  return { http, base, post, form, browser, register, begin, link, mcp, driveTimings, close: () => new Promise(r => http.close(r)) };
 }
+
+test('English OAuth consent and errors retain the same fields and security requirements', async () => {
+  const env = await start();
+  try {
+    const client = await (await env.register()).json();
+    const query = new URLSearchParams({ client_id: client.client_id, response_type: 'code', redirect_uri: callback,
+      code_challenge_method: 'S256', code_challenge: digest(randomBytes(32)), state: 'language-test',
+      resource: `${env.base}/account/mcp`, scope: 'carrot.screen carrot.settings carrot.drive carrot.tools' });
+    const page = async language => {
+      const response = await fetch(`${env.base}/authorize?${query}`, { headers: { 'Accept-Language': language } });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('vary'), /Accept-Language/i);
+      return response.text();
+    };
+    const en = await page('en-US,en;q=0.9'), ko = await page('ko-KR,ko;q=0.9');
+    assert.match(en, /<html lang="en">/); assert.doesNotMatch(en, /[가-힣]/);
+    assert.match(en, /Authorize this connection/); assert.match(en, /diagnostic log uploads/);
+    assert.match(ko, /이 기기 연결 승인/);
+    assert.deepEqual([...en.matchAll(/name="([^"]+)"/g)].map(x => x[1]), [...ko.matchAll(/name="([^"]+)"/g)].map(x => x[1]));
+    const error = await env.form('/oauth/approve', { flow: 'missing' }, { 'Accept-Language': 'en' });
+    assert.equal(error.status, 403); assert.match(await error.text(), /connection request expired/);
+  } finally { await env.close(); }
+});
+
+test('selecting another Carrot Web keeps ChatGPT authorization without a new code or broader scopes', async () => {
+  const env = await start();
+  let mcp;
+  try {
+    const client = await (await env.register()).json();
+    const browser = await (await env.browser('create')).json();
+    const linked = await env.link(client, browser.browser_token);
+    const tokens = await (await env.form('/token', linked.exchange)).json();
+    mcp = await env.mcp(tokens.access_token);
+    const target = 'http://10.225.84.19:7000';
+    const moved = await env.post('/bridge/relocate', { previous_origin: origin }, { Origin: target, Authorization: `Bearer ${browser.browser_token}` });
+    assert.equal(moved.status, 200);
+    assert.equal((await moved.json()).account_linked, true);
+    assert.equal((await env.browser('inspect', browser.browser_token)).status, 403);
+    const info = await mcp.callTool({ name: 'get_carrot_web_status', arguments: {} });
+    assert.equal(info.isError, undefined);
+    assert.equal(JSON.parse(info.content[0].text).label, '10.225.84.19:7000');
+    const refreshed = await (await env.form('/token', { grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: tokens.refresh_token, resource: `${env.base}/account/mcp` })).json();
+    assert.equal(refreshed.scope, 'carrot.screen');
+  } finally { if (mcp) await mcp.close(); await env.close(); }
+});
 
 test('OAuth discovery, callback allowlist, consent CSRF, PKCE, resource and code replay', async () => {
   const env = await start();
@@ -138,8 +186,12 @@ test('fresh MCP conversations resolve only the authenticated browser, survive re
     const la = await env.link(client, a.browser_token), lb = await env.link(client, b.browser_token);
     const ta = await (await env.form('/token', la.exchange)).json(), tb = await (await env.form('/token', lb.exchange)).json();
     const chatA = await env.mcp(ta.access_token), chatB = await env.mcp(tb.access_token); sdk.push(chatA, chatB);
+    const context = (await chatA.callTool({ name: 'get_carrot_context', arguments: {} })).structuredContent;
+    assert.equal(context.vehicle_connected, null);
+    assert.equal(context.vehicle_state, 'not_observed');
+    assert.equal(context.can_drive, false);
     const listed = (await chatA.listTools()).tools;
-    assert.equal(listed.length, 20); assert.equal(listed.some(t => t.name === 'connect_carrot_web'), false);
+    assert.equal(listed.length, 22); assert.ok(listed.some(t => t.name === 'open_carrot_phone_app')); assert.equal(listed.some(t => t.name === 'connect_carrot_web'), false);
     assert.equal((await chatA.callTool({ name: 'request_carrot_drive', arguments: { action: 'lane_left' } })).isError, true);
     assert.equal((await chatA.callTool({ name: 'get_carrot_drive_request', arguments: {} })).isError, true);
     assert.equal((await chatA.callTool({ name: 'read_carrot_setting_value', arguments: { name: 'AutoBlinkerControl' } })).isError, true);
@@ -205,18 +257,70 @@ test('driving scope needs explicit consent and cannot be added by refreshing a s
     assert.equal((await oldChat.callTool({ name: 'request_carrot_drive', arguments: { action: 'speed_up' } })).isError, true);
     const chat = await env.mcp(token.access_token); clients.push(chat);
     const listed = (await chat.listTools()).tools;
+    const context = (await chat.callTool({ name: 'get_carrot_context', arguments: {} })).structuredContent;
+    assert.equal(context.can_drive, true);
+    assert.equal(context.vehicle_connected, null);
+    assert.equal(context.vehicle_state, 'not_observed');
+    assert.equal(context.web.browser_online, false);
     const annotation = listed.find(t => t.name === 'request_carrot_drive').annotations;
     assert.equal(annotation.readOnlyHint, false);
     assert.equal(annotation.destructiveHint, true);
     const waitingBrowser = env.browser('poll_wait', browser.browser_token);
     await new Promise(resolve => setTimeout(resolve, 20));
-    const pending = chat.callTool({ name: 'request_carrot_drive', arguments: { action: 'speed_set', value: 100 } });
+    const online = (await chat.callTool({ name: 'get_carrot_context', arguments: {} })).structuredContent;
+    assert.equal(online.web.browser_online, true);
+    assert.equal(online.vehicle_connected, null);
+    const start = performance.now();
+    const pending = chat.callTool({ name: 'request_carrot_drive', arguments: { action: 'speed_set', value: 100 } }).then(response => ({
+      response, returned: performance.now() - start,
+    }));
     const poll = await (await waitingBrowser).json();
     assert.equal(poll.drive_command.action, 'speed_set');
     assert.equal(poll.drive_command.value, 100);
     await env.browser('drive_ack', browser.browser_token, { id: poll.drive_command.id,
       result: { id: poll.drive_command.id, status: 'rejected', reason: 'cruise_inactive_or_driver_override' } });
-    assert.equal((await pending).structuredContent.result.status, 'rejected');
+    const { response, returned } = await pending;
+    const receipt = response.structuredContent;
+    assert.equal(receipt.status, 'queued');
+    assert.equal(receipt.message, '속도 100 전달했어.');
+    const outcome = (await chat.callTool({ name: 'get_carrot_drive_request', arguments: {} })).structuredContent;
+    assert.equal(outcome.result.reason, 'cruise_inactive_or_driver_override');
+    assert.ok(env.driveTimings.at(-1)?.mcp_http_ms >= receipt.timing_ms.relay_accept);
+    console.info('loopback drive (ms)', JSON.stringify({ ...outcome.timing_ms, ...env.driveTimings.at(-1),
+      relay_accept: receipt.timing_ms.relay_accept, mcp_round_trip: returned }));
+    assert.equal((await oldChat.callTool({ name: 'get_carrot_speeds', arguments: {} })).isError, true);
+    assert.equal(listed.find(t => t.name === 'get_carrot_speeds').annotations.readOnlyHint, true);
+    await new Promise(resolve => setTimeout(resolve, 910)); // Existing browser poll rate limit.
+    const read = chat.callTool({ name: 'get_carrot_speeds', arguments: {} });
+    const speedPoll = await (await env.browser('poll_wait', browser.browser_token)).json();
+    assert.equal(speedPoll.drive_command, null);
+    const sample = { status: 'ok', vehicle_speed_kph: 64.8, set_speed_kph: 60, sample_age_ms: 40 };
+    assert.equal((await env.browser('speed_read_ack', browser.browser_token, { id: speedPoll.speed_read.id, result: sample })).status, 200);
+    const speeds = (await read).structuredContent;
+    assert.equal(speeds.vehicle_speed_kph, 64.8);
+    assert.equal(speeds.set_speed_kph, 60);
+    assert.ok(speeds.sample_age_ms >= 40);
+    for (const args of [{ action: 'gap_set', value: 5 }, { action: 'gap_set' }, { action: 'gap_max', value: 3 }]) {
+      assert.equal((await chat.callTool({ name: 'request_carrot_drive', arguments: args })).isError, true);
+    }
+    for (const [action, value, reply] of [
+      ['lane_left', undefined, '좌측으로 차선변경 요청했습니다.'],
+      ['gap_set', 2, '차간거리 2단계 요청했습니다.'],
+      ['gap_max', undefined, '차간거리 최대 단계 요청했습니다.'],
+      ['gap_min', undefined, '차간거리 최소 단계 요청했습니다.'],
+    ]) {
+      const received = (await chat.callTool({ name: 'request_carrot_drive', arguments: { action, ...(value && { value }) } })).structuredContent;
+      assert.equal(received.voice_reply, reply);
+      assert.equal(received.message, reply);
+      assert.match(received.response_instruction, /end the turn/);
+      await new Promise(resolve => setTimeout(resolve, 910));
+      const delivered = await (await env.browser('poll', browser.browser_token)).json();
+      assert.equal(delivered.drive_command.action, action);
+      const result = action === 'lane_left'
+        ? { status: 'completed', direction: 'left' }
+        : { status: 'applied', current: action === 'gap_min' ? 1 : 2, unit: 'gap_level' };
+      assert.equal((await env.browser('drive_ack', browser.browser_token, { id: received.request_id, result: { id: received.request_id, ...result } })).status, 200);
+    }
   } finally { await Promise.all(clients.map(c => c.close())); await env.close(); }
 });
 
@@ -254,6 +358,18 @@ test('explicit settings OAuth scope delivers only to its browser and returns ver
       status: 'prepared', name: 'ShowCustomBrightness', current: 50, proposed: 55, proposal_id: 'p'.repeat(43), confirmation_required: true,
     } })).status, 200);
     assert.equal((await pending).structuredContent.result.proposed, 55);
+    const ready = (await chat.callTool({ name: 'get_carrot_setting_request', arguments: {} })).structuredContent.result;
+    assert.equal(ready.confirmation_required, false);
+    assert.equal(ready.commit_required, true);
+    assert.match(chat.getInstructions(), /명확한 사용자 변경 명령 자체가 승인/);
+    const committing = chat.callTool({ name: 'commit_carrot_setting_change', arguments: { proposal_id: ready.proposal_id, confirmed: true } });
+    await new Promise(resolve => setTimeout(resolve, 950));
+    const commitPoll = await (await env.browser('poll', browser.browser_token)).json();
+    assert.equal(commitPoll.settings_command.operation, 'commit');
+    assert.equal(commitPoll.settings_command.proposal_id, ready.proposal_id);
+    await env.browser('settings_ack', browser.browser_token, { id: commitPoll.settings_command.id,
+      result: { status: 'applied', name: 'ShowCustomBrightness', previous: 50, current: 55 } });
+    assert.equal((await committing).structuredContent.result.current, 55);
     const oldChat = await env.mcp(oldTokens.access_token); clients.push(oldChat);
     assert.equal((await oldChat.callTool({ name: 'get_carrot_setting_request', arguments: {} })).isError, true);
     const screen = (await oldChat.callTool({ name: 'get_carrot_web_status', arguments: {} })).structuredContent;

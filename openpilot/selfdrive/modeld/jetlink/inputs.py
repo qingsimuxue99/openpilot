@@ -1,6 +1,8 @@
 """Populate the selected Jetlink model's float32 payload for one camera frame."""
 import numpy as np
 
+from openpilot.selfdrive.navigation.nav_input_status import record as record_nav_inputs
+
 
 def fill_inputs(views, inputs, prev_desire):
   desire = inputs['desire_pulse'].copy()
@@ -24,3 +26,5 @@ def fill_inputs(views, inputs, prev_desire):
         raise ValueError('Jetlink map pixels must remain in 0..255')
       # RL nav takes float32 pixels in 0..255; its graph divides by 255.
       views[name][...] = value
+  # Recorded after every copy: these are the bytes Jetlink sends this frame.
+  record_nav_inputs(views, source='jetlink')

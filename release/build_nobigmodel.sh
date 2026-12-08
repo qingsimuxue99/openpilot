@@ -8,11 +8,23 @@ set -e
 BUILD_DIR=/data/openpilot
 cd $BUILD_DIR
 
+# Publish branch can be supplied as the first argument; default to egpucp.
+PUBLISH_BRANCH="${1:-egpucp}"
+if [ "$#" -gt 1 ]; then
+  echo "Usage: $0 [branch-name]" >&2
+  exit 1
+fi
+if ! git check-ref-format "refs/heads/$PUBLISH_BRANCH" >/dev/null 2>&1; then
+  echo "ERROR: invalid branch name: $PUBLISH_BRANCH" >&2
+  exit 1
+fi
+echo "==> Publish branch: $PUBLISH_BRANCH"
+
 # ---------------------------------------------------------------------------
 # Prebuilt release WITHOUT the eGPU "big model" artifacts.
 #
 # Same as build_release.sh (rewrites git history with rm -rf .git, force-pushes
-# the egpucp branch and deletes release/), plus it keeps two things out of the
+# the selected branch, default egpucp), plus it keeps three things out of the
 # published branch:
 #
 #   1. eGPU big-model artifacts
@@ -24,6 +36,10 @@ cd $BUILD_DIR
 #   2. local backup dirs that would otherwise be swept in by `git add -f .`
 #      (see LOCAL_EXCLUDE_PATHS below, e.g. amapnavi/nav_params.json)
 #      Also moved out and restored afterwards.
+#
+#   3. release/ itself (this script and the other publish helpers)
+#      Moved out to /data/release_pub_keep and restored after the push, so
+#      running it no longer deletes the script that is running.
 #
 # Why a release without the big model still runs:
 #   launch_chffrplus.sh -> prepare_big_model_if_needed() calls
@@ -53,9 +69,10 @@ cd $BUILD_DIR
 LOCAL_EXCLUDE_PATHS="openpilot/selfdrive/carrot/amapnavi/nav_params.json openpilot/selfdrive/carrot/xiaoge/v_asm_config.json"
 
 if [ -z "$SKIP_CONFIRM" ]; then
-  echo "This will: back up + exclude eGPU big-model artifacts and local backup"
-  echo "            dirs, rm -rf .git, force-push branch egpucp to jihulab,"
-  echo "            delete release/."
+  echo "This will: back up + exclude eGPU big-model artifacts, local backup"
+  echo "            dirs and release/, rm -rf .git, force-push branch $PUBLISH_BRANCH"
+  echo "            to cnb. release/ is moved aside (NOT deleted) and"
+  echo "            restored locally after the push."
   read -r -p "Type yes to continue: " CONFIRM
   if [ "$CONFIRM" != "yes" ]; then
     echo "Aborted."
@@ -71,15 +88,13 @@ tmux kill-server 2>/dev/null || true
 sleep 2
 echo "    openpilot stopped"
 
-echo "==> Backing up .git and release/"
+echo "==> Preparing backup dir"
 BK="/data/pre_release_backup_$(date +%m%d_%H%M)"
 mkdir -p "$BK"
 #cp -a "$BUILD_DIR/.git" "$BK/git"
-# release/ is deleted by this very script, so it is already gone on a second run.
-# Backing it up is best effort (and `set -e` would abort the whole publish here).
-if [ -d "$BUILD_DIR/release" ]; then
-  cp -a "$BUILD_DIR/release" "$BK/release"
-fi
+# release/ is NOT deleted any more: it is moved out of the tree before the
+# commit and restored after the push (see RELEASE_KEEP below), so there is
+# nothing to copy here.
 echo "    saved to $BK"
 
 # ---------------------------------------------------------------------------
@@ -149,14 +164,28 @@ if [ -d "$BUILD_DIR/pydeps" ]; then
   echo "    pydeps -> /data/pydeps_pub_keep (restored after publish)"
 fi
 
+# release/ must not be published (it holds the build/publish scripts), but it
+# must survive on the device: deleting it threw away the very script that is
+# running and every other release helper. Move it aside like pydeps and put it
+# back after the push instead of `rm -rf release/`.
+echo "==> Moving release/ out of the tree"
+RELEASE_KEEP="/data/release_pub_keep"
+if [ -d "$BUILD_DIR/release" ]; then
+  rm -rf "$RELEASE_KEEP"
+  mv "$BUILD_DIR/release" "$RELEASE_KEEP"
+  echo "    release -> $RELEASE_KEEP (restored after publish)"
+else
+  echo "    none present"
+fi
+
 rm -rf .git
 git init
-git remote add origin https://jihulab.com/fishop/openpilot.git
+git remote add origin https://cnb.cool/msfy1024/openpilot.git
 
 # Optional token so the push does not prompt for credentials. It is stripped
 # from the remote again right after the push.
 if [ -n "$TOKEN" ]; then
-  git remote set-url origin "https://fishop:${TOKEN}@jihulab.com/fishop/openpilot.git"
+  git remote set-url origin "https://msfy1024:${TOKEN}@cnb.cool/msfy1024/openpilot.git"
 fi
 
 # in the directory
@@ -171,7 +200,7 @@ find . -name '*.os' -delete 2>/dev/null || true
 find . -name '*.pyc' -delete 2>/dev/null || true
 find . -name 'moc_*' -delete 2>/dev/null || true
 find . -name '__pycache__' -delete 2>/dev/null || true
-rm -rf .sconsign.dblite Jenkinsfile release/
+rm -rf .sconsign.dblite Jenkinsfile
 #rm -f openpilot/selfdrive/modeld/models/*.onnx
 # drop the legacy stamp inside modeld/; it is regenerated at repo root below
 rm -f openpilot/selfdrive/modeld/models/.build_stamp
@@ -189,6 +218,7 @@ rm -f openpilot/selfdrive/modeld/models/.build_stamp
     echo "$p"
     echo "$p/"
   done
+  echo 'release/'
 } > .gitignore
 
 find third_party/ -name '*x86*' -exec rm -r {} +
@@ -202,7 +232,7 @@ git add -f .
 
 VERSION="carrot_v$(date +%y%m%d)"
 git commit -m $VERSION
-git branch -m "egpucp"
+git branch -m "$PUBLISH_BRANCH"
 
 # Recompute .build_stamp against the exact HEAD that will be pushed.
 # launch_chffrplus.sh compares this stamp on every boot; if it doesn't match
@@ -242,10 +272,16 @@ for p in $LOCAL_EXCLUDE_PATHS; do
     FAILED=1
   fi
 done
+if git ls-files | grep -q '^release/'; then
+  echo "    ERROR: release/ is still tracked"
+  git ls-files | grep '^release/' | head -5
+  FAILED=1
+fi
 if [ "$FAILED" = "1" ]; then
   echo "    aborting push; nothing restored yet. Local keep dirs:"
   echo "      $BIG_KEEP"
   echo "      $LOCAL_KEEP"
+  echo "      $RELEASE_KEEP"
   exit 1
 fi
 echo "    ok: none tracked"
@@ -254,13 +290,13 @@ echo "    ok: none tracked"
 # below must always run, otherwise the big model / pydeps / backup dirs would be
 # left in /data/*_keep and the device would be broken.
 PUSH_OK=1
-git push -f origin "egpucp" || PUSH_OK=0
+git push -f origin "$PUBLISH_BRANCH" || PUSH_OK=0
 
 # ---------------------------------------------------------------------------
 # Post-publish: strip the token from the remote and restore local runtime deps.
 # ---------------------------------------------------------------------------
 if [ -n "$TOKEN" ]; then
-  git remote set-url origin https://jihulab.com/fishop/openpilot.git
+  git remote set-url origin https://cnb.cool/msfy1024/openpilot.git
 fi
 
 echo "==> Restoring eGPU big-model artifacts (this device only)"
@@ -287,22 +323,28 @@ if [ -d /data/pydeps_pub_keep ]; then
   echo "    pydeps restored"
 fi
 
+echo "==> Restoring release/"
+if [ -d "$RELEASE_KEEP" ]; then
+  mv "$RELEASE_KEEP" "$BUILD_DIR/release"
+  echo "    release restored"
+fi
+
 if [ "$PUSH_OK" != "1" ]; then
   echo ""
   echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
-  echo "!! PUSH FAILED - nothing was published to jihulab."
-  echo "!!   本地文件（大模型 / pydeps / 运行时文件）已恢复，可正常使用。"
-  echo "!!   常见原因：jihulab 未配置凭据。可先 git config credential.helper store"
+  echo "!! PUSH FAILED - nothing was published to cnb."
+  echo "!!   本地文件（大模型 / pydeps / release / 运行时文件）已恢复，可正常使用。"
+  echo "!!   cnb 未配置凭据。可先 git config credential.helper store"
   echo "!!   或设置 TOKEN=<token> 后重跑本脚本。"
-  echo "!!   注意：本次已 rm -rf .git 并重建为 egpucp 分支，"
+  echo "!!   注意：本次已 rm -rf .git 并重建为 $PUBLISH_BRANCH 分支，"
   echo "!!         如需回到原来的分支，可从 $BK 恢复 .git。"
   echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
   exit 1
 fi
 
 echo ""
-echo "Published branch egpucp to jihulab as $VERSION (without eGPU big model)."
-echo "Pre-publish backup: $BK"
+echo "Published branch $PUBLISH_BRANCH to cnb as $VERSION (without eGPU big model)."
+echo "Backup dir:         $BK (empty: .git backup is disabled by design)"
 echo "Big-model archive:  $BIG_TAR"
 echo "  -> restore on this device: already restored"
 echo "  -> restore elsewhere:      scp it to /data/ and run"

@@ -295,8 +295,14 @@ class UdpTransport:
               self.local_ip_address = ip_address
               if self.message_builder is not None:
                 self.message_builder.local_ip_address = ip_address
-              with self.lock:
-                self.clients = {}
+              # 换网后不能清空客户表：客户是按对端 IP 记账的，与本机 IP 无关。
+              # 清空会让已注册的 App/雷达在一段时间内收不到单播（表现就是 App 只能收到
+              # 1Hz 广播、engaged 一直是 false），失效客户端靠各自的超时自然淘汰即可。
+              # 同时把帧计数归零，让本轮立刻重发一次广播信标。
+              self.broadcast_ip = get_broadcast_address()
+              if (self.shared_data.showDebugLog & 32) > 0:
+                print(f"[transport] local ip -> {ip_address}, broadcast -> {self.broadcast_ip}")
+              frame = 0
         except Exception as e:
           if (self.shared_data.showDebugLog & 32) > 0:
             print(f"##### get local ip failed: {e}")
@@ -354,8 +360,10 @@ class UdpTransport:
         time.sleep(1)
 
   def _broadcast(self, sock, message, port):
-    if self.broadcast_ip is None:
-      self.broadcast_ip = get_broadcast_address()
+    # 广播地址必须每次重算：设备会在家庭网段和车内热点之间切换，
+    # 只在 __init__ 算一次时，换网后所有广播都会发到旧网段（如 192.168.1.255），
+    # App 永远收不到 4210 握手 → 注册不上 → 收不到 device="op" 单播。
+    self.broadcast_ip = get_broadcast_address()
     if self.broadcast_ip and message:
       self._sendto(sock, message.encode('utf-8'), (self.broadcast_ip, port))
       if (self.shared_data.showDebugLog & 32) > 0:

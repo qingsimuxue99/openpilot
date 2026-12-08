@@ -118,6 +118,9 @@ openpilot/selfdrive/modeld/models/*.pkl.chunk*
 openpilot/selfdrive/modeld/models/.big_model_build_stamp
 openpilot/selfdrive/modeld/models/tg_input_devices.json
 
+# Extracted internal policy runtime, reproduced from the verified source archive.
+openpilot/selfdrive/modeld/models/.cheddar-runtime/
+
 # Local Windows native CPU test builds
 *.pyd
 

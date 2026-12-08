@@ -86,7 +86,9 @@ def test_modeld_refreshes_hotplug_state_after_startup():
 
   assert "usbgpu_present_now = usbgpu_present()" in source
   assert 'put_bool_nonblocking("UsbGpuPresent", usbgpu_present_now)' in source
-  assert 'put_bool_nonblocking("UsbGpuCompiled", usbgpu_compiled_path() is not None)' in source
+  # Compiled state must NOT be polled in the realtime loop: it reaches the
+  # remote model catalog (HTTP) and can stall modeld long enough to drop frames.
+  assert 'put_bool_nonblocking("UsbGpuCompiled", usbgpu_compiled_path() is not None)' not in source
 
 
 def test_modeld_waits_for_a_remembered_egpu_to_enumerate():

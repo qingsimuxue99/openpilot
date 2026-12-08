@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Nav Map View</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #101010; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #map { max-width: 100%; max-height: 100%; object-fit: contain; display: none; }
+  #status {
+    position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    text-align: center; color: #9aa0a6; font: 13px/1.5 -apple-system, "PingFang SC", sans-serif;
+    white-space: pre-wrap; padding: 0 12px; pointer-events: none;
+  }
+  /* 左下角三行状态：map / #指令 / 距离。每行一块独立的半透明底，
+     距离变长只会撑宽它自己那一行，不会带着上面两行一起变宽 */
+  #bar {
+    position: fixed; left: 0; bottom: 0; display: flex; flex-direction: column;
+    align-items: flex-start; gap: 1px; font: 11px/13px monospace; pointer-events: none;
+  }
+  #bar span {
+    padding: 1px 4px 1px 2px; border-radius: 0 2px 2px 0;
+    background: rgba(0, 0, 0, .45); color: #a8a8a8;
+  }
+  #bar span.ok { color: #5f5; }
+  #bar span.none { color: #f66; }
+  #bar span.idle { color: #777; }
+  #tick {
+    position: fixed; right: 4px; bottom: 4px; color: #777; font: 10px monospace;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><img id="map" alt="nav map"></div>
+<div id="status">等待渲染图…</div>
+<div id="bar"><span id="l1">map</span><span id="l2">#-</span><span id="l3">-</span></div>
+<div id="tick"></div>
+<script>
+// 只显示导航模型渲染图，不含目的地搜索/设置。
+// 数据源：GET /api/navigation/map.png（同源，carrot web 7000 端口）
+//   200 + image/*  → 显示新图
+//   204 / 非图片   → 清空画面，显示 X-Nav-Map-Status 里的原因(waiting/offroad/...)
+const REASONS = {
+  waiting: "等待车辆数据（需要在行车画面、且有当前位置与导航路径）",
+  offroad: "车辆未上路（Offroad）",
+  stale: "渲染图已过期",
+  no_route: "没有导航路径",
+  no_position: "没有当前位置",
+};
+const img = document.getElementById("map");
+const statusEl = document.getElementById("status");
+const tickEl = document.getElementById("tick");
+let objectUrl = null;
+let timer = null;
+let busy = false;
+let errCount = 0;
+
+function showReason(code) {
+  img.style.display = "none";
+  statusEl.style.visibility = "visible";
+  statusEl.textContent = REASONS[code] || (code ? ("状态: " + code) : "等待渲染图…");
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+}
+
+async function refresh() {
+  if (busy || document.hidden) return;
+  busy = true;
+  try {
+    const res = await fetch("/api/navigation/map.png", { cache: "no-store" });
+    const reason = res.headers.get("X-Nav-Map-Status") || "";
+    const type = res.headers.get("Content-Type") || "";
+    if (res.status !== 200 || !type.startsWith("image/")) {
+      showReason(reason || (res.status === 204 ? "waiting" : ("HTTP " + res.status)));
+      errCount = 0;
+      busy = false;
+      return;
+    }
+    const blob = await res.blob();
+    const next = URL.createObjectURL(blob);
+    const prev = objectUrl;
+    objectUrl = next;
+    img.onload = () => {
+      if (prev) URL.revokeObjectURL(prev);
+      img.style.display = "block";
+      statusEl.style.visibility = "hidden";
+      tickEl.textContent = new Date().toLocaleTimeString();
+    };
+    img.onerror = () => { if (prev) URL.revokeObjectURL(prev); };
+    img.src = next;
+    errCount = 0;
+  } catch (e) {
+    errCount++;
+    if (errCount >= 3) {
+      showReason("");
+      statusEl.textContent = "连不上车辆（" + errCount + " 次）";
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+const lineEls = [1, 2, 3].map((n) => document.getElementById("l" + n));
+function setLine(index, text, kind) {
+  lineEls[index].textContent = text;
+  lineEls[index].className = kind;
+}
+
+// /api/navigation/nav_input 报告的是 modeld 写进模型输入缓冲的字节，
+// 不是"渲染了地图"。stale = 最近 2 秒没有外部模型消费 NAV 输入。
+async function refreshNav() {
+  if (document.hidden) return;
+  try {
+    const res = await fetch("/api/navigation/nav_input", { cache: "no-store" });
+    const nav = await res.json();
+    // 无记录 / 未更新 / 模型没有该输入：三行都置灰。
+    if (!nav.available || nav.stale || !nav.supported) {
+      setLine(0, "map", "idle"); setLine(1, "#-", "idle"); setLine(2, "-", "idle");
+      return;
+    }
+    const mapOk = !!(nav.recent && nav.recent.map);
+    const navOk = !!(nav.recent && nav.recent.navigation);
+    const command = navOk && nav.navigation.command > 0 ? nav.navigation.command : 0;
+    const distance = command > 0 ? Math.round(nav.navigation.distance_m) + "m" : "-";
+    setLine(0, "map", mapOk ? "ok" : "none");
+    setLine(1, command > 0 ? "#" + command : "#-", command > 0 ? "ok" : "none");
+    setLine(2, distance, command > 0 ? "ok" : "none");
+  } catch (_) {
+    setLine(0, "map", "idle"); setLine(1, "#-", "idle"); setLine(2, "-", "idle");
+  }
+}
+
+refresh();
+refreshNav();
+timer = setInterval(() => { refresh(); refreshNav(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); refreshNav(); } });
+window.addEventListener("beforeunload", () => { if (timer) clearInterval(timer); });
+</script>
+</body>
+</html>

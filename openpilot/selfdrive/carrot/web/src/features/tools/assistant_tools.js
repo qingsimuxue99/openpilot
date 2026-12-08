@@ -54,24 +54,40 @@ export function validToolsCommand(command, now = Date.now()) {
     ['open', 'prepare', 'commit', 'status', 'cancel'].includes(command.operation) &&
     Number.isFinite(command.expires_at) && command.expires_at > now && command.expires_at - now <= 30000;
 }
+async function openNaverMap(id, expiresAt) {
+  if (!/CarrotAssistPhone\/1\b/.test(navigator.userAgent)) throw new Error(t('phone_app_required', 'Open CarrotAssist 0.2.5 or later on Android.'));
+  if (document.hidden || expiresAt <= Date.now()) throw new Error(t('phone_app_expired', 'Phone request expired.'));
+  return new Promise((resolve, reject) => {
+    const stop = () => { clearTimeout(timer); window.removeEventListener('carrot-phone-result', receive); };
+    const receive = event => {
+      if (event.detail?.id !== id) return;
+      stop();
+      if (event.detail.status === 'requested') resolve('requested');
+      else reject(new Error(event.detail.status === 'not_installed' ? t('naver_missing', 'Naver Map is not installed.') : t('phone_app_failed', 'Could not open the phone app.')));
+    };
+    const timer = setTimeout(() => { stop(); reject(new Error(t('phone_app_unknown', 'Phone launch result unavailable. Do not retry automatically.'))); }, Math.min(3500, expiresAt - Date.now()));
+    window.addEventListener('carrot-phone-result', receive);
+    window.location.assign(`carrotassist://phone/naver_map/${id}?expires=${expiresAt}`);
+  });
+}
 export async function openToolPanel(action) {
   if (document.hidden) throw new Error('Keep Carrot Web visible');
-  if (document.querySelector('.app-dialog:not([hidden])')) throw new Error('Close the current dialog first');
+  if (document.querySelector('.app-dialog:not([hidden]), dialog[open]')) throw new Error('Close the current dialog first');
   if (action !== 'tools' && action !== 'egpu' && !Object.hasOwn(toolPanelButtons, action)) throw new Error('Unknown Tools panel');
   globalThis.showPage('tools', true);
   globalThis.CarrotToolsRuntime?.init?.();
   if (document.getElementById('pageTools')?.hidden !== false) throw new Error('Tools page did not open');
-  const button = action === 'egpu' ? document.getElementById('egpuModelCard') : document.getElementById(toolPanelButtons[action]);
+  const button = action === 'egpu' ? document.getElementById('btnChangeModel') : document.getElementById(toolPanelButtons[action]);
   if (action === 'tools') return 'opened';
   if (!button || button.hidden || button.disabled) throw new Error('This panel is unavailable on this device');
   const group = button.closest('.tools-group');
   if (group && !group.classList.contains('is-open')) group.querySelector('.tools-group__toggle')?.click();
   button.scrollIntoView({ block: 'center' }); button.focus();
-  if (action === 'egpu' || manualPanels.has(action)) return 'needs_input';
+  if (manualPanels.has(action)) return 'needs_input';
   button.click();
   // Event handlers can fetch data before opening a dialog. Do not call this an applied change.
   for (let i = 0; i < 30; i++) {
-    if (document.querySelector('.app-dialog:not([hidden])') || (action === 'car_select' && document.getElementById('pageCar')?.hidden === false)) return 'opened';
+    if (document.querySelector('.app-dialog:not([hidden]), dialog[open]') || (action === 'car_select' && document.getElementById('pageCar')?.hidden === false)) return 'opened';
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   return 'needs_input';
@@ -84,7 +100,7 @@ export async function executeToolsCommand(command) {
     if (!credential) throw new Error(t('tools_required', 'Allow Tools access in Carrot Web > Tools > ChatGPT assistant first.'));
     const { ok, ...value } = await local('execute', { command });
     result = value;
-    if (result.status === 'open_requested') result = { ...result, status: await openToolPanel(result.action) };
+    if (result.status === 'open_requested') result = { ...result, status: result.action === 'naver_map' ? await openNaverMap(command.id, command.expires_at) : await openToolPanel(result.action) };
     if (['running', 'requested'].includes(result.status)) {
       try { globalThis.CarrotToolsRuntime?.logNotice?.(t('tools_started', 'Voice Tools request accepted. Check the Tools history for progress.'), { label: result.action }); } catch {}
     }

@@ -11,6 +11,8 @@ import os
 from pathlib import Path
 import tempfile
 
+from openpilot.common.remote_model_catalog import load_catalog
+
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
@@ -39,7 +41,7 @@ def synchronized(fn):
 
 
 def catalog():
-  return json.loads((DIRECTORY / 'catalog.json').read_text(encoding='utf-8'))
+  return load_catalog(DIRECTORY / 'catalog.json', storage())
 
 
 def available():

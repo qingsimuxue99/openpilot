@@ -64,10 +64,9 @@ def _valid_road_limit_kph(item: Any) -> int | None:
     if not bool(_get(item, "roadLimitValid")):
         return None
     road_limit = _int(item, "roadLimitKph")
-    return road_limit if (
-        0 < road_limit <= MAX_ROAD_LIMIT_KPH
-        and road_limit % ROAD_LIMIT_STEP_KPH == 0
-    ) else None
+    # 与 carrot_navi_control 保持一致：不再要求 10 的倍数，
+    # 否则 amapnavi 的盲区速度辅助（100 → 94 这种 ±1km/h 微调）会被整条丢弃。
+    return road_limit if 0 < road_limit <= MAX_ROAD_LIMIT_KPH else None
 
 
 def _float(obj: Any, name: str, default: float = 0.0) -> float:

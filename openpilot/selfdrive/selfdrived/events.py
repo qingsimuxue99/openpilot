@@ -453,7 +453,7 @@ def car_parser_result(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMast
   return Alert(
     "CAN Error: Check Connections!!",
     results,
-    AlertStatus.normal, AlertSize.small,
+    AlertStatus.normal, AlertSize.mid if results else AlertSize.small,  # small alerts never draw text2
     Priority.LOW, VisualAlert.none, AudibleAlert.none, 1., creation_delay=1.)
 
 
@@ -937,6 +937,17 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.SOFT_DISABLE: soft_disable_alert("Communication Issue Between Processes"),
     ET.NO_ENTRY: comm_issue_alert,
   },
+  EventName.teslaTrafficStopWarning: {
+    ET.WARNING: Alert(
+      "BRAKE! Tesla CAN Red Light",
+      "Stopping Distance May Be Insufficient",
+      AlertStatus.critical, AlertSize.full, Priority.HIGH,
+      VisualAlert.fcw, AudibleAlert.warningSoft, 2.),
+  },
+  EventName.teslaTrafficStopTakeover: {
+    ET.SOFT_DISABLE: soft_disable_alert("Tesla CAN Traffic Signal Lost or Inconsistent"),
+    ET.NO_ENTRY: NoEntryAlert("Tesla CAN Traffic Signal Lost or Inconsistent"),
+  },
   EventName.commIssueAvgFreq: {
     ET.SOFT_DISABLE: soft_disable_alert("Low Communication Rate Between Processes"),
     ET.NO_ENTRY: NoEntryAlert("Low Communication Rate Between Processes"),
@@ -1004,6 +1015,18 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.espActive: {
     ET.SOFT_DISABLE: soft_disable_alert("Electronic Stability Control Active"),
     ET.NO_ENTRY: NoEntryAlert("Electronic Stability Control Active"),
+  },
+
+  EventName.pandaCanFault: {
+    ET.IMMEDIATE_DISABLE: ImmediateDisableAlert("CAN Controller Fault"),
+    ET.NO_ENTRY: NoEntryAlert("CAN Controller Fault: Check Connections"),
+    ET.PERMANENT: NormalPermanentAlert("CAN Controller Fault: Check Connections"),
+  },
+
+  EventName.stockSccFault: {
+    ET.IMMEDIATE_DISABLE: ImmediateDisableAlert("Front Safety System Fault"),
+    ET.NO_ENTRY: NoEntryAlert("Front Safety System Fault: Check Vehicle"),
+    ET.PERMANENT: NormalPermanentAlert("Front Safety System Fault: Check Vehicle"),
   },
 
   EventName.controlsMismatch: {

@@ -133,10 +133,10 @@ def _valid_road_limit_kph(item: Any) -> int | None:
   if not bool(_get(item, "roadLimitValid", False)):
     return None
   road_limit = _int(item, "roadLimitKph")
-  return road_limit if (
-    0 < road_limit <= MAX_ROAD_LIMIT_KPH
-    and road_limit % ROAD_LIMIT_STEP_KPH == 0
-  ) else None
+  # 不再要求 10 的倍数：amapnavi 的盲区速度辅助需要按 1km/h 微调道路限速
+  # （例如 100 → 94），按 %10 过滤会把这类值整条丢掉，加减速都失效。
+  # 这里只保留范围校验，异常值仍然拒绝。
+  return road_limit if 0 < road_limit <= MAX_ROAD_LIMIT_KPH else None
 
 
 def _guidance(item: Any, enabled: bool) -> NaviGuidanceControl:
