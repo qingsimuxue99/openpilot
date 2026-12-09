@@ -9,7 +9,7 @@ import math
 
 import pyray as rl
 
-from cereal import car
+from openpilot.cereal import car
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.multilang import tr
