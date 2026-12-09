@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.layouts.main import MainLayout
 from openpilot.selfdrive.ui.mici.layouts.main import MiciMainLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.impact_dashcam import ImpactDashcamPrompt
+from openpilot.selfdrive.ui.reverse_dimmer import ReverseDimOverlay
 
 BIG_UI = gui_app.big_ui()
 
@@ -34,11 +35,14 @@ def main():
   else:
     MiciMainLayout()
   impact_prompt = ImpactDashcamPrompt()
+  reverse_dimmer = ReverseDimOverlay() if BIG_UI else None
 
   for rendered in gui_app.render():
     ui_state.update()
     scheduler.update(ui_state.started)
     if rendered:
+      if reverse_dimmer is not None:
+        reverse_dimmer.render()
       impact_prompt.render()
 
 

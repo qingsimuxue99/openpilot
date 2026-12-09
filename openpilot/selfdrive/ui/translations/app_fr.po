@@ -936,6 +936,10 @@ msgstr ""
 msgid "Reverse Gear"
 msgstr ""
 
+#: openpilot/selfdrive/ui/reverse_dimmer.py
+msgid "Reversing"
+msgstr "Marche arrière"
+
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Review Training Guide"
 msgstr "Consulter le guide d'entraînement"

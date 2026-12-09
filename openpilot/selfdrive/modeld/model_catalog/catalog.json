@@ -128,5 +128,33 @@
     },
     "jetson_spec": "md-v3.json",
     "jetson_release": "md-v3-release.json"
+  },
+  "etcw-driving": {
+    "name": "ETCW Driving (November 21, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/etcw-driving/manifest.json",
+    "egpu": {
+      "model_id": "comma-etcw-driving-f50b5f1-9e405fe9",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 767219870,
+      "sha256": "9e405fe98a2db567a24c951b1b537f6c4f425689c8a65eff4410f825498698a8",
+      "url": "http://op.gitop.vip:82/egpu/models/etcw-driving/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
+  },
+  "fairy-tale-v1.1": {
+    "name": "Fairy Tale Model v1.1 (November 20, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/fairy-tale-v1.1/manifest.json",
+    "egpu": {
+      "model_id": "comma-fairy-tale-v1.1-be5faaed-e62c2ae9",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 764592225,
+      "sha256": "e62c2ae933bd6d3e7a4b3c548a8b6b90ebf9aee7420bb9cbafbd2b2e1e9379bc",
+      "url": "http://op.gitop.vip:82/egpu/models/fairy-tale-v1.1/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
   }
 }

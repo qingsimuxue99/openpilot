@@ -948,6 +948,10 @@ msgstr "기어 [R] 상태"
 msgid "Reverse Gear"
 msgstr "기어 [R] 상태"
 
+#: openpilot/selfdrive/ui/reverse_dimmer.py
+msgid "Reversing"
+msgstr "후진 중"
+
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Review Training Guide"
 msgstr "학습 가이드 검토"
