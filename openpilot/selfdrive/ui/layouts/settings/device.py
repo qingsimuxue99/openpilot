@@ -159,8 +159,19 @@ class DeviceLayout(Widget):
     else:
       desc += tr("<br><br>Steering lag calibration is complete.")
 
-    # 力矩学习校准进度显示已按需求移除（学习已关闭）。
-    # 恢复：把上面这段补回即可。
+    torque_bytes = self._params.get("LiveTorqueParameters")
+    if torque_bytes:
+      try:
+        torque = messaging.log_from_bytes(torque_bytes, log.Event).liveTorqueParameters
+        # don't add for non-torque cars
+        if torque.useParams:
+          torque_perc = torque.calPerc
+          if torque_perc < 100:
+            desc += tr(" Steering torque response calibration is {}% complete.").format(torque_perc)
+          else:
+            desc += tr(" Steering torque response calibration is complete.")
+      except Exception:
+        cloudlog.exception("invalid LiveTorqueParameters")
 
     desc += "<br><br>"
     desc += tr("openpilot is continuously calibrating, resetting is rarely required. " +

@@ -122,7 +122,98 @@ function ensure_python_package {
   return 0
 }
 
+# Parallel import precheck for the runtime dependency list below.
+# Every ensure_python_package call spawns its own interpreter, so the 17 serial
+# checks cost ~7.7s on a warm boot while every one of them just succeeds.
+# This runs the same import expressions concurrently and reports what is missing;
+# if anything is missing the caller falls back to the original serial path, so
+# installation behaviour is byte-for-byte unchanged.
+# Fingerprint of everything that determines whether the runtime dependencies
+# are resolvable: the pydeps target, the system venv's site-packages, and the
+# AGNOS version (an OS update ships a different interpreter). When it is
+# unchanged since the last successful check, the imports cannot have changed
+# state, so the expensive import precheck below can be skipped entirely.
+function runtime_dependency_stamp {
+  local sp
+  sp="$(stat -c %Y /usr/local/venv/lib/python3.*/site-packages 2>/dev/null | head -1)"
+  printf '%s %s %s\n' \
+    "$(stat -c %Y "$DIR/pydeps" 2>/dev/null || echo 0)" \
+    "${sp:-0}" \
+    "$(cat /VERSION 2>/dev/null)"
+}
+
+function runtime_dependencies_ready {
+  local stamp_file=/data/carrot_deps.ok
+  local stamp
+  stamp="$(runtime_dependency_stamp)"
+  if [ -f "$stamp_file" ] && [ "$stamp" = "$(cat "$stamp_file" 2>/dev/null)" ]; then
+    echo "Runtime dependency fingerprint unchanged; import precheck skipped."
+    return 0
+  fi
+
+  local spec_file
+  spec_file="$(mktemp /tmp/carrot_dep_precheck.XXXXXX)" || return 1
+  cat > "$spec_file" <<'CARROT_DEP_SPEC'
+serial
+msgpack
+aiohttp
+aiortc; import av; import pylibsrtp
+psutil
+crcmod
+jsonrpc
+qrcode
+brotli
+usb
+cv2; assert cv2.__version__ == '4.13.0'; assert hasattr(cv2.dnn, 'readNetFromONNX')
+eigen
+libjpeg
+acados; from acados.acados_template import AcadosOcpSolver; from casadi import SX
+json11
+catch2
+shapely
+CARROT_DEP_SPEC
+  python3 - "$spec_file" <<'CARROT_DEP_CHECK'
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+exprs = [line.rstrip("\n") for line in open(sys.argv[1]) if line.strip()]
+
+def check(expr):
+  try:
+    proc = subprocess.run([sys.executable, "-c", "import " + expr],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          timeout=120)
+    return expr, proc.returncode == 0
+  except Exception:
+    return expr, False
+
+with ThreadPoolExecutor(max_workers=8) as pool:
+  results = list(pool.map(check, exprs))
+
+missing = [expr for expr, ok in results if not ok]
+for expr in missing:
+  print("missing dependency:", expr)
+sys.exit(0 if not missing else 1)
+CARROT_DEP_CHECK
+  local rc=$?
+  rm -f "$spec_file"
+  # Record the fingerprint only when every import resolved, so the fast path can
+  # never mask a genuinely missing dependency.
+  if [ "$rc" = "0" ]; then
+    printf '%s\n' "$stamp" > "$stamp_file" 2>/dev/null
+  else
+    rm -f "$stamp_file" 2>/dev/null
+  fi
+  return $rc
+}
+
 function bootstrap_runtime_dependencies {
+  # Fast path: nothing to install when every import already resolves.
+  if runtime_dependencies_ready; then
+    echo "All runtime dependencies are already present (parallel precheck)."
+    return 0
+  fi
   if ! ensure_python_package serial pyserial 1 || \
      ! ensure_python_package msgpack msgpack 1 || \
      ! ensure_python_package aiohttp aiohttp 1 1 || \
@@ -448,7 +539,20 @@ function invalidate_native_build_if_needed {
 
   # A prebuilt checkout can retain params_pyx.so from before new keys were
   # added. Check the loaded registry, not just the presence of native binaries.
-  if ! python3 "$DIR/openpilot/system/manager/params_check.py"; then
+  # Collect the result of the check started before bootstrap; fall back to a
+  # synchronous run when this function is reached without one in flight.
+  local params_check_rc=1
+  if [ -n "${CARROT_PARAMS_CHECK_PID:-}" ]; then
+    wait "$CARROT_PARAMS_CHECK_PID" 2>/dev/null
+    params_check_rc="$(cat "$CARROT_PARAMS_CHECK_RC" 2>/dev/null || echo 1)"
+    rm -f "$CARROT_PARAMS_CHECK_RC"
+    CARROT_PARAMS_CHECK_PID=""
+  else
+    python3 "$DIR/openpilot/system/manager/params_check.py"
+    params_check_rc=$?
+  fi
+  CARROT_PARAMS_CHECK_RESULT="$params_check_rc"
+  if [ "$params_check_rc" != "0" ]; then
     FORCE_REBUILD=1
   fi
 }
@@ -576,6 +680,16 @@ function arm_build_marker {
 # Called after a finished build: flush its outputs, record its inputs, then drop the marker.
 function finish_build_marker {
   local stamp
+  # Fast path: a normal boot with no build in flight and an already-matching
+  # stamp has nothing to flush or record. `sync` here flushes the whole /data
+  # filesystem, which is pure latency on a boot that did not build anything.
+  if [ ! -f "$BUILD_MARKER" ] && [ -f "$BUILD_OK_STAMP" ] && \
+     [ -n "${BUILD_INPUT_STAMP:-}" ] && [ "$BUILD_INPUT_STAMP" = "$(cat "$BUILD_OK_STAMP" 2>/dev/null)" ]; then
+    if [ ! -f "$DIR/prebuilt" ]; then
+      touch "$DIR/prebuilt" && sync -f "$DIR" 2>/dev/null || true
+    fi
+    return 0
+  fi
   if ! sync; then
     echo "Cannot flush build outputs; retaining power-loss recovery marker"
     return 1
@@ -589,6 +703,14 @@ function finish_build_marker {
   fi
   rm -f "$BUILD_MARKER"
   sync -f "$(dirname "$BUILD_MARKER")" 2>/dev/null || true
+  # 快速启动标记：编译成功后补回 prebuilt。
+  # 上游只把 prebuilt 当「发版脚本自带」的标记，而断电恢复
+  # (remove_interrupted_build_state) 会 rm 掉它却无人重建；一旦缺失，
+  # [ ! -f $DIR/prebuilt ] 让此后每次开机都进编译分支，冷编译耗时不可控。
+  # 本函数只在编译成功（或无需编译）时到达：失败会停在 show_startup_failure 的循环里。
+  if [ ! -f "$DIR/prebuilt" ]; then
+    touch "$DIR/prebuilt" && sync -f "$DIR" 2>/dev/null || true
+  fi
 }
 
 # C4: SCons renames a cache copy into place without fsync, so only entries written
@@ -808,6 +930,22 @@ function launch {
   # AGNOS must be current before installing its matching offline wheels. SCons
   # imports native dependency modules while building Params, so bootstrap them
   # before the first SCons invocation.
+  # params_check only inspects the already-compiled params registry, so it does
+  # not need the packages bootstrap installs. Run it in the background here and
+  # collect the result in invalidate_native_build_if_needed: its ~1.6s of fixed
+  # interpreter+Params import cost then overlaps the bootstrap step entirely.
+  CARROT_PARAMS_CHECK_RC="/tmp/carrot_params_check.$$"
+  rm -f "$CARROT_PARAMS_CHECK_RC"
+  # mtime of the compiled registry before any SCons work this boot. If it is
+  # unchanged later, ensure_params_build did not rebuild it, so a second
+  # validation of the same artifact cannot produce a different answer.
+  CARROT_PARAMS_SO_MTIME="$(stat -c %Y "$DIR/openpilot/common/params_pyx.so" 2>/dev/null || echo 0)"
+  (
+    python3 "$DIR/openpilot/system/manager/params_check.py" > /dev/null 2>&1
+    echo $? > "$CARROT_PARAMS_CHECK_RC"
+  ) &
+  CARROT_PARAMS_CHECK_PID=$!
+
   if ! run_startup_command bootstrap_runtime_dependencies; then
     show_startup_failure "Runtime dependency installation failed"
   fi
@@ -850,7 +988,14 @@ function launch {
   # UsbGpuStartupFailed is a persistent param and modeld is its only writer, so one bad
   # bring-up disabled the eGPU for every later boot: auto_install() clears it, but that hook
   # only runs inside build.py, which a normal boot skips. Re-arm once per boot, here.
-  python3 -c 'from openpilot.selfdrive.modeld.chunked_model import rearm_usbgpu; rearm_usbgpu()' 2>/dev/null || true
+  # Run in the background: measured ~1.6s that is almost entirely the fixed cost
+  # of starting an interpreter and importing openpilot.common.params. modeld is
+  # started by the manager much later, so there is nothing to wait for here; the
+  # job is collected right before start_manager, where it has long finished.
+  (
+    python3 -c 'from openpilot.selfdrive.modeld.chunked_model import rearm_usbgpu; rearm_usbgpu()' 2>/dev/null || true
+  ) &
+  CARROT_REARM_USBGPU_PID=$!
   invalidate_modeld_build_if_needed
   invalidate_native_build_if_needed
 
@@ -881,7 +1026,16 @@ function launch {
   fi
   finish_build_marker
   # Never start driving services if a rebuild left the Params registry stale.
-  if ! run_startup_command python3 "$DIR/openpilot/system/manager/params_check.py"; then
+  # Skip the re-check when this boot already validated the very same artifact:
+  # the earlier check passed and params_pyx.so was not rebuilt since, so the
+  # registry cannot differ. This saves ~1.6s (interpreter + Params import) on
+  # every normal boot without weakening the guarantee for a real rebuild.
+  local params_so_now
+  params_so_now="$(stat -c %Y "$DIR/openpilot/common/params_pyx.so" 2>/dev/null || echo 0)"
+  if [ "${CARROT_PARAMS_CHECK_RESULT:-1}" = "0" ] && \
+     [ "$params_so_now" = "${CARROT_PARAMS_SO_MTIME:-none}" ]; then
+    echo "Native Params already validated this boot and not rebuilt; skipping re-check."
+  elif ! run_startup_command python3 "$DIR/openpilot/system/manager/params_check.py"; then
     echo "Native Params still do not match this checkout; not starting manager."
     show_startup_failure "Native Params do not match this checkout"
   fi
@@ -894,6 +1048,12 @@ function launch {
                 /sys/bus/platform/devices/*xhci*/power/control; do
     [ -f "$_usb_p" ] && echo on > "$_usb_p" 2>/dev/null
   done
+  # Collect the background eGPU re-arm. It has normally finished by now, so this
+  # wait costs nothing; it only orders it before modeld can read the param.
+  if [ -n "${CARROT_REARM_USBGPU_PID:-}" ]; then
+    wait "$CARROT_REARM_USBGPU_PID" 2>/dev/null || true
+    CARROT_REARM_USBGPU_PID=""
+  fi
   start_big_model_update
   if ! run_startup_command start_manager; then
     show_startup_failure "Manager failed to start"

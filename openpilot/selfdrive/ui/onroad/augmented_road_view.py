@@ -524,9 +524,12 @@ class AugmentedRoadView(CameraView):
           f"延时[{live_delay.calPerc:.0f}%,{live_delay.lateralDelay:.2f}]"
         )
 
-      # 力矩学习值显示已按需求移除（学习已关闭，显示会误导）。
-      # 恢复：把上面这段补回即可，内容为
-      #   top_right_parts.append(f"力矩[{ltp.calPerc:.0f}%,{live_valid}](...)")
+      if sm.alive["liveTorqueParameters"]:
+        ltp = sm["liveTorqueParameters"]
+        live_valid = "有效" if ltp.liveValid else "无效"
+        top_right_parts.append(
+          f"力矩[{ltp.calPerc:.0f}%,{live_valid}]({ltp.latAccelFactorFiltered:.2f}/{ltp.frictionCoefficientFiltered:.2f})"
+        )
 
       if sm.alive["liveParameters"]:
         lp = sm["liveParameters"]

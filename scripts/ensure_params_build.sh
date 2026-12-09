@@ -40,7 +40,11 @@ fi
 export SCONS_CACHE_DIR="$CACHE_DIR"
 lock_params_cache || exit 1
 
-STAMP="$CACHE_DIR/carrot_params_keys.sha256"
+# 编译记录必须与产物同处 /data：params_pyx.so 在 /data/openpilot 下，而
+# 清缓存（remove_build_state / recover_interrupted_build 里的 rm -rf $SCONS_CACHE）
+# 会把 $CACHE_DIR 里的记录一并删掉，下次开机就误判「Params 变了」而重编
+# params_pyx.so，白白多出 1~3 分钟开机时间。
+STAMP="/data/carrot_params_keys.sha256"
 HEADER_HASH="$(sha256sum "$HEADER" | awk '{print $1}')"
 BUILT_HASH="$(cat "$STAMP" 2>/dev/null || true)"
 
