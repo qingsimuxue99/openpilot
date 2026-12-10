@@ -60,11 +60,14 @@ class CarState(CarStateBase):
 
     # steering wheel
     if self.CP.flags & FordFlags.ALT_STEER_ANGLE:
-      steering_angle_init = cp.vl["SteeringPinion_Data_Alt"]["StePinRelInit_An_Sns"]
-      if not ret.vehicleSensorsInvalid:
-        steering_angle_est = cp.vl["ParkAid_Data"]["ExtSteeringAngleReq2"]
-        self.steering_angle_offset_deg = steering_angle_est - steering_angle_init
-      ret.steeringAngleDeg = steering_angle_init + self.steering_angle_offset_deg
+      # Edge Mk2 broadcasts the steering angle on SteeringPinion_Data_Alt (ID 133)
+      # instead of SteeringPinion_Data (ID 126). Use the compensated steering-angle
+      # estimate -- the same signal every other Ford platform uses.
+      # The previous implementation derived the angle from ParkAid_Data.ExtSteeringAngleReq2,
+      # which is a parking-aid (APA) *request* that is ~0 during normal driving. That made
+      # steeringAngleDeg constantly ~0, causing the car to bias left and not self-center
+      # after turns. Do NOT use that signal as the steering angle feedback.
+      ret.steeringAngleDeg = cp.vl["SteeringPinion_Data_Alt"]["StePinComp_An_Est"]
     else:
       ret.steeringAngleDeg = cp.vl["SteeringPinion_Data"]["StePinComp_An_Est"]
     ret.steeringTorque = cp.vl["EPAS_INFO"]["SteeringColumnTorque"]
