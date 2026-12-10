@@ -925,6 +925,10 @@ function launch {
     if ! run_startup_command python3 "$DIR/openpilot/common/build_time.py"; then
       show_startup_failure "System clock correction failed before build"
     fi
+
+    # 开机动画固化：第一屏 splash 分区 + 第二屏 /usr/comma
+    # 幂等（目标一致时不写入）、失败不阻断启动。首次安装需重启一次才生效。
+    bash "$DIR/openpilot/selfdrive/assets/boot/apply_boot_animation.sh" || true
   fi
 
   # AGNOS must be current before installing its matching offline wheels. SCons

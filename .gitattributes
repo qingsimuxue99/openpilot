@@ -20,5 +20,8 @@ openpilot/system/hardware/tici/updater -diff -merge -text
 *.otf -filter -diff -merge -text
 *.wav -filter -diff -merge -text
 
+# 开机动画原始数据（DDPH 头 + RGB888 像素）必须逐字节一致，禁止 LFS 与 EOL 转换。
+*.bin -filter -diff -merge -text
+
 # Pinned PEAK source hashes must be identical on Windows and Linux.
 tools/jetlink/peak_usb/* text eol=lf
