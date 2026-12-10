@@ -117,7 +117,9 @@ def roll_over(stats, today, last_date):
   """
   if not last_date or today == last_date:
     return last_date
-  stats["daily"][last_date] = round(stats["today"]["km"], 2)
+  # 未来日期（系统时间未同步）只可能是脏数据，不写入 daily
+  if isinstance(last_date, str) and last_date <= today:
+    stats["daily"][last_date] = round(stats["today"]["km"], 2)
   # 跨 ISO 周（周一界线）才清零本周；同一周内跨天不清零
   if _iso_week(last_date) != _iso_week(today):
     stats["week"] = _empty_bucket()
@@ -139,6 +141,10 @@ def load_stats():
       if not isinstance(d.get("daily"), dict):
         d["daily"] = {}
       d.setdefault("date", "")
+      # 丢弃未来日期键：系统时间未同步时可能写入 2033-xx-xx，
+      # 它会永久占据 7 天窗口并让「最近 7 天」图表全部归零
+      _today_iso = date.today().isoformat()
+      d["daily"] = {k: v for k, v in d["daily"].items() if isinstance(k, str) and k <= _today_iso}
       return d
   except Exception:
     pass

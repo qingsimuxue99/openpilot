@@ -234,6 +234,10 @@ class DriveStatsPanel(Widget):
       anchor = max([datetime.date.fromisoformat(k) for k in daily.keys()], default=today - datetime.timedelta(days=6))
       if anchor < today:
         anchor = today
+      # 锚点不得晚于今天：daily 混入未来日期时窗口会被整体推到未来，
+      # 每根柱子都查不到数据，表现为「最近 7 天全部显示 0」
+      if anchor > today:
+        anchor = today
       span = [(anchor - datetime.timedelta(days=i)) for i in range(6, -1, -1)]
       days = [d.isoformat() for d in span]
       values = [float(daily.get(k, 0.0) or 0.0) for k in days]
