@@ -94,7 +94,16 @@ class CarState(CarStateBase):
     ret.cruiseState.speed = cp.vl["EngBrakeData"]["Veh_V_DsplyCcSet"] * (CV.KPH_TO_MS if is_metric else CV.MPH_TO_MS)
     ret.cruiseState.enabled = cp.vl["EngBrakeData"]["CcStat_D_Actl"] in (4, 5)
     ret.cruiseState.available = cp.vl["EngBrakeData"]["CcStat_D_Actl"] in (3, 4, 5)
-    ret.cruiseState.nonAdaptive = cp.vl["Cluster_Info1_FD1"]["AccEnbl_B_RqDrv"] == 0
+    # Edge Mk2 (ALT_STEER_ANGLE) does not broadcast a valid AccEnbl_B_RqDrv on
+    # this platform: the signal stays at 0 (Normal_Cruise) even when the driver
+    # has enabled adaptive cruise on the head unit. That makes nonAdaptive True
+    # and blocks engagement with "Adaptive Cruise Disabled" (wrongCruiseMode).
+    # Use the cruise system state instead: CcStat_D_Actl 3/4/5 = Standby/Active,
+    # which is the same signal already used for cruiseState.available/enabled.
+    if self.CP.flags & FordFlags.ALT_STEER_ANGLE:
+      ret.cruiseState.nonAdaptive = cp.vl["EngBrakeData"]["CcStat_D_Actl"] not in (3, 4, 5)
+    else:
+      ret.cruiseState.nonAdaptive = cp.vl["Cluster_Info1_FD1"]["AccEnbl_B_RqDrv"] == 0
     ret.cruiseState.standstill = cp.vl["EngBrakeData"]["AccStopMde_D_Rq"] == 3
     ret.accFaulted = cp.vl["EngBrakeData"]["CcStat_D_Actl"] in (1, 2)
     if not self.CP.openpilotLongitudinalControl:
