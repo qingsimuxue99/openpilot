@@ -191,6 +191,13 @@ def main() -> None:
     ["modelV2", "carState", "liveTracks", "livePose"],
     poll=poll,
     ignore_alive=["livePose"],
+    # liveTracks is published at the source radar CAN cadence. On platforms without
+    # a high-rate radar (e.g. Ford Edge Mk2) it can be ~8 Hz, below cereal's 14 Hz
+    # average-frequency floor. The data is still valid and usable, so ignore only the
+    # average-frequency check -- keep alive/valid checks. Otherwise radarState.valid
+    # goes False and selfdrived reports "Communication Issue Between Processes"
+    # (commIssue), disabling ACC while driving.
+    ignore_avg_freq=["liveTracks"],
     ignore_valid=["livePose"],
   )
   pm = messaging.PubMaster(["radarState"])
