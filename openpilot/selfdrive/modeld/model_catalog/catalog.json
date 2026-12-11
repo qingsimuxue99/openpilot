@@ -156,5 +156,19 @@
     "jetson_spec": "light-speed-2.json",
     "jetson_release": "light-speed-2-release.json",
     "egpu_only": true
+  },
+  "springbock": {
+    "name": "Springbock Model (December 09, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/springbock/manifest.json",
+    "egpu": {
+      "model_id": "comma-springbock-2acfece-165e00a3",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 764648487,
+      "sha256": "165e00a350b6361bf8fb06c296fb8e5f1f5b65464b48836bb88080f32d2b1ed0",
+      "url": "http://op.gitop.vip:82/egpu/models/springbock/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
   }
 }
