@@ -23,6 +23,7 @@ class CarState(CarStateBase):
     self.distance_button = 0
     self.lc_button = 0
     self.steering_angle_offset_deg = 0.0
+    self.steering_angle_offset_initialized = False
     self.vehicle_sensors_valid = False
 
   def update(self, can_parsers) -> structs.CarState:
@@ -60,14 +61,22 @@ class CarState(CarStateBase):
 
     # steering wheel
     if self.CP.flags & FordFlags.ALT_STEER_ANGLE:
-      # Edge Mk2 broadcasts the steering angle on SteeringPinion_Data_Alt (ID 133)
-      # instead of SteeringPinion_Data (ID 126). Use the compensated steering-angle
-      # estimate -- the same signal every other Ford platform uses.
-      # The previous implementation derived the angle from ParkAid_Data.ExtSteeringAngleReq2,
-      # which is a parking-aid (APA) *request* that is ~0 during normal driving. That made
-      # steeringAngleDeg constantly ~0, causing the car to bias left and not self-center
-      # after turns. Do NOT use that signal as the steering angle feedback.
-      ret.steeringAngleDeg = cp.vl["SteeringPinion_Data_Alt"]["StePinComp_An_Est"]
+      # Edge Mk2 has a SASM and broadcasts its steering angle on SteeringPinion_Data_Alt
+      # (ID 133) as StePinRelInit_An_Sns -- a live sensor reading that tracks the wheel.
+      # Do NOT use StePinComp_An_Est here: on this platform it is invalid (qf=0, raw=0),
+      # which the DBC offset turns into a constant -1600 deg and breaks lane keeping.
+      #
+      # The steering angle needs a zero-point reference. Calibrate the offset ONCE, using
+      # ParkAid_Data.ExtSteeringAngleReq2 as the absolute reference when sensors are valid,
+      # then keep it fixed. Recomputing it every frame (the original code) algebraically
+      # cancels out StePinRelInit_An_Sns and leaves only the APA request (~0), which caused
+      # the car to drift left and not self-center after turns.
+      steering_angle_init = cp.vl["SteeringPinion_Data_Alt"]["StePinRelInit_An_Sns"]
+      if not self.steering_angle_offset_initialized and not ret.vehicleSensorsInvalid:
+        steering_angle_est = cp.vl["ParkAid_Data"]["ExtSteeringAngleReq2"]
+        self.steering_angle_offset_deg = steering_angle_est - steering_angle_init
+        self.steering_angle_offset_initialized = True
+      ret.steeringAngleDeg = steering_angle_init + self.steering_angle_offset_deg
     else:
       ret.steeringAngleDeg = cp.vl["SteeringPinion_Data"]["StePinComp_An_Est"]
     ret.steeringTorque = cp.vl["EPAS_INFO"]["SteeringColumnTorque"]
