@@ -24,7 +24,7 @@
 import json
 import os
 import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 from openpilot.selfdrive.carrot.amapnavi.config import UnifiedParams
 
@@ -56,6 +56,12 @@ class ConfigWeb:
         controller = self.controller
 
         class ConfigWebRequestHandler(BaseHTTPRequestHandler):
+            def setup(self):
+                super().setup()
+                # 兜底：单个连接最长 5 分钟，防止慢/中断的请求永久占住线程
+                # （大归档上传/下载在这个时限内足够完成）。
+                self.connection.settimeout(300)
+
             def safe_write(self, data):
                 """安全写入数据，处理连接中断"""
                 try:
@@ -286,7 +292,9 @@ class ConfigWeb:
         """启动Web服务器"""
         try:
             handler = self.create_web_handler()
-            self.web_server = HTTPServer(('0.0.0.0', self.port), handler)
+            # ThreadingHTTPServer：每个连接独立线程，避免某个慢/断客户端(如中断的
+            # 大归档上传)占住单线程 HTTPServer 导致整个 8088 页面打不开。
+            self.web_server = ThreadingHTTPServer(('0.0.0.0', self.port), handler)
             self.web_server.timeout = 30
             print(f"🌐 amapnavi Web服务器启动在端口 {self.port}")
             self.web_server.serve_forever()
