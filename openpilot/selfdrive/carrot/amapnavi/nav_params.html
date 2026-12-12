@@ -811,6 +811,15 @@
                 ],
                 category: "盲区合并来源"
             },
+            "IgnoreBlindOnManualBlinker": {
+                chineseName: "手动打灯变道忽略盲区合并",
+                defaultValue: 0,
+                description: "开启后，打某侧转向灯期间忽略该侧外挂合并盲区与实线，避免挡住驾驶员已打灯的变道；松灯立即恢复。仅影响外挂来源，不影响原车盲区。0:关闭，1:开启",
+                inputRange: [0, 1],
+                step: 1,
+                uiType: "number",
+                category: "盲区合并来源"
+            },
             "LaneMergeToBlindspot": {
                 chineseName: "实线并入盲区",
                 defaultValue: 1,

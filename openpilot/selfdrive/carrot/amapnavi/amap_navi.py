@@ -586,6 +586,21 @@ class AmapNaviServ:
     def _src(bit, value):
       return bool(value) and bool(mask & bit)
 
+    # 手动打灯变道忽略外挂合并盲区/实线：开关开启 + "外接控制原车转向拨杆"=0
+    # （即原车拨杆由驾驶员手动操作，打灯代表真实变道意图；=1 时拨杆由外挂系统
+    # 自动控制，不算手动打灯） + 原车拨杆打了某侧灯时，该侧发布的合并盲区强制为
+    # False、线型置 -1(未知，card.py 不覆盖 OEM 线型)，让 desire_helper 看不到
+    # 外挂来源的这两类阻挡；松灯立即恢复。
+    # 用 UnifiedParams 读自定义参数、self.sm 里已订阅的 carState 读原车拨杆。
+    ignore_left = False
+    ignore_right = False
+    if (unified_params.get_bool("IgnoreBlindOnManualBlinker")
+        and unified_params.get_int("StockBlinkerCtrl") == 0):
+      cs = self.sm['carState'] if self.sm.alive['carState'] else None
+      if cs is not None:
+        ignore_left = bool(cs.leftBlinker)
+        ignore_right = bool(cs.rightBlinker)
+
     # 注：实线(shared.*_lane_blind，原掩码位 32)已从"盲区"通道移除 ——
     #   实线属线型问题，由下面的 xiaogeLeftLine/xiaogeRightLine → carState.leftLaneLine
     #   → desire_helper 的 LaneLineCheck 判据单独处理。混进盲区会把它变成 BSD 判据，
@@ -598,13 +613,13 @@ class AmapNaviServ:
     lidar_off_l = bool(shared.suppress_lidar_l)
     lidar_off_r = bool(shared.suppress_lidar_r)
 
-    msg.amapNavi.xiaogeBlindL = bool(
+    msg.amapNavi.xiaogeBlindL = False if ignore_left else bool(
       _src(1, shared.left_blind)
       or (not lidar_off_l and (
         _src(2, shared.lidar_lblind) or _src(4, shared.lidar_lfblind)
         or _src(8, shared.lidar_lbblind) or _src(16, shared.lidar_car_lblind)))
       or _src(64, shared.leftFrontBlind))
-    msg.amapNavi.xiaogeBlindR = bool(
+    msg.amapNavi.xiaogeBlindR = False if ignore_right else bool(
       _src(1, shared.right_blind)
       or (not lidar_off_r and (
         _src(2, shared.lidar_rblind) or _src(4, shared.lidar_rfblind)
@@ -618,8 +633,10 @@ class AmapNaviServ:
     lane_online = bool(self.transport.lane_online)
     line_valid = lane_online and bool(shared.lane_publish_valid)
     msg.amapNavi.xiaogeLineValid = line_valid
-    msg.amapNavi.xiaogeLeftLine = (1 if shared.left_lane >= 1 else 0) if line_valid else -1
-    msg.amapNavi.xiaogeRightLine = (1 if shared.right_lane >= 1 else 0) if line_valid else -1
+    # 打灯侧线型置 -1：card.py 只在 >=0 时才用外挂线型覆盖 OEM，
+    # -1 即"本帧该侧不提供外挂线型"，保留原车线型判断，不被外挂实线挡住变道。
+    msg.amapNavi.xiaogeLeftLine = -1 if ignore_left else ((1 if shared.left_lane >= 1 else 0) if line_valid else -1)
+    msg.amapNavi.xiaogeRightLine = -1 if ignore_right else ((1 if shared.right_lane >= 1 else 0) if line_valid else -1)
     # 是否允许把实线并入盲区（Web 参数，card.py 据此决定要不要拦截变道）
     # 与其它参数一致：由 update_param() 统一刷新
     msg.amapNavi.laneAsBlind = bool(self.laneAsBlind)

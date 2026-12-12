@@ -151,6 +151,12 @@ class UnifiedParams:
             #       不并入盲区(见 amap_navi.public_amap_navi 的说明)
             "XiaogeBlindSources": 95,
 
+            # 手动打灯变道时忽略外挂盲区合并与实线：打该侧灯期间，card.py 不把
+            # xiaogeBlindL/R 并入 BlindspotOnnx、不把 xiaogeLeftLine/RightLine 并入
+            # carState 线型，避免合并盲区/实线挡住驾驶员已明确意图的变道；松灯即恢复。
+            # 0=关闭（默认），1=开启。仅影响外挂来源，原车 BlindspotOem 不受影响。
+            "IgnoreBlindOnManualBlinker": 0,
+
             # 兼容旧配置。实线现在写入 CarState.left/rightLaneLine，
             # 由 desire_helper 的 LaneLineCheck 判据处理，不再并入盲区。
             "LaneMergeToBlindspot": 1,
