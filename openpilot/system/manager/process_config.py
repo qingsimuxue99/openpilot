@@ -17,7 +17,16 @@ WEBCAM = os.getenv("USE_WEBCAM") is not None
 CARROT_WEB_EXTERNAL = os.getenv("CARROT_WEB_EXTERNAL") == "1"
 
 def driverview(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return started or params.get_bool("IsDriverViewEnabled")
+  # [设置模式相机保活] 设置模式(device_go_off_road)下让 camerad 继续运行，
+  # 相机链路不再随 started 翻转而重启。
+  # 原逻辑切回行驶模式时 camerad 需重新初始化 CSI/ISP，而 modeld 同时加载
+  # 大模型(eGPU)抢 CPU，selfdrived(Python，起得更快) 抢先执行
+  # all_alive(camera_packets) → 误报 cameraMalfunction
+  # (ET.PERMANENT，只能重启设备清除)。保活后相机已在出帧，selfdrived 首次
+  # update 即可 alive，误报不再触发，切换画面也无需黑屏重建。
+  # device_go_off_road 带 CLEAR_ON_MANAGER_START，重启自动清除，不影响正常开机。
+  return (started or params.get_bool("IsDriverViewEnabled")
+          or params.get_bool("device_go_off_road"))
 
 def notcar(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and CP.notCar

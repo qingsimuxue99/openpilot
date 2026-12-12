@@ -455,7 +455,12 @@ class SelfdriveD:
     if self.sm.recv_frame['managerState'] and (not_running - self.ignored_processes - dm_fallback_processes):
       self.events.add(EventName.processNotRunning)
     else:
-      if not SIMULATION and not self.rk.lagging:
+      # [相机启动宽限] 与下方 controlsMismatch 的启动宽限同理：切模式/上路瞬间
+      # camerad 需重新初始化 CSI/ISP，首帧未到达时 all_alive() 必为 False；此时
+      # modeld 若正在加载大模型(eGPU)会进一步拖慢相机上电。而 cameraMalfunction
+      # 与 cameraFrameRate 均挂 ET.PERMANENT（只能重启设备清除），误报一次就钉死。
+      # 宽限过后照常判定，真实相机故障仍在 5s 之后如实上报。
+      if not SIMULATION and not self.rk.lagging and self.sm.frame*DT_CTRL > 5.:
         if not self.sm.all_alive(self.camera_packets):
           self.events.add(EventName.cameraMalfunction)
         elif not self.sm.all_freq_ok(self.camera_packets):
