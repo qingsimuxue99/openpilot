@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from openpilot.common.constants import CV
 from openpilot.selfdrive.carrot.deceleration_source import (
   deceleration_source_presentation,
+  external_navigation_connected,
   format_vehicle_navi_junction,
 )
 from openpilot.selfdrive.ui.amapnavi_overlay import draw_bsd_panel, draw_ext_state_badge, ext_state_from
@@ -128,15 +129,29 @@ class SetSpeedOverride:
     # 2) apply_speed (desiredSpeed/source)
     desired_speed = None
     desired_source = ""
+    vehicle_navi_using = False
     try:
-      desired_speed = float(sm['carrotMan'].desiredSpeed)
-      desired_source = str(sm['carrotMan'].desiredSource or "")
+      cm = sm['carrotMan']
+      desired_speed = float(cm.desiredSpeed)
+      desired_source = str(cm.desiredSource or "")
+      carrot_navi_connected = False
+      try:
+        carrot_navi_connected = bool(
+          sm.alive['carrotNavi'] and sm.valid['carrotNavi'] and getattr(sm['carrotNavi'], 'connected', False)
+        )
+      except Exception:
+        carrot_navi_connected = False
+      external_nav_active = external_navigation_connected(getattr(cm, 'remote', ''), carrot_navi_connected)
+      vehicle_navi_using = bool(getattr(cm, 'vehicleNaviAvailable', False)) and not external_nav_active
     except Exception:
       desired_speed = None
       desired_source = ""
+      vehicle_navi_using = False
 
     if desired_speed is not None and 0 < desired_speed < 200 and desired_speed < set_speed_kph:
-      label, speed_color_mode = deceleration_source_presentation(desired_source)
+      label, speed_color_mode = deceleration_source_presentation(
+        desired_source, vehicle_navi_active=vehicle_navi_using,
+      )
       return SetSpeedOverrideState(
         active=True,
         speed_kph=desired_speed,
@@ -153,6 +168,9 @@ class SetSpeedOverride:
       speed_color_mode=0,
       force_persist=False,
     )
+
+
+CURVE_SLOT_LABELS = ("curve", "ramp", "vturn")
 
 
 class HudRenderer(Widget):
@@ -872,6 +890,11 @@ class HudRenderer(Widget):
       align="center_bottom",
     )
 
+    # Curve-family values (vNAVI curve/ramp, vision vturn) always occupy the right-hand curve slot so the number does
+    # not hop between the override slot and the preview slot as the deciding source changes.
+    ov_is_curve = ov.active and ov.label in CURVE_SLOT_LABELS
+    ov_color = rl.GREEN
+    ov_text = ov_label = ""
     if ov.active:
       ov_speed = float(ov.speed_kph)
       if not ui_state.is_metric:
@@ -894,6 +917,7 @@ class HudRenderer(Widget):
         ov_text = "111"
         ov_label = "vturn"
 
+    if ov.active and not ov_is_curve:
       draw_text_ui_style(
         ov_text, bx + 250, by - 50 + 5, 50, ov_color,
         font=self._font_display,
@@ -924,18 +948,23 @@ class HudRenderer(Widget):
       curve_is_ramp = False
       junction_badge = ""
 
-    if 0.0 < curve_speed < 250.0:
+    curve_slot = None
+    if ov_is_curve:
+      curve_slot = (ov_text, ov_label, ov_color)
+    elif 0.0 < curve_speed < 250.0:
       disp_curve = curve_speed if ui_state.is_metric else curve_speed * KM_TO_MILE
-      curve_label = "ramp" if curve_is_ramp else "curve"
+      curve_slot = (str(int(round(disp_curve))), "ramp" if curve_is_ramp else "curve", COLORS.VEHICLE_NAVI_LAVENDER)
+    if curve_slot is not None:
+      curve_text, curve_label, curve_color = curve_slot
       draw_text_ui_style(
-        str(int(round(disp_curve))), bx + 345, by - 50 + 5, 44, COLORS.VEHICLE_NAVI_LAVENDER,
+        curve_text, bx + 345, by - 50 + 5, 44, curve_color,
         font=self._font_display,
         border_width=1.0,
         shadow_offset=5.0,
         align="center_bottom",
       )
       draw_text_ui_style(
-        curve_label, bx + 345, by - 96, 26, COLORS.VEHICLE_NAVI_LAVENDER,
+        curve_label, bx + 345, by - 96, 26, curve_color,
         font=self._font_display,
         border_width=1.0,
         shadow_offset=5.0,
@@ -1682,18 +1711,22 @@ class HudRenderer(Widget):
     info = self._get_turn_info_hud_data()
     n_go_pos_dist = info["n_go_pos_dist"]
     n_go_pos_time = info["n_go_pos_time"]
+    x_turn_info = info["x_turn_info"]
+    x_dist_to_turn = info["x_dist_to_turn"]
+    has_goal = n_go_pos_dist > 0 and n_go_pos_time > 0
 
-    if not (n_go_pos_dist > 0 and n_go_pos_time > 0):
+    if not has_goal and x_turn_info <= 0:
       return
 
     # 垂直基准 tbt_y 不变；以下每个文字都用"底边"定位（_draw_text_left_bottom），
     # 标题贴框顶、右侧三行从标题下方依次往下排，彼此以及与绿块都不会叠在一起。
-    tbt_x = int(rect.x + rect.width - 800)
+    box_w = 790 if has_goal else 360
+    tbt_x = int(rect.x + rect.width - box_w - 10)
     tbt_y = int(rect.y + rect.height - 250) - 20
 
     frame_x = tbt_x
     frame_y = tbt_y - 66
-    frame_w = 790
+    frame_w = box_w
     frame_h = 306
 
     self._draw_round_box(
@@ -1716,15 +1749,14 @@ class HudRenderer(Widget):
         font=self._font_display, border_width=2.0, shadow_offset=4.0,
       )
 
-    x_turn_info = info["x_turn_info"]
-    x_dist_to_turn = info["x_dist_to_turn"]
-
     if x_turn_info > 0:
       bx = tbt_x + 100
       by = tbt_y + 85
+      atc_type = info["atc_type"]
+      atc_active_type = bool(atc_type and atc_type not in ("none", "none prepare"))
 
-      if info["atc_type"]:
-        fill_color = rl.Color(0, 255, 0, 100) if "prepare" in info["atc_type"] else rl.GREEN
+      if atc_active_type:
+        fill_color = rl.Color(0, 255, 0, 100) if "prepare" in atc_type else rl.GREEN
         self._draw_round_box(
           bx - 80, by - 90, 160, 230,
           fill_color,
@@ -1747,6 +1779,21 @@ class HudRenderer(Widget):
           align="center_bottom",
         )
 
+      if not has_goal:
+        if atc_active_type:
+          if "canceled" in atc_type:
+            atc_label, atc_color = "ATC 취소", rl.YELLOW
+          elif "prepare" in atc_type:
+            atc_label, atc_color = "ATC 준비", rl.Color(180, 255, 180, 255)
+          else:
+            atc_label, atc_color = "ATC 작동", rl.GREEN
+        else:
+          atc_label, atc_color = "V-NAVI", COLORS.VEHICLE_NAVI_LAVENDER
+        self._draw_text_left_bottom(
+          atc_label, tbt_x + 195, tbt_y + 100, 34, atc_color,
+          font=self._font_bold, border_width=2.0, shadow_offset=4.0,
+        )
+
     # 右侧三行（到达时间 / 剩余距离 / 监控·测速提示）整体上移：从 tbt_y+80 起按实测
     # 字高往下排，行间留 12~14px，最后一行还被框底兜住，不会顶出框外。
     eta_text = self._format_eta_text(n_go_pos_time)
@@ -1756,6 +1803,9 @@ class HudRenderer(Widget):
     eta_bottom = tbt_y + 80
     dist_bottom = eta_bottom + (eta_h + 12 if eta_text else 0)
     label_y = min(dist_bottom + (dist_h + 14 if go_dist_text else 0), frame_y + frame_h - 34)
+
+    if not has_goal:
+      return
 
     if info["sdi_descr"]:
       label_x = tbt_x + 200

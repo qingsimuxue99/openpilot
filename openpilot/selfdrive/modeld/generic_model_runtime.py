@@ -61,8 +61,16 @@ def model_metadata(jits, *, device='AMD'):
     if (tuple(specs['nav_map'][0]) != (1, 1, 256, 256) or np.dtype(specs['navigation'][1]) != np.float32
         or contract not in ((np.dtype(np.uint8), (47,)), (np.dtype(np.float32), (1, 47)))):
       raise ValueError('unsupported navigation input contract')
-  if set(specs) != {'new_img', 'desire', 'traffic_convention', 'action_t'} | set(state_pairs) | nav:
+  # Behavior Conditioning Model (commaai cb734f8) adds a scalar behavior_cond
+  # input. It is optional: 7-input models have no such key and stay unchanged.
+  behavior_cond = {'behavior_cond'} if 'behavior_cond' in specs else set()
+  allowed = {'new_img', 'desire', 'traffic_convention', 'action_t'} | set(state_pairs) | nav | behavior_cond
+  if set(specs) != allowed:
     raise ValueError('unsupported generic model inputs')
+  if behavior_cond:
+    shape, dtype, _ = specs['behavior_cond']
+    if tuple(shape) != (1, 1) or np.dtype(dtype) != np.float32:
+      raise ValueError('unsupported behavior_cond input')
   for name, next_name in state_pairs.items():
     shape, dtype, state_device = specs[name]
     out_shape, out_dtype, out_device = outputs[next_name]

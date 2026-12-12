@@ -37,6 +37,7 @@ class MessageState:
   ignore_alive: bool = False
   ignore_checksum: bool = False
   ignore_counter: bool = False
+  enforce_size: bool = False  # Opt-in for protocol variants sharing an address.
   frequency: float = 0.0
   timeout_threshold: float = 1e5  # default to 1Hz threshold
   vals: list[float] = field(default_factory=list)
@@ -53,6 +54,8 @@ class MessageState:
       self.last_warning_log_nanos = last_update_nanos
 
   def parse(self, nanos: int, dat: bytes) -> bool:
+    if self.enforce_size and len(dat) != self.size:
+      return False
     tmp_vals: list[float] = [0.0] * len(self.signals)
     checksum_failed = False
     counter_failed = False
@@ -136,10 +139,12 @@ class VLDict(dict):
 
 
 class CANParser:
-  def __init__(self, dbc_name: str, messages: list[tuple[str | int, int]], bus: int):
+  def __init__(self, dbc_name: str, messages: list[tuple[str | int, int]], bus: int, ignore_counter: bool = False,
+               *, dbc_overlay: str | None = None):
     self.dbc_name: str = dbc_name
     self.bus: int = bus
-    self.dbc: DBC = DBC(dbc_name)
+    self.dbc: DBC = DBC(dbc_name, overlay=dbc_overlay) if dbc_overlay is not None else DBC(dbc_name)
+    self.ignore_counter: bool = ignore_counter
 
     self.vl: dict[int | str, dict[str, float]] = VLDict(self)
     self.vl_all: dict[int | str, dict[str, list[float]]] = {}
@@ -192,7 +197,7 @@ class CANParser:
       size=msg.size,
       signals=list(msg.sigs.values()),
       ignore_alive=freq is not None and math.isnan(freq),
-      ignore_counter=ignore_counter,
+      ignore_counter=ignore_counter or self.ignore_counter,
     )
     state.first_seen_nanos = time.monotonic_ns()  # 등록시 즉시 타임스탬프 설정
     if freq is not None and freq > 0:

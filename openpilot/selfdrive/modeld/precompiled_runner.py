@@ -34,6 +34,9 @@ USBGPU_WARMUP_TIMEOUT = float(os.getenv('USBGPU_WARMUP_TIMEOUT', 20.0))
 # and disable the eGPU for the rest of the ignition cycle, so the steady budget keeps that
 # slow frame recoverable while a real hang still costs at most one bounded stall.
 USBGPU_RUN_TIMEOUT = float(os.getenv('USBGPU_RUN_TIMEOUT', 1.5))
+# Behavior Conditioning Model (commaai cb734f8) takes a scalar behavior_cond.
+# Default matches upstream; only models that declare the input consume it.
+BEHAVIOR_COND = float(os.getenv('BEHAVIOR_COND', '1.0'))
 
 _retiring_workers = []
 _retiring_lock = threading.Lock()
@@ -84,6 +87,10 @@ class PrecompiledModelState:
       self.vision_input_names = [name for name in self.input_shapes if 'img' in name]
       self.frame_size = info['frame_size']
       self.checkpoint = info['checkpoint']
+      # Match comma's pack_inputs/warmup: seed the conditioning input with the
+      # default before the first frame. Harmless for models without this input.
+      if 'behavior_cond' in self.views:
+        self.views['behavior_cond'][:] = BEHAVIOR_COND
     except BaseException as exc:
       self.failed = True
       self.close()
@@ -140,6 +147,10 @@ class PrecompiledModelState:
     self.prev_desire[:] = inputs['desire_pulse']
     for name in ('traffic_convention', 'action_t'):
       self.views[name][:] = inputs[name]
+    # Upstream override per frame; falls back to the env default. Only present
+    # for behavior-conditioned models, so no effect on the other checkpoints.
+    if 'behavior_cond' in self.views:
+      self.views['behavior_cond'][:] = inputs.get('behavior_cond', BEHAVIOR_COND)
     for name in ('nav_map', 'navigation'):
       if name in self.views:
         self.views[name][:] = inputs.get(name, 0)

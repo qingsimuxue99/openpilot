@@ -323,25 +323,23 @@
       el.appendChild(note);
     }
 
-    // Render the bar for the active model and for the selected one as well: while a
-    // switch is downloading, that model is neither "downloaded" nor "active" yet, so
-    // gating on those two hid the bar exactly while the transfer was running.
+    // Always render the progress node: the live status names the model being fetched by
+    // sha, and a card that only exists for downloaded/active/selected models is missing
+    // exactly while a freshly picked model is still downloading.
     // The amount line mirrors the settings card's wording.
-    if (model.downloaded || model.active || model.selected) {
-      const bar = document.createElement("div");
-      bar.className = "progress";
-      const fill = document.createElement("i");
-      bar.appendChild(fill);
-      el.appendChild(bar);
-      const amount = document.createElement("div");
-      amount.className = "amount";
-      amount.style.cssText = "margin-top:6px;font-size:12px;opacity:.75";
-      el.appendChild(amount);
-      el.dataset.progressFor = model.sha256;
-      // Drive the bar from the *delivery*, not from the raw file: an ONNX on disk with the
-      // precompiled package still missing is not a state a reboot can start from.
-      el.dataset.downloaded = (model.downloaded && ready) ? "1" : "0";
-    }
+    const bar = document.createElement("div");
+    bar.className = "progress";
+    const fill = document.createElement("i");
+    bar.appendChild(fill);
+    el.appendChild(bar);
+    const amount = document.createElement("div");
+    amount.className = "amount";
+    amount.style.cssText = "margin-top:6px;font-size:12px;opacity:.75";
+    el.appendChild(amount);
+    el.dataset.progressFor = model.sha256;
+    // Drive the bar from the *delivery*, not from the raw file: an ONNX on disk with the
+    // precompiled package still missing is not a state a reboot can start from.
+    el.dataset.downloaded = (model.downloaded && ready) ? "1" : "0";
     return el;
   }
 

@@ -1,133 +1,59 @@
 {
-  "n16": {
-    "name": "N16 Nav",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/n16/manifest.json",
+  "springbock": {
+    "name": "Springbock Model (December 08, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/springbock/manifest.json",
     "egpu": {
-      "model_id": "comma-nav-n16-afbf2e54-52205044",
+      "model_id": "comma-sm-2acfece9-75bfdc50",
       "filename": "big_driving_tinygrad.pkl",
-      "size": 822465506,
-      "sha256": "52205044e136efb64a6a841c9b016cf35b1db81186dd0f941b62eee5ebdcde24",
-      "url": "http://op.gitop.vip:82/egpu/models/n16/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "n16.json",
-    "jetson_release": "../jetlink/host_release.json"
-  },
-  "md-v3": {
-    "name": "MD v3",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/md-v3/manifest.json",
-    "egpu": {
-      "model_id": "comma-pr39087-md-v3-e86b58dc-d4c7a3fc",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 799941965,
-      "sha256": "d4c7a3fcfc95813826ca871a80bea18df833aacb2eb6f5333e25a01e65b1a422",
-      "url": "http://op.gitop.vip:82/egpu/models/md-v3/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "md-v3.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "flip-flop": {
-    "name": "Flip Flop",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/flip-flop/manifest.json",
-    "egpu": {
-      "model_id": "comma-ffm-9fba666f-f0667cf6",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 775663355,
-      "sha256": "f0667cf6cf7827db467f7a5212620b876477cfea172257dcd97e26132344a3a4",
-      "url": "http://op.gitop.vip:82/egpu/models/flip-flop/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "md-v3.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "light-speed": {
-    "name": "Light speed",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/light-speed/manifest.json",
-    "egpu": {
-      "model_id": "comma-light-speed-c7cbe5de-33ba0928",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 790445184,
-      "sha256": "33ba092837e85c20ead465050673d11fbac1dd17dbaebc6c9fd77e64186019a3",
-      "url": "http://op.gitop.vip:82/egpu/models/light-speed/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "light-speed.json",
-    "jetson_release": "light-speed-release.json"
-  },
-  "train-track": {
-    "name": "Train Track",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/train-track/manifest.json",
-    "egpu": {
-      "model_id": "comma-ttm-e46b35b0-965bc2f7",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 799941965,
-      "sha256": "965bc2f7af1b47bdbc007bca553cc79073d1c1fe41ba8b18e55c653b780b7aa8",
-      "url": "http://op.gitop.vip:82/egpu/models/train-track/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "train-track.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "mdm-v1": {
-    "name": "MDM v1",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/mdm-v1/manifest.json",
-    "egpu": {
-      "model_id": "comma-pr39047-mdm-v1-4bfb5340-e20cde17",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 799992777,
-      "sha256": "e20cde17a9b0a397524c5f0745c5ac47393fd9db40d10f3ea928e6c1fafef4b7",
-      "url": "http://op.gitop.vip:82/egpu/models/mdm-v1/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "mdm-v1.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "resaction": {
-    "name": "ResAction",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/resaction/manifest.json",
-    "egpu": {
-      "model_id": "comma-pr39037-resaction-4bfb5340-cc75858d",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 799992286,
-      "sha256": "cc75858d5e007b725b6264e194da4321d7874a212dc631b8f40a215dfd172cd2",
-      "url": "http://op.gitop.vip:82/egpu/models/resaction/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "resaction.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "cinque-v3": {
-    "name": "CTM V3",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/cinque-v3/manifest.json",
-    "egpu": {
-      "model_id": "comma-pr38932-cinque-v3-892fc3a1-e758b96d",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 776634338,
-      "sha256": "e758b96df27858ea97122d18554930d04f9f8bda417417074edfb3a72b008d0b",
-      "url": "http://op.gitop.vip:82/egpu/models/cinque-v3/big_driving_tinygrad.pkl"
-    },
-    "jetson_spec": "cinque-v3.json",
-    "jetson_release": "md-v3-release.json"
-  },
-  "light-speed-2": {
-    "name": "Light speed 2",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/light-speed-2/manifest.json",
-    "egpu": {
-      "model_id": "comma-light-speed-2-b92fc482-b4dead3e",
-      "filename": "big_driving_tinygrad.pkl",
-      "size": 767228907,
-      "sha256": "b4dead3ee091d66ab002a6b8e716c26f4f79e3c931e4be5f48e017ba92f6e960",
-      "url": "http://op.gitop.vip:82/egpu/models/light-speed-2/big_driving_tinygrad.pkl"
+      "size": 764602423,
+      "sha256": "75bfdc505eea7aef3abd902874cb11074fd83db51540c16f94103a57960c093a",
+      "url": "http://op.gitop.vip:82/egpu/models/springbock/big_driving_tinygrad.pkl"
     },
     "jetson_spec": "light-speed-2.json",
-    "jetson_release": "light-speed-2-release.json"
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
   },
-  "fairy-tale": {
-    "name": "Fairy Tale v1.1",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/fairy-tale/manifest.json",
+  "impala": {
+    "name": "Impala Model (December 08, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/impala/manifest.json",
     "egpu": {
-      "model_id": "comma-pr39415-fairy-tale-be5faae-e62c2ae9",
+      "model_id": "comma-im-ac0f90eb-6e683533",
       "filename": "big_driving_tinygrad.pkl",
-      "size": 764592225,
-      "sha256": "e62c2ae933bd6d3e7a4b3c548a8b6b90ebf9aee7420bb9cbafbd2b2e1e9379bc",
-      "url": "http://op.gitop.vip:82/egpu/models/fairy-tale/big_driving_tinygrad.pkl"
+      "size": 764602423,
+      "sha256": "6e683533a97ada00ef202b671a6fd89e2052df1dba610770d834dd085b6977fc",
+      "url": "http://op.gitop.vip:82/egpu/models/impala/big_driving_tinygrad.pkl"
     },
-    "jetson_spec": "md-v3.json",
-    "jetson_release": "md-v3-release.json"
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
+  },
+  "behavior_conditioning": {
+    "name": "Behavior Conditioning Model (December 08, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/behavior_conditioning/manifest.json",
+    "egpu": {
+      "model_id": "comma-bcm-cb734f8b-ce5db70d",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 765667172,
+      "sha256": "ce5db70d09a5f6063850b26f77033fd3f8a46374636031357214db8f0813250d",
+      "url": "http://op.gitop.vip:82/egpu/models/behavior_conditioning/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
+  },
+  "warthog": {
+    "name": "Warthog Model (December 02, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/warthog/manifest.json",
+    "egpu": {
+      "model_id": "comma-wm-8c01fe6b-a6e9b1ea",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 764602423,
+      "sha256": "a6e9b1ea5ce71bd41f0385d83c44d77930ad30278f7ee8bed2cb029824ecd99a",
+      "url": "http://op.gitop.vip:82/egpu/models/warthog/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed-2.json",
+    "jetson_release": "light-speed-2-release.json",
+    "egpu_only": true
   },
   "etcw-driving": {
     "name": "ETCW Driving (November 21, 2026)",
@@ -157,18 +83,134 @@
     "jetson_release": "light-speed-2-release.json",
     "egpu_only": true
   },
-  "springbock": {
-    "name": "Springbock Model (December 09, 2026)",
-    "manifest_url": "http://op.gitop.vip:82/egpu/models/springbock/manifest.json",
+  "light-speed-2": {
+    "name": "Light Speed 2 (November 04, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/light-speed-2/manifest.json",
     "egpu": {
-      "model_id": "comma-springbock-2acfece-165e00a3",
+      "model_id": "comma-light-speed-2-b92fc482-b4dead3e",
       "filename": "big_driving_tinygrad.pkl",
-      "size": 764648487,
-      "sha256": "165e00a350b6361bf8fb06c296fb8e5f1f5b65464b48836bb88080f32d2b1ed0",
-      "url": "http://op.gitop.vip:82/egpu/models/springbock/big_driving_tinygrad.pkl"
+      "size": 767228907,
+      "sha256": "b4dead3ee091d66ab002a6b8e716c26f4f79e3c931e4be5f48e017ba92f6e960",
+      "url": "http://op.gitop.vip:82/egpu/models/light-speed-2/big_driving_tinygrad.pkl"
     },
     "jetson_spec": "light-speed-2.json",
-    "jetson_release": "light-speed-2-release.json",
-    "egpu_only": true
+    "jetson_release": "light-speed-2-release.json"
+  },
+  "light-speed": {
+    "name": "Light Speed Model v2 (October 29, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/light-speed/manifest.json",
+    "egpu": {
+      "model_id": "comma-light-speed-c7cbe5de-33ba0928",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 790445184,
+      "sha256": "33ba092837e85c20ead465050673d11fbac1dd17dbaebc6c9fd77e64186019a3",
+      "url": "http://op.gitop.vip:82/egpu/models/light-speed/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "light-speed.json",
+    "jetson_release": "light-speed-release.json"
+  },
+  "flip-flop": {
+    "name": "Flip Flop Model (October 23, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/flip-flop/manifest.json",
+    "egpu": {
+      "model_id": "comma-ffm-9fba666f-f0667cf6",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 775663355,
+      "sha256": "f0667cf6cf7827db467f7a5212620b876477cfea172257dcd97e26132344a3a4",
+      "url": "http://op.gitop.vip:82/egpu/models/flip-flop/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "md-v3.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "train-track": {
+    "name": "Train Track Model (October 16, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/train-track/manifest.json",
+    "egpu": {
+      "model_id": "comma-ttm-e46b35b0-965bc2f7",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 799941965,
+      "sha256": "965bc2f7af1b47bdbc007bca553cc79073d1c1fe41ba8b18e55c653b780b7aa8",
+      "url": "http://op.gitop.vip:82/egpu/models/train-track/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "train-track.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "n16": {
+    "name": "N16 Nav (October 14, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/n16/manifest.json",
+    "egpu": {
+      "model_id": "comma-nav-n16-afbf2e54-52205044",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 822465506,
+      "sha256": "52205044e136efb64a6a841c9b016cf35b1db81186dd0f941b62eee5ebdcde24",
+      "url": "http://op.gitop.vip:82/egpu/models/n16/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "n16.json",
+    "jetson_release": "../jetlink/host_release.json"
+  },
+  "md-v3": {
+    "name": "Mountain Dew Model v3 (October 14, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/md-v3/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr39087-md-v3-e86b58dc-d4c7a3fc",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 799941965,
+      "sha256": "d4c7a3fcfc95813826ca871a80bea18df833aacb2eb6f5333e25a01e65b1a422",
+      "url": "http://op.gitop.vip:82/egpu/models/md-v3/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "md-v3.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "mdm-v1": {
+    "name": "Mountain Dew Model (October 10, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/mdm-v1/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr39047-mdm-v1-4bfb5340-e20cde17",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 799992777,
+      "sha256": "e20cde17a9b0a397524c5f0745c5ac47393fd9db40d10f3ea928e6c1fafef4b7",
+      "url": "http://op.gitop.vip:82/egpu/models/mdm-v1/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "mdm-v1.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "resaction": {
+    "name": "ResAction (October 06, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/resaction/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr39037-resaction-4bfb5340-cc75858d",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 799992286,
+      "sha256": "cc75858d5e007b725b6264e194da4321d7874a212dc631b8f40a215dfd172cd2",
+      "url": "http://op.gitop.vip:82/egpu/models/resaction/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "resaction.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "cinque-v3": {
+    "name": "Cinque Terre V3 Model (September 17, 2026)",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/cinque-v3/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr38932-cinque-v3-892fc3a1-e758b96d",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 776634338,
+      "sha256": "e758b96df27858ea97122d18554930d04f9f8bda417417074edfb3a72b008d0b",
+      "url": "http://op.gitop.vip:82/egpu/models/cinque-v3/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "cinque-v3.json",
+    "jetson_release": "md-v3-release.json"
+  },
+  "fairy-tale": {
+    "name": "Fairy Tale v1.1",
+    "manifest_url": "http://op.gitop.vip:82/egpu/models/fairy-tale/manifest.json",
+    "egpu": {
+      "model_id": "comma-pr39415-fairy-tale-be5faae-e62c2ae9",
+      "filename": "big_driving_tinygrad.pkl",
+      "size": 764592225,
+      "sha256": "e62c2ae933bd6d3e7a4b3c548a8b6b90ebf9aee7420bb9cbafbd2b2e1e9379bc",
+      "url": "http://op.gitop.vip:82/egpu/models/fairy-tale/big_driving_tinygrad.pkl"
+    },
+    "jetson_spec": "md-v3.json",
+    "jetson_release": "md-v3-release.json"
   }
 }

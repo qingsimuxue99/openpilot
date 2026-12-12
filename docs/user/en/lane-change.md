@@ -1,5 +1,7 @@
 # Understanding Lane Changes
 
+Open **General ATC** and **Stock Navi ATC** from **ATC · Auto Turn** on the first settings screen. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. Moving the menus does not change saved values or defaults.
+
 ATC can use Mapbox routes and turn instructions together with Waze speed limits and camera alerts. A connected Carrot navigator takes priority for speed and route guidance, even when its route is empty. If Mapbox instructions become unavailable, their ATC turn guidance is cleared while Waze speed information remains available.
 
 [한국어](../ko/lane-change.md)
@@ -12,6 +14,10 @@ ATC can use Mapbox routes and turn instructions together with Waze speed limits 
 ## Manual lane-change indicator (trial)
 
 Cruise CANCEL stops automatic indicator requests and releases an automatic hold. Parking maneuvers no longer trigger an indication until SET/RES or +/− clears the cruise cancel state. The stock lever and explicit Bluetooth indicator buttons remain available.
+
+A valid explicit Bluetooth indicator tap enters ordinary lane-change admission once its matching physical lamp is on. Starting requires at least 30 km/h, active lateral control and the existing lane, blind-spot and steering-confirmation conditions. Model observation and automatic manual-turn indications do not become lane-change requests. Residual flashes after the request ends or the remote disconnects cannot start a new lane change.
+
+With Panda/SPAS, a BT tap normally ends after three observed lamp on/off cycles. A same-direction lane change started by that request keeps its indicator through starting and finishing; an early completion still finishes three flashes. Lever input, invalid inputs and remote disconnection take priority; losing lateral control, cancellation or opposite steering during the change ends the output immediately. Missing or stuck lamp phase is bounded to four seconds, and a continuing lane-change state to fifteen seconds. Extending indication does not create a new lane-change request.
 
 `ManualLaneChangeIndicator` is a separate option, OFF by default, for protocol-matched USB2CAN, BLE or Panda/SPAS outputs and AutoBlinkerControl 1 or 2. At 5km/h or above, same-direction steering is confirmed for 0.15s. Release or brief countersteer does not erase continued boundary approach: recent intent is retained for up to 1.5s. Approach stopping for over 0.3s, retreat exceeding 0.15m for 0.15s or a four-second episode limit cancels tracking. Left marking classification and right road-edge clearance do not restrict manual indication.
 
@@ -88,7 +94,13 @@ The `AutoTurnControlRightLaneChange` distance under ATC details defaults to 0m (
 
 After one second of qualifying conditions, the existing physical-indicator path requests the right lamp. Native Kick passes the physical lamp of an admitted ATC request started at or above 30km/h to ordinary lane-change admission. Manual/model display-only signals and remaining flashes after cancellation stay excluded from automatic steering. The existing four-second start wait and 15-second total request limit remain. Driver intervention, BSD, front-gap, lane or input failures still cancel waiting immediately, so no minimum flash count is guaranteed. Signals started below 30km/h remain indication-only until they end. Feedback from starts at or above 30km/h enters the unchanged ordinary lane-change logic; no separate lane-change command is sent. A repeat requires observed completion, lamps off, two seconds of waiting and a fresh condition check. Steering before a request restarts the one-second confirmation. After a request, steering/manual intervention, lost inputs or a failed start cancels repetition in the current TBT window. Manual/remote admission is unchanged. Existing ATC turns/lane changes remain available. The add-on is inactive in mode 0 (off) and 3 (speed only). On restart, the retired mode 4 migrates to mode 1 with the add-on enabled, without newly enabling speed control. Desktop tests are not physical lamp or road acceptance.
 
-The right-turn distance option only supplies a physical right-indicator request. Existing ATC preparation, audio and DesireHelper lane-change decisions retain the implementation from before this add-on. The add-on may request its lamp during matching ATC right-lane or right-fork preparation when its conditions pass; it does not rewrite navigation commands, lane-change desires or existing ATC entry gates.
+The right-turn distance add-on supplies a physical right-indicator request during preparation. The following dashed-line recheck applies when navigation is executing a right ATC lane/fork request; it is separate from the preparation add-on cancellation policy.
+
+While a right ATC lane change is waiting, white/blue ordinary dashed lines and composite markings whose crossing side is dashed, available space, nearby vehicles and BSD are continuously rechecked. With valid lane-type, vehicle, navigation and radar inputs, conditions held for about 0.2 seconds allow entry without steering torque when `LaneChangeNeedTorque=0`. This includes yellow-dashed to white-dashed transitions and clearance after an obstruction. Each subsequent lane requires the previous boundary crossing and maneuver end to be observed, followed by a fresh condition check. An unconfirmed crossing does not permit another automatic lane change.
+
+This automatic recheck retains torque confirmation with `LaneChangeNeedTorque=1`, manual confirmation for left ATC, and repeat confirmation for driver-operated blinkers. It requires valid rear BSD inputs with no warning even when BSD-ignore is selected, plus the current/projected three-second 5m front-gap check over the entire right-target list. Vehicles without lane-type or BSD inputs do not use this dashed-line recheck.
+
+The lane-change announcement plays once when an ATC lane change actually starts, including each subsequent lane, instead of at the navigation preparation transition. Navigation countdown waits for the sentence to finish once; vehicle alerts, including urgent warnings, can still interrupt immediately.
 
 | Participant | Responsibility | Not responsible for |
 |---|---|---|
@@ -222,3 +234,17 @@ When a usable TBT point and raw vehicle GPS are available, passage evidence supp
 
 
 A TBT hold with confirmed transmission and illumination continues through a receiver `driver_override` status until normal completion or the driver steering cancellation. A missing initial transmission acknowledgement or invalid communication/vehicle input prevents hold output.
+
+## Stock navigation routes and automatic lane preparation
+
+`VehicleNaviRouteDrive` (vNAVI Route Driving) is OFF by default. It uses compatible stock TBT turn/fork guidance for ATC and builds a local route from map roads and the current instruction. It does not recover the entire stock route; ambiguous nearby parallel roads or branches suppress route synthesis. Connected external navigation and external destination guidance take priority.
+
+On Hyundai/Kia CAN-FD without explicit TBT, compatible ADASIS guidance can also supply clear left/right turns. Both an active calculated route and the matching selected-route turn flag are required; unguided most-probable paths (MPP) are excluded. Recalculation, route cancellation and expired reception discard old candidates. Support depends on the message protocol rather than a model whitelist.
+
+This fallback covers 45–135-degree left/right turns on ordinary roads. It does not infer shallow forks, U-turns, compound junctions or roundabouts; those require explicit TBT. New candidates wait one second for neighboring guidance and can remain active for at most 35 m / 8 s after the turn point. Once explicit TBT has been received during the drive, losing that stream does not switch to ADASIS. Existing ATC settings and steering/lane-change conditions still apply; receiving guidance does not provide automatic passage through every intersection.
+
+Hyundai/Kia CAN-FD can receive compatible 24-byte TBT without a model whitelist, checking length, bus, CRC, reserved fields and freshness. Existing 32-byte camera decoding is preserved. Synthetic CAN checks passed for Ioniq 5, EV6 and EV9; reception of this message on those actual vehicles is not confirmed. EV4 current/total lane decoding and empirical distance corrections remain vehicle-specific.
+
+`AtcPreLaneChange` and `VehicleNaviAtcPreLaneChange` are both OFF by default. Freeway preparation moves one lane at a time within 2 km of a fork. City turn preparation requires verified current/total lane data (currently EV4) and a turn within 500 m. The setting also permits automatic left ATC lane changes. Both sides require fresh inputs, a known dashed boundary, front clearance, rear-side information and sustained confirmation. Recent solid lines, earlier exits and OEM blind-spot warnings block automatic starts. Repeated moves require a confirmed crossing and a new admission check.
+
+Enable `VehicleNaviAtcSeparateSettings` to use the stock-specific values. Otherwise `AutoTurnControl*` and `AtcPreLaneChange` apply, so enabling only the stock-specific preparation switch is insufficient. Turning the feature off stops new automatic preparation requests. Restart after updating and first verify instruction direction, distance and lane indications. Automated checks do not replace vehicle validation.
