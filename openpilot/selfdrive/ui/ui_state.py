@@ -198,9 +198,13 @@ class UIState:
     if stale is not None and time.monotonic() - stale.get("ts", 0.0) > 2.0:
       self.egpu_metrics = None
 
-    if self.sm.updated["chestnutGpuState"]:
-      if self.sm.valid["chestnutGpuState"]:
-        e = self.sm["chestnutGpuState"]
+    if self.sm.updated["chestnutGpuState"] and self.sm.valid["chestnutGpuState"]:
+      e = self.sm["chestnutGpuState"]
+      # 首帧挡板：worker 刚起来（冷启动/切回行驶模式）时 SMU 还没出数，
+      # 会先吐一批全 0 的帧。这些 0 不是真实读数（本机空载实测也有 40℃+ / 30W+），
+      # 一旦写进 egpu_metrics，铭牌就会闪一下 "0W 0°C"，所以三个量全 0 时整帧丢弃，
+      # 保持上一帧不动（上一次若还是 None，就继续不画这一行）。
+      if e.tempC > 0 or e.memoryTempC > 0 or e.powerDrawW > 0:
         temps: dict[str, int] = {}
         if e.tempC > 0:
           # worker 已按 EDGE -> HOTSPOT -> LIQUID0 挑好，这里放在 EDGE 供渲染层取
@@ -216,9 +220,9 @@ class UIState:
           "gfx_activity": int(e.gpuUsagePercent),
           "fan_rpm": int(e.fanSpeedRpm),
         }
-      else:
-        # worker 明确报告采集失败（比如 SMU 超时），才清空
-        self.egpu_metrics = None
+      # 无效帧（含 valid=False 的采集失败）一律不主动清空：清空统一交给上面
+      # 的 2 秒超时兜底 —— 这样偶发一帧读到 0 或一次采集失败都不会让这一行闪没，
+      # 真断流（modeld 停了、连续失败）2 秒后照样自动隐藏。
 
   def _update_status(self) -> None:
     if self.started and self.sm.updated["selfdriveState"]:
