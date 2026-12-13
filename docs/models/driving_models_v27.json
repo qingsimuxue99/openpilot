@@ -1,0 +1,2293 @@
+{
+  "tinygrad_ref": "5d186bdb43c2bcc6c56b6ececf427c34bada0de9",
+  "bundles": [
+    {
+      "short_name": "LAV2",
+      "display_name": "LAv2 (January 24, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "f9d5fc7dd9b763356a1201d96c6953ed4562226e",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 0,
+      "minimum_selector_version": "21",
+      "generation": "4",
+      "build_time": "2026-10-13T06:59:15Z",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_lav2_january_24_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-LAv2%20%28January%2024%2C%202024%29-142/driving_lav2_january_24_2024_tinygrad.pkl",
+              "sha256": "4327cf3a26920bba2f33a5745e98f3895ffa7a33e7b9f02dbb25cc28dd2ce6a7"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "CHV2",
+      "display_name": "Certified Herbalist v2 (February 19, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "a4d53d378d4331dc7780e5e60845ea1731c48341",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 1,
+      "minimum_selector_version": "21",
+      "generation": "3",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_certified_herbalist_v2_february_19_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Certified%20Herbalist%20v2%20%28February%2019%2C%202024%29-142/driving_certified_herbalist_v2_february_19_2024_tinygrad.pkl",
+              "sha256": "6f24f1fc8bca3c50cb8f4d8b7d8dee9f4504399cb83224e79b504d2b9763bf0d"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T06:10:56Z"
+    },
+    {
+      "short_name": "RH",
+      "display_name": "Recertified Herbalist (March 01, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "063623602c9a3cefe70d2c661b40ef7a15f73d43",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 2,
+      "minimum_selector_version": "21",
+      "generation": "3",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_recertified_herbalist_march_01_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Recertified%20Herbalist%20%28March%2001%2C%202024%29-142/driving_recertified_herbalist_march_01_2024_tinygrad.pkl",
+              "sha256": "895b5d25d32e53d4ba6484b9b62aafb937d6d34a5cb3dc94b3ee6de02149da1a"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T07:33:28Z"
+    },
+    {
+      "short_name": "DA",
+      "display_name": "Duck Amigo (March 18, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "5f3960a3a7689903a4da5e80b7e70cf0056acad3",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 3,
+      "minimum_selector_version": "21",
+      "generation": "3",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_duck_amigo_march_18_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Duck%20Amigo%20%28March%2018%2C%202024%29-142/driving_duck_amigo_march_18_2024_tinygrad.pkl",
+              "sha256": "aeee45427a51aefda5718e3dda30751b742e3c679867446a6d57d983846f62cd"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T10:06:18Z"
+    },
+    {
+      "short_name": "WD40",
+      "display_name": "WD40 (April 09, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "9691393bde34efb8be6fccef497d6d17758c209c",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 4,
+      "minimum_selector_version": "21",
+      "generation": "4",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_wd40_april_09_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-WD40%20%28April%2009%2C%202024%29-142/driving_wd40_april_09_2024_tinygrad.pkl",
+              "sha256": "7a308ae36cb446cfd52a7cabb55acbf8ba0fe81a4579a9b67b8e208a6fd31c1d"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T11:01:34Z"
+    },
+    {
+      "short_name": "NDV2",
+      "display_name": "North Dakota v2 (April 29, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "375978d40b976bf9e82ab74f267846a56b7656a6",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 5,
+      "minimum_selector_version": "21",
+      "generation": "4",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_north_dakota_v2_april_29_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-North%20Dakota%20v2%20%28April%2029%2C%202024%29-142/driving_north_dakota_v2_april_29_2024_tinygrad.pkl",
+              "sha256": "30a7a3a50647e182fa020ea3ec48b507c89a2b7fa81ba8c460fdb88ff71fef1b"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T09:39:40Z"
+    },
+    {
+      "short_name": "ND",
+      "display_name": "Notre Dame (July 01, 2024)",
+      "is_20hz": false,
+      "is_big": false,
+      "ref": "e0c89a36da8e6a06ab85c4e74c44f70dd910e1fe",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 6,
+      "minimum_selector_version": "21",
+      "generation": "5",
+      "overrides": { "folder": "Legacy Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_notre_dame_july_01_2024_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Notre%20Dame%20%28July%2001%2C%202024%29-142/driving_notre_dame_july_01_2024_tinygrad.pkl",
+              "sha256": "6071de64d5847da99fac4bf05fc3da6cd31d9884e5b233b82b9a3f3dfcb52676"
+            }
+          }
+        }
+      ],
+      "build_time": "2026-10-13T05:47:09Z"
+    },
+    {
+      "short_name": "FOF",
+      "display_name": "Filet o Fish (March 07, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d807b5c476658dba7760d30949baa619074c4a4e",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 7,
+      "minimum_selector_version": "21",
+      "generation": "10",
+      "build_time": "2026-10-13T07:38:07Z",
+      "overrides": { "folder": "Release Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_filet_o_fish_march_07_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Filet%20o%20Fish%20%28March%2007%2C%202025%29-142/driving_filet_o_fish_march_07_2025_tinygrad.pkl",
+              "sha256": "626130161476a71de59a435546710e1ee8527a9c99f299a4b947a3e24bbd7001"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SPVM",
+      "display_name": "SP Vikander Model (May 03, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d134fdd7d51ba84848866c0265e37508c38f9366",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 8,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T06:01:23Z",
+      "overrides": { "folder": "Custom Merge Models", "lat": ".2", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_sp_vikander_model_may_03_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-SP%20Vikander%20Model%20%28May%2003%2C%202025%29-142/driving_sp_vikander_model_may_03_2025_tinygrad.pkl",
+              "sha256": "94e0ec51f7026d649e821cb5b7182fa7e17273208305d91b4717cf2b9c8939b3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TR7",
+      "display_name": "Tomb Raider 7 (May 07, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "0fb4aafa35896e831bd58a636a9a1bb4a1442743",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 9,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T09:29:08Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_tomb_raider_7_may_07_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Tomb%20Raider%207%20%28May%2007%2C%202025%29-142/driving_tomb_raider_7_may_07_2025_tinygrad.pkl",
+              "sha256": "5717d1bdd9e9a2a4a4f57a456aaeda3240bfb618344f8100521c09fd075401fb"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SGO",
+      "display_name": "Secret Good Openpilot (May 16, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "80a636e4952633886c65973d3323e58ec87ed320",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 10,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T09:24:21Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_secret_good_openpilot_may_16_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Secret%20Good%20Openpilot%20%28May%2016%2C%202025%29-142/driving_secret_good_openpilot_may_16_2025_tinygrad.pkl",
+              "sha256": "a23a76bf8f87cc694484b91b899cd0d0696fdab3a892ecd5b4006b084e49e1eb"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "KD",
+      "display_name": "Kerrygold Driving (June 08, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "dc7a92ea630e4f6053082fc25eca83938927b91e",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 11,
+      "minimum_selector_version": "21",
+      "generation": "10",
+      "build_time": "2026-10-13T07:57:55Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_kerrygold_driving_june_08_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Kerrygold%20Driving%20%28June%2008%2C%202025%29-142/driving_kerrygold_driving_june_08_2025_tinygrad.pkl",
+              "sha256": "cafce7e573b1c3aeca49db4fc667f06892f6473cb660ba806a4b55028d7c5d95"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "LCD",
+      "display_name": "Liquid Crystal Driving (June 21, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "b55af0de7fecdb4af073c01b77b04b8306a4e92d",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 12,
+      "minimum_selector_version": "21",
+      "generation": "10",
+      "build_time": "2026-10-13T06:15:33Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_liquid_crystal_driving_june_21_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Liquid%20Crystal%20Driving%20%28June%2021%2C%202025%29-142/driving_liquid_crystal_driving_june_21_2025_tinygrad.pkl",
+              "sha256": "ec5dc1ce32987c73f9464748a337224d154c4015194a1cec38ea2d964a899974"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "VFOF",
+      "display_name": "Vegetarian Filet o Fish (June 21, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "c790d3f58ad32cf15f384e6018d942b2348f0c5b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 13,
+      "minimum_selector_version": "21",
+      "generation": "10",
+      "build_time": "2026-10-13T08:22:26Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".0", "long": ".0" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_vegetarian_filet_o_fish_june_21_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Vegetarian%20Filet%20o%20Fish%20%28June%2021%2C%202025%29-142/driving_vegetarian_filet_o_fish_june_21_2025_tinygrad.pkl",
+              "sha256": "6c78a819eb412c22164aa3c5626eae167bbc9b8ed6d7eb5765be76d701a6e01a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TR13",
+      "display_name": "Tomb Raider 13 (June 27, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "eceeaabcebcf58716ae4a018930793d89c96777b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 14,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T07:53:15Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_tomb_raider_13_june_27_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Tomb%20Raider%2013%20%28June%2027%2C%202025%29-142/driving_tomb_raider_13_june_27_2025_tinygrad.pkl",
+              "sha256": "f3cb22a10f28496a942f743cdbcc97ffa283842e4fc03947023617e59d62c996"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "ATR",
+      "display_name": "Aggressive TR (June 28, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d54a5888cf6165b30e4bdda514ab9057473cd7f8",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 15,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T15:20:05Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_aggressive_tr_june_28_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Aggressive%20TR%20%28June%2028%2C%202025%29-142/driving_aggressive_tr_june_28_2025_tinygrad.pkl",
+              "sha256": "e43495770c7c7917645aa194bc3da5b44a40c47902d6f85b4c5e71ac957f6649"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TR14",
+      "display_name": "Tomb Raider 14 (June 30, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "194cdbcebf2d47011d2edbf39a4ae492aa1aa338",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 16,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T07:19:06Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_tomb_raider_14_june_30_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Tomb%20Raider%2014%20%28June%2030%2C%202025%29-142/driving_tomb_raider_14_june_30_2025_tinygrad.pkl",
+              "sha256": "5dac4484da791f6d018ec1ed52fb10ef10885a83e9dd9a518dd4ae001b0a6424"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SPD",
+      "display_name": "Simple Plan Driving (July 07, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "f523f104eafc49dccb447aea4f7c3f666ef5626c",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 17,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T05:42:17Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_simple_plan_driving_july_07_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Simple%20Plan%20Driving%20%28July%2007%2C%202025%29-142/driving_simple_plan_driving_july_07_2025_tinygrad.pkl",
+              "sha256": "ab235c4a66c4993a846904d31c7d3f28a0dfb69192eb6451721fac5fc44783d1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "DTRV5",
+      "display_name": "Down to Ride v5 (July 08, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "5b405920ec9511e146432de08171d6f93295248b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 18,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T07:23:53Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_down_to_ride_v5_july_08_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Down%20to%20Ride%20v5%20%28July%2008%2C%202025%29-142/driving_down_to_ride_v5_july_08_2025_tinygrad.pkl",
+              "sha256": "f7c0167729c3f8f1b77a64fc302a24eb011075f61489afc7bea3c9f196e3eb1e"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TR15",
+      "display_name": "Tomb Raider 15 (July 11, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "ed38ca8cc998f0a2b47cde29da11b782e4551e8b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 19,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T06:35:39Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_tomb_raider_15_july_11_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Tomb%20Raider%2015%20%28July%2011%2C%202025%29-142/driving_tomb_raider_15_july_11_2025_tinygrad.pkl",
+              "sha256": "123d9787ab2a852b9d259a5c5069adaadcb4cd8849ef0f460f81b70571667721"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "LTR14",
+      "display_name": "Le Tomb Raider 14 (July 14, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "c2fa07b82c2e09964e4b6dccb3e4465a2e4ad138",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 20,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T07:08:37Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_le_tomb_raider_14_july_14_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Le%20Tomb%20Raider%2014%20%28July%2014%2C%202025%29-142/driving_le_tomb_raider_14_july_14_2025_tinygrad.pkl",
+              "sha256": "111106df4037cddb1339e12baf185e8fbab8b2e5dbce760bd858d448953fb5b4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TR16",
+      "display_name": "Tomb Raider 16 (July 21, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "e4b6a2736580dc427473bcf8a6e3b08eb352edd4",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 21,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T08:31:52Z",
+      "overrides": { "folder": "2025 Pre World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_tomb_raider_16_july_21_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Tomb%20Raider%2016%20%28July%2021%2C%202025%29-142/driving_tomb_raider_16_july_21_2025_tinygrad.pkl",
+              "sha256": "9483920fefdf8994b40e392ad13883fd257bc0b7fe1feaffa7d515c834d41e35"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SL2",
+      "display_name": "Space Lab 2 (July 26, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d3a0378ae601f61307a53d1173c251ee36c56317",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 22,
+      "minimum_selector_version": "21",
+      "generation": "11",
+      "build_time": "2026-10-13T07:47:28Z",
+      "overrides": { "folder": "Release Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_space_lab_2_july_26_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Space%20Lab%202%20%28July%2026%2C%202025%29-142/driving_space_lab_2_july_26_2025_tinygrad.pkl",
+              "sha256": "385faef1e43537bb39fc7d880ebd469747841968b280e3cbb1a728edf64e624e"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SL3",
+      "display_name": "Space Lab 3 (August 08, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "659898d553eb68c981036811e1b92f6557d4e494",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 23,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T05:51:56Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_space_lab_3_august_08_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Space%20Lab%203%20%28August%2008%2C%202025%29-142/driving_space_lab_3_august_08_2025_tinygrad.pkl",
+              "sha256": "19fb4cb7238bb98c5262c71f62b968cac34b4bc7632c4502d027ecf6511b3711"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "DTRV6",
+      "display_name": "Down to Ride v6 (August 12, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "a6cf39c07a67dbc346af03010093fe4788c402d0",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 24,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:33:51Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_down_to_ride_v6_august_12_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Down%20to%20Ride%20v6%20%28August%2012%2C%202025%29-142/driving_down_to_ride_v6_august_12_2025_tinygrad.pkl",
+              "sha256": "99a0247ad486582abf667919d52ca3a52c2bcc48d7f843ca6897eba95e196874"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "UVDTRM",
+      "display_name": "UV + DTR Model (August 13, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "079d0461604632719e73dc5b6a5eb9897c624da2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 25,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:17:46Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_uv_dtr_model_august_13_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-UV%20%2B%20DTR%20Model%20%28August%2013%2C%202025%29-142/driving_uv_dtr_model_august_13_2025_tinygrad.pkl",
+              "sha256": "f4a7921f8e4e06f087561db7ebf6422dfe3e6cc04dba44b925e9c6bcf4434289"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SPM",
+      "display_name": "Steam Powered Model (August 16, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "f1b8f510b2c554191ca15cebe35f2c5b304cf23c",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 26,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T07:03:53Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_steam_powered_model_august_16_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Steam%20Powered%20Model%20%28August%2016%2C%202025%29-142/driving_steam_powered_model_august_16_2025_tinygrad.pkl",
+              "sha256": "e1af76052facf482e85c49d5dfee9fff49030e72600d80d4d32d0b33a8a2558a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GMV3",
+      "display_name": "gWM Model v3 (August 22, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "93b26a91a62b69b809162ad2bf65e36be2158dc1",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 27,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T07:42:42Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_gwm_model_v3_august_22_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-gWM%20Model%20v3%20%28August%2022%2C%202025%29-142/driving_gwm_model_v3_august_22_2025_tinygrad.pkl",
+              "sha256": "e22932390b035a75d50d81ab6d7b928ed74960e52aabde95255e57d042c2ae79"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "FM",
+      "display_name": "Firehose Model (August 31, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "b74f5189a74446015c0cf78a4a9f0134a347ae3b",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 28,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:07:12Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_firehose_model_august_31_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Firehose%20Model%20%28August%2031%2C%202025%29-142/driving_firehose_model_august_31_2025_tinygrad.pkl",
+              "sha256": "4d24477e2afd5ca3fdd2f83dc02183be2902b817766e4ff13d5ea8b9e5b60af3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "FBW",
+      "display_name": "Fly By Wire (September 04, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "c4488e3411285f6fc3d008bca885e05731fd75c2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 29,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:00:04Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_fly_by_wire_september_04_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Fly%20By%20Wire%20%28September%2004%2C%202025%29-142/driving_fly_by_wire_september_04_2025_tinygrad.pkl",
+              "sha256": "e40d2c805945ca9a937f67a186a87a1c47a7ddcd3d322f2ae6ad659283506ec5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NM",
+      "display_name": "Nevada Model (September 07, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "3193eac5e385aa010694a8ac192ff38ffe000193",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 30,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:54:38Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_nevada_model_september_07_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Nevada%20Model%20%28September%2007%2C%202025%29-142/driving_nevada_model_september_07_2025_tinygrad.pkl",
+              "sha256": "4fbb87962198a832d3990942139c0f3920b1e7992ea11640a858251a1874344e"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GWMV5",
+      "display_name": "gWM v5 (September 09, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "e3ee440f7d5ac12c50db6381e292a55a69b745a7",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 31,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:18:30Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_gwm_v5_september_09_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-gWM%20v5%20%28September%2009%2C%202025%29-142/driving_gwm_v5_september_09_2025_tinygrad.pkl",
+              "sha256": "7da23912b3ff1aa86067eb818b10be50f895243d39a25ffc64f41fc0f3b93a88"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GWMV6",
+      "display_name": "gWM v6 (September 20, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "91a1cea814f76d605d5b15de9634a3c8f79df509",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 32,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:20:18Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_gwm_v6_september_20_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-gWM%20v6%20%28September%2020%2C%202025%29-142/driving_gwm_v6_september_20_2025_tinygrad.pkl",
+              "sha256": "0c92a290413416ee99a7feb61284d0b0c4414d63738eef9191c3c55c35ed045b"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GWMV8",
+      "display_name": "gWM v8 (September 28, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "96e7b310b164b55fb73abdd505b66fb36630718e",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 33,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:18:35Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_gwm_v8_september_28_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-gWM%20v8%20%28September%2028%2C%202025%29-142/driving_gwm_v8_september_28_2025_tinygrad.pkl",
+              "sha256": "fb0d69b35a3e9edf44b55701f2c23001a7498e8acfc4dcee90dad1af7fc14905"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TCPM",
+      "display_name": "The Cool Peoples Model (October 03, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "5306f07d05a4f84a632ce908ec5ce34993e73693",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 34,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:07:22Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_the_cool_peoples_model_october_03_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-The%20Cool%20Peoples%20Model%20%28October%2003%2C%202025%29-142/driving_the_cool_peoples_model_october_03_2025_tinygrad.pkl",
+              "sha256": "7d83051c0b014339dd4305a3ba17f067e1d1af20d0b2ba2808de6abe6f0c4807"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NNM",
+      "display_name": "North Nevada Model (October 07, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "74d156ee827863aa02567228a4a48931e604a41c",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 35,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:13:57Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_north_nevada_model_october_07_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-North%20Nevada%20Model%20%28October%2007%2C%202025%29-142/driving_north_nevada_model_october_07_2025_tinygrad.pkl",
+              "sha256": "dcc01b9538cafc36a421f8dbfd5f2e397ac8ae52c498e8d52527c12b8ffff1d4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NNMV2",
+      "display_name": "North Nevada Model V2 (October 08, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "83b81b83cdf76a577946a1567f4644e1a018443c",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 36,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:12:00Z",
+      "overrides": { "folder": "Release Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_north_nevada_model_v2_october_08_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-North%20Nevada%20Model%20V2%20%28October%2008%2C%202025%29-142/driving_north_nevada_model_v2_october_08_2025_tinygrad.pkl",
+              "sha256": "e7c0ad073e10f0eb73745e3f2de81851c217f0789e73176ac7d9e04f0a2a4b1a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NID",
+      "display_name": "Nuggets in Digon (October 09, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "13e79e9fad60c19e751e4f9ab0538d39f1bb54dd",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 37,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:09:22Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_nuggets_in_digon_october_09_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Nuggets%20in%20Digon%20%28October%2009%2C%202025%29-142/driving_nuggets_in_digon_october_09_2025_tinygrad.pkl",
+              "sha256": "8fc3ef761f1fae32c069524ec00eebb0d910119b9b6df762e36cfb4541d98e5d"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TCPMV2",
+      "display_name": "The Cool Peoples Model v2 (October 09, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "19084132cd3956413a0fdfcdc18971a55df5e0ff",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 38,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:36:35Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_the_cool_peoples_model_v2_october_09_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-The%20Cool%20Peoples%20Model%20v2%20%28October%2009%2C%202025%29-142/driving_the_cool_peoples_model_v2_october_09_2025_tinygrad.pkl",
+              "sha256": "1e755b593809f4bd0cd35d333ff7ee387eb475f433330883ccff3fcc54ae4414"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TCPMV3",
+      "display_name": "The Cool Peoples Model v3 (October 10, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "5eb912c025a2207c7d428deee74ded49e5905527",
+      "environment": "release",
+      "runner": "tinygrad",
+      "index": 39,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:04:45Z",
+      "overrides": { "folder": "Release Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_the_cool_peoples_model_v3_october_10_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-The%20Cool%20Peoples%20Model%20v3%20%28October%2010%2C%202025%29-142/driving_the_cool_peoples_model_v3_october_10_2025_tinygrad.pkl",
+              "sha256": "9e9b24425b55a781813269de19a8e94e5323e727adede184ec4a016460aa3057"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GWMV9",
+      "display_name": "GWM V9 (October 21, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "f2413040a8560c0c17c18353a3c75124a2f09d17",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 40,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:30:54Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_gwm_v9_october_21_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-GWM%20V9%20%28October%2021%2C%202025%29-142/driving_gwm_v9_october_21_2025_tinygrad.pkl",
+              "sha256": "9530cb561f47a200b235f24f261c789a6a5f4a2afa6abf3cc991a87b0bb24bc4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "CGWM",
+      "display_name": "Cool GWM  (October 24, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "94dd3bd9107cd413ed2418f9e6c0cf805a9ca495",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 41,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:44:23Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_cool_gwm_october_24_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Cool%20GWM%20%20%28October%2024%2C%202025%29-142/driving_cool_gwm_october_24_2025_tinygrad.pkl",
+              "sha256": "45fa385cce40c38da128e072c87528d76c059b4c03cf79b52f9c1b8150fd25ae"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NDM",
+      "display_name": "Neurips Driving Model (November 12, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "266b642180f0e9278e1db46ccf8c1a2a8dae4bb3",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 42,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:54:21Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_neurips_driving_model_november_12_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Neurips%20Driving%20Model%20%28November%2012%2C%202025%29-142/driving_neurips_driving_model_november_12_2025_tinygrad.pkl",
+              "sha256": "9e9b24425b55a781813269de19a8e94e5323e727adede184ec4a016460aa3057"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "NDMV2",
+      "display_name": "Neurips Driving Model v2 (November 12, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "c00ebef3269415d80800d10d255479e4006bf152",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 43,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:00:24Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_neurips_driving_model_v2_november_12_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Neurips%20Driving%20Model%20v2%20%28November%2012%2C%202025%29-142/driving_neurips_driving_model_v2_november_12_2025_tinygrad.pkl",
+              "sha256": "9e9b24425b55a781813269de19a8e94e5323e727adede184ec4a016460aa3057"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "PM",
+      "display_name": "Planplus Model (November 28, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "671ac1084cedc82bca49f82bdd8c27f4d2506190",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 44,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:24:23Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_planplus_model_november_28_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Planplus%20Model%20%28November%2028%2C%202025%29-142/driving_planplus_model_november_28_2025_tinygrad.pkl",
+              "sha256": "cc375d0fa988683757e02cc5968083fa1ea20e7bf27d74247ae904f2432cd02c"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "DSM",
+      "display_name": "Dark Souls Model (December 03, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "ba783b9f913de089816598aa367a30499727a0ce",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 45,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T05:56:39Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_dark_souls_model_december_03_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Dark%20Souls%20Model%20%28December%2003%2C%202025%29-142/driving_dark_souls_model_december_03_2025_tinygrad.pkl",
+              "sha256": "9e3fff315c39074ad80031e88a39addacf07112d785c190e7a13b62927acddd5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "PLANPLUS",
+      "display_name": "Planplus v2 (December 11, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "50c78a9dd670a305ca898b96245cadbc2ecdc1a6",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 46,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:12:11Z",
+      "overrides": { "folder": "2025 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_planplus_v2_december_11_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Planplus%20v2%20%28December%2011%2C%202025%29-142/driving_planplus_v2_december_11_2025_tinygrad.pkl",
+              "sha256": "cc375d0fa988683757e02cc5968083fa1ea20e7bf27d74247ae904f2432cd02c"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "DSMV2",
+      "display_name": "Dark Souls Model v2 (December 11, 2025)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "5ff0e48f90d662d8c9d5061adc63e90c198c9b81",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 47,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T07:28:34Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_dark_souls_model_v2_december_11_2025_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Dark%20Souls%20Model%20v2%20%28December%2011%2C%202025%29-142/driving_dark_souls_model_v2_december_11_2025_tinygrad.pkl",
+              "sha256": "062d0e63ff5ffbcceddd8056c93a25261a9680b48dabb9425a804bddf9c55d68"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "MACROSTI",
+      "display_name": "Macrostiff (January 01, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d70b13931793bc0e4d8efd36128dd66f227a3f81",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 48,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:27:08Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_macrostiff_january_01_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Macrostiff%20%28January%2001%2C%202026%29-142/driving_macrostiff_january_01_2026_tinygrad.pkl",
+              "sha256": "557405570114f81af6e32d9027697a4d39f81c2de6495cc5178fb2c0a80338bb"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "WMIV9",
+      "display_name": "WMI V9 (January 07, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "8950897d7e4d2ba2426b2b31cf29f25e87a3d4ba",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 49,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:55:26Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_wmi_v9_january_07_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-WMI%20V9%20%28January%2007%2C%202026%29-142/driving_wmi_v9_january_07_2026_tinygrad.pkl",
+              "sha256": "cc005fd6017e348987ecfae4616dcdafbf0d7a76b5e76f9070abd55dfd895da2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SCM",
+      "display_name": "SC Model (January 08, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "e4a4b4b1adf2d19fedab4d195faa382b061fa754",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 50,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T07:14:21Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_sc_model_january_08_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-SC%20Model%20%28January%2008%2C%202026%29-142/driving_sc_model_january_08_2026_tinygrad.pkl",
+              "sha256": "135b725aa33100864f9bf8c9b3542b60bb0eef15ae6f4d3eb9a2e5681ffec9fa"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "WMIV12",
+      "display_name": "WMI V12 (January 13, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "7e3fd7a63c5a09c3fabe108b1b62bba3cf684878",
+      "environment": "master",
+      "runner": "tinygrad",
+      "index": 51,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:52:26Z",
+      "overrides": { "folder": "Master Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_wmi_v12_january_13_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-WMI%20V12%20%28January%2013%2C%202026%29-142/driving_wmi_v12_january_13_2026_tinygrad.pkl",
+              "sha256": "ff485d598433ba5d68f5990229c1759329572277da2aaa7756d53a6abe639d40"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "C210M",
+      "display_name": "CD210 Model (February 03, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "5b6436a90cf6902b8aaa71c2b6f3d7164d8ae391",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 52,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:45:04Z",
+      "overrides": { "folder": "Release Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_cd210_model_february_03_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-CD210%20Model%20%28February%2003%2C%202026%29-142/driving_cd210_model_february_03_2026_tinygrad.pkl",
+              "sha256": "e520dffd2c166e1835b912b90911e6ee1894e8bf6f3e6ad9f060357fb15a5f3c"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM",
+      "display_name": "off policy model (February 04, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "d90758cfaecb2cf13d9098c6aade37e68d6034d2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 53,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T15:15:17Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_off_policy_model_february_04_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-off%20policy%20model%20%28February%2004%2C%202026%29-142/driving_off_policy_model_february_04_2026_tinygrad.pkl",
+              "sha256": "8fcf92f03963a7ee02b217e66185800a8f8db9f6b5aba358b577f1bf3df94438"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OMV2",
+      "display_name": "Off-policy Model v2 (February 20, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "ae34a24c59d85df7efad5fde2b760fb6d0b9dd6e",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 54,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T09:49:02Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_off_policy_model_v2_february_20_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Off-policy%20Model%20v2%20%28February%2020%2C%202026%29-142/driving_off_policy_model_v2_february_20_2026_tinygrad.pkl",
+              "sha256": "7bb690157a391babb00ccede67dd346887fe897c9e5dcfe6964bb09144751108"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPMV3",
+      "display_name": "Off Policy Model v3 (February 26, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "7e548dd765873bed301c0a19cfe10c3ca6be2bbe",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 55,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:25:13Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_off_policy_model_v3_february_26_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Off%20Policy%20Model%20v3%20%28February%2026%2C%202026%29-142/driving_off_policy_model_v3_february_26_2026_tinygrad.pkl",
+              "sha256": "29b823dcc0ca4caa5270b87aec9709be6e583eb4fb2eadd341fda19d7020184a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OMV4",
+      "display_name": "Off-Policy Model V4 (February 27, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "25abcc49fce2f6268d8cabf759e31c626edbf584",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 56,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:46:09Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_off_policy_model_v4_february_27_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Off-Policy%20Model%20V4%20%28February%2027%2C%202026%29-142/driving_off_policy_model_v4_february_27_2026_tinygrad.pkl",
+              "sha256": "a04507c414e0f26563cfe4aed71ecf91661d3fd9d5e3e22a8e8347b978391ba6"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OMV5",
+      "display_name": "Off-Policy Model v5 (March 14, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "b390b98c5a359c293fdc2501af79b19867fcdac4",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 57,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:49:42Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_off_policy_model_v5_march_14_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Off-Policy%20Model%20v5%20%28March%2014%2C%202026%29-142/driving_off_policy_model_v5_march_14_2026_tinygrad.pkl",
+              "sha256": "ebe7d259ae6d745c44b61d2fe35a89ebc2a0331f15f0b422eaea23c4b14fe983"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "PM",
+      "display_name": "Pop Model (March 20, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "6f71783a8a8faa07ddaeef5bbb6809b4f4f44a15",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 58,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:46:44Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_pop_model_march_20_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Pop%20Model%20%28March%2020%2C%202026%29-142/driving_pop_model_march_20_2026_tinygrad.pkl",
+              "sha256": "120dd9611fd62ac82ff1800cf1d6ea147230a7f18aff37708112298e9fa550b1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "PMV2",
+      "display_name": "Pop Model v2 (March 24, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "62bf6fb072880905a4c490f0f4f4a6b3c23346ec",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 59,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:40:20Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_pop_model_v2_march_24_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Pop%20Model%20v2%20%28March%2024%2C%202026%29-142/driving_pop_model_v2_march_24_2026_tinygrad.pkl",
+              "sha256": "f315f08942a6deaf82209a81147110045ab6644dd87026e822b21fc5790dfecf"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM",
+      "display_name": "OP Model (April 01, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "cb327933002bc1a00bf60a3c20af2eb7a5f653e5",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 60,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:41:15Z",
+      "overrides": { "folder": "Master Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_april_01_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%20%28April%2001%2C%202026%29-142/driving_op_model_april_01_2026_tinygrad.pkl",
+              "sha256": "51bc8c109dd4c8381065930dc503de950db053c3f7726efdb951c66b09c6f7f3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM7",
+      "display_name": "OP Model 7 (April 03, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "052692b25d63c5ddda276b5c2271383b6aff129f",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 61,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:50:44Z",
+      "overrides": { "folder": "Master Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_7_april_03_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%207%20%28April%2003%2C%202026%29-142/driving_op_model_7_april_03_2026_tinygrad.pkl",
+              "sha256": "450d2adf56f857514db86384b80c4495cf9a287e16f3bc5e90c2c5ee55861c99"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM8",
+      "display_name": "OP Model 8 (April 07, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "eae2a73e0ac600d7f0342fc4397568e0733fe6e2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 62,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T06:06:04Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_8_april_07_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%208%20%28April%2007%2C%202026%29-142/driving_op_model_8_april_07_2026_tinygrad.pkl",
+              "sha256": "afec1ea39343a6551b4429f35419746f44c1c67b76f7294373cbe210b9ebf6a5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPMV10",
+      "display_name": "OP Model v10 (April 17, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "2671624103b9a37c53680dd9110d9a957f61d043",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 63,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T08:02:37Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_v10_april_17_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%20v10%20%28April%2017%2C%202026%29-142/driving_op_model_v10_april_17_2026_tinygrad.pkl",
+              "sha256": "e34393fbca28a3aec6b2c49fbd7764414c45288815e0e6125530087ffad95f70"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM10V2",
+      "display_name": "OP Model 10 v2 (April 18, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "bbde5ddb5a0ee35c98a962029355f9a95403a825",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 64,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:33:52Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_10_v2_april_18_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%2010%20v2%20%28April%2018%2C%202026%29-142/driving_op_model_10_v2_april_18_2026_tinygrad.pkl",
+              "sha256": "522d6c4bfb86ca3cf257cd2ec6bf48b590dbc2dd36e7750e3c4e5054f34a50ec"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM10V3",
+      "display_name": "OP Model 10 V3 (April 19, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "7d4c295c27bc3f72727c49ec73b98e45745b588d",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 65,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:12:54Z",
+      "overrides": { "folder": "2026 World Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_10_v3_april_19_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%2010%20V3%20%28April%2019%2C%202026%29-142/driving_op_model_10_v3_april_19_2026_tinygrad.pkl",
+              "sha256": "1b199d1890d2ab41a5ec28ae83e2a7687630d138a2c1abaf660e26f3da21aeab"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "OPM16D",
+      "display_name": "OP Model 16 Deep (June 03, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "f02d134f40f5e7be22b182af21b438915a47600e",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 66,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:23:45Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_op_model_16_deep_june_03_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-OP%20Model%2016%20Deep%20%28June%2003%2C%202026%29-142/driving_op_model_16_deep_june_03_2026_tinygrad.pkl",
+              "sha256": "a8b1a33e6ed0015a26ff86fd1e36f9a70343a825acf6a183564215e5543c6a4a"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "MRLV2",
+      "display_name": "Michael RL V2 (July 18, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "37b38bf738edfb1daa6875255f581e5fc9b0a258",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 67,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:29:03Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_michael_rl_v2_july_18_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Michael%20RL%20V2%20%28July%2018%2C%202026%29-142/driving_michael_rl_v2_july_18_2026_tinygrad.pkl",
+              "sha256": "bc438c1d4de349aa1a9b743f5e665385e4298843ee04639ca5d3039983606456"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "RLM",
+      "display_name": "Rebel Legion Model (July 22, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "2895346746634d7eec0ee749f946c87039948a25",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 68,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:30:36Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_rebel_legion_model_july_22_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Rebel%20Legion%20Model%20%28July%2022%2C%202026%29-142/driving_rebel_legion_model_july_22_2026_tinygrad.pkl",
+              "sha256": "de1f2769e7a3944328ba039b3f39e699a0690960d2b242a73e897a88dc035823"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "GYHUM",
+      "display_name": "Get Your Hopes Up Model (July 25, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "574735edc6e1aafdc2a69395f9a32e7f5cc4b62b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 69,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T15:25:19Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_get_your_hopes_up_model_july_25_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Get%20Your%20Hopes%20Up%20Model%20%28July%2025%2C%202026%29-142/driving_get_your_hopes_up_model_july_25_2026_tinygrad.pkl",
+              "sha256": "0fac06def3829efc85755ad8141bb1c2b9bc018135f16630763c844ed28b498e"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "RHM",
+      "display_name": "Rebellious Hope Model (July 27, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "93f5aa469a72b7621aef7da7901c100e0113e4d9",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 70,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:50:56Z",
+      "overrides": { "folder": "Master Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_rebellious_hope_model_july_27_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Rebellious%20Hope%20Model%20%28July%2027%2C%202026%29-142/driving_rebellious_hope_model_july_27_2026_tinygrad.pkl",
+              "sha256": "0b4a0082d6b0b79513f3760371be3dc18b294780a7abf4e4751d25b233a2754b"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "RDFM",
+      "display_name": "RDF Model (August 05, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "a95e2c25cae5fbf1afba7628bfb7acc4af59e0cc",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 71,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:40:03Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_rdf_model_august_05_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-RDF%20Model%20%28August%2005%2C%202026%29-142/driving_rdf_model_august_05_2026_tinygrad.pkl",
+              "sha256": "44a308e69929dcfeb32288342126b6b6652cad739c2cb3d9688779991f1c3ac7"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "RDFMV2",
+      "display_name": "RDF Model V2 (August 11, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "35703097905a122c9f3ddf0d12889b4873d7e2a2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 72,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:18:41Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_rdf_model_v2_august_11_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-RDF%20Model%20V2%20%28August%2011%2C%202026%29-142/driving_rdf_model_v2_august_11_2026_tinygrad.pkl",
+              "sha256": "cb833ff557cc3f429c1088d2e7556ad7cfebddb7f82869e112354cd1cca17313"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TSFM",
+      "display_name": "Terrible Super Fantastic Model (August 12, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "4d911346cde4e0d2978a625f31679808284cc19d",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 73,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:45:36Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_terrible_super_fantastic_model_august_12_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Terrible%20Super%20Fantastic%20Model%20%28August%2012%2C%202026%29-142/driving_terrible_super_fantastic_model_august_12_2026_tinygrad.pkl",
+              "sha256": "9efa2c8dbe92c341642c3416a3d354926c88470eed57f960d8999cf8a0755d1d"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "KV",
+      "display_name": "Kumars Vibe (August 14, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "a992d64eb604af3effb5b6ce948da52507ae9de9",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 74,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:41:00Z",
+      "overrides": { "folder": "Custom Merge Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_kumars_vibe_august_14_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Kumars%20Vibe%20%28August%2014%2C%202026%29-142/driving_kumars_vibe_august_14_2026_tinygrad.pkl",
+              "sha256": "e592aed5e4d02e36be20888b85c34dd9d5fc076a42c612caf831cb7d5595e71e"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "FP",
+      "display_name": "Falling Phoenix (August 14, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "eff0854aad2a8908a6522382c78af96ce3810668",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 75,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T10:55:47Z",
+      "overrides": { "folder": "Custom Merge Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_falling_phoenix_august_14_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Falling%20Phoenix%20%28August%2014%2C%202026%29-142/driving_falling_phoenix_august_14_2026_tinygrad.pkl",
+              "sha256": "df12ac4a55dc94cd924292540a80d3efdba0a2706901521f2e96e3fcfb2eb621"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TSFDOM",
+      "display_name": "Terrible Super Fantastic Do Over Model (August 15, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "0394d7284cfc229f772ee4fa73ff724ba8245110",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 76,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-10-13T11:36:08Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".1", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_terrible_super_fantastic_do_over_model_august_15_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-Terrible%20Super%20Fantastic%20Do%20Over%20Model%20%28August%2015%2C%202026%29-142/driving_terrible_super_fantastic_do_over_model_august_15_2026_tinygrad.pkl",
+              "sha256": "dad05dca91ccb2302ff421b6d0dfd4c2fe93738f0de7e230c5d93dbd55a115ae"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "CHEDDAR",
+      "display_name": "Cheddar Model (November 05, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "875a6b7e1e59a76e1c5d9972371564a4feb1deb9",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 77,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-11-05T21:41:12Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_ch_driving_november_05_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled44/model-CH%20Driving%20%28November%2005%2C%202026%29-867/driving_ch_driving_november_05_2026_tinygrad.pkl",
+              "sha256": "24fa1b3e67b64a1531d564aeca672969e4fcb8c120866325ff6eb71a31bb7f20"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SC",
+      "display_name": "Sharp Cheddar (November 17, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "da491579b8ea8be37c8f14e79beb1d87ead5dbb6",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 78,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-11-17T19:32:51Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_sharp_cheddar_november_17_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Sharp%20Cheddar%20%28November%2017%2C%202026%29-895/driving_sharp_cheddar_november_17_2026_tinygrad.pkl",
+              "sha256": "7dba3c9a5fe9c4e4d86149ed40857fd02748b6fcf8a213c96be1761d359cf9de"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "CCM",
+      "display_name": "Crumbly Cheddar Model (November 24, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "8892f177ea11a9e20e5afba4cb88802b161eaf49",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 79,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-11-25T20:17:28Z",
+      "overrides": { "folder": "2026 Deep RL Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_crumbly_cheddar_model_november_24_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Crumbly%20Cheddar%20Model%20%28November%2024%2C%202026%29-914/driving_crumbly_cheddar_model_november_24_2026_tinygrad.pkl",
+              "sha256": "b9a78e49046ce54f296c515de7f1d8566e8dcb38ced271a2b1d7ea9276c48553"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "SCM",
+      "display_name": "Smoked Cheddar Model (November 24, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "e170f08049b4d91f595a0a11378b0cf030f3afb1",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 80,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-11-25T21:04:39Z",
+      "overrides": { "folder": "Master Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_smoked_cheddar_model_november_24_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Smoked%20Cheddar%20Model%20%28November%2024%2C%202026%29-916/driving_smoked_cheddar_model_november_24_2026_tinygrad.pkl",
+              "sha256": "1001fa877eec367612f6a3a8cdf3f8c094e2a6df071de8cbf12b60625e22973f"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "CHRONOS",
+      "display_name": "Chronos (December 02, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "89881bd50b7501f90ebb5b9626b9b1271ed05b3b",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 81,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-03T16:12:16Z",
+      "overrides": { "folder": "sunnypilot Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_chronos_december_02_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Chronos%20%28December%2002%2C%202026%29-919/driving_chronos_december_02_2026_tinygrad.pkl",
+              "sha256": "e310cf5e662afdafea979779e4e03d7fe87c1a0c4b0f748e1512cdaded0ccc34"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "C1.1",
+      "display_name": "Chronos 1.1 (December 02, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "cc2fd49db586d9d01ef97d90a0fb98cbe11f92c2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 82,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-10T20:45:33Z",
+      "overrides": { "folder": "sunnypilot Models", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_chronos_1_1_december_02_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Chronos%201.1%20%28December%2002%2C%202026%29-929/driving_chronos_1_1_december_02_2026_tinygrad.pkl",
+              "sha256": "c0637eb4af4647f596c65e0c7685607c716785eabb02d787cdd0641975ac4c89"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "TESTRLWE",
+      "display_name": "test-rlweighting-experiment (December 02, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "cc2fd49db586d9d01ef97d90a0fb98cbe11f92c2",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 77,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-03T23:48:27Z",
+      "overrides": { "folder": "Tests", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_test_rlweighting_experiment_december_02_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-test-rlweighting-experiment%20%28December%2002%2C%202026%29-920/driving_test_rlweighting_experiment_december_02_2026_tinygrad.pkl",
+              "sha256": "c0637eb4af4647f596c65e0c7685607c716785eabb02d787cdd0641975ac4c89"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "PE",
+      "display_name": "Pace experiment (December 10, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "2e69500dbe617be783532ac610fd6d489d9af45c",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 78,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-11T01:59:22Z",
+      "overrides": { "folder": "Tests", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_pace_experiment_december_10_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Pace%20experiment%20%28December%2010%2C%202026%29-930/driving_pace_experiment_december_10_2026_tinygrad.pkl",
+              "sha256": "855bb926ee72721b98eceaba82526aac2997273510294bca09fa1e75ed125802"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "BK",
+      "display_name": "Baby Kronos  (December 10, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "b9441cfab4b209d7d3da6cb60671573626c865c7",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 79,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-11T16:05:36Z",
+      "overrides": { "folder": "Tests", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_baby_kronos_december_10_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Baby%20Kronos%20%20%28December%2010%2C%202026%29-931/driving_baby_kronos_december_10_2026_tinygrad.pkl",
+              "sha256": "f7ff9833f9338509aa0ae3d1ced41c71da58bbe65f0a92cc3b0993439409cbfe"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "MK",
+      "display_name": "Medium Kronos (December 11, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "f38a3b386f91e5a93c4cd8f6dee04203d73c4b83",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 80,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-12T00:18:00Z",
+      "overrides": { "folder": "Tests", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_medium_kronos_december_11_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Medium%20Kronos%20%28December%2011%2C%202026%29-932/driving_medium_kronos_december_11_2026_tinygrad.pkl",
+              "sha256": "d7a951036ebbc9207b0152cc7faf47b884877a2e8f2222959ac8ff2d54c1f4a6"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "short_name": "MKM",
+      "display_name": "Medium Kronos Milkshake (December 12, 2026)",
+      "is_20hz": true,
+      "is_big": false,
+      "ref": "65d836c255a5de370c2527f02549cc3f3532d5b9",
+      "environment": "development",
+      "runner": "tinygrad",
+      "index": 81,
+      "minimum_selector_version": "21",
+      "generation": "12",
+      "build_time": "2026-12-12T17:53:06Z",
+      "overrides": { "folder": "Tests", "lat": ".0", "long": ".3" },
+      "models": [
+        {
+          "type": "chunked",
+          "artifact": {
+            "file_name": "driving_medium_kronos_milkshake_december_12_2026_tinygrad.pkl",
+            "download_uri": {
+              "url": "https://huggingface.co/datasets/sunnypilot/sunnypilot_models_v1/resolve/main/models/recompiled1/model-Medium%20Kronos%20Milkshake%20%28December%2012%2C%202026%29-933/driving_medium_kronos_milkshake_december_12_2026_tinygrad.pkl",
+              "sha256": "70a63f81d53f9a1acb17e15ac1d6f8fcac14f45b01d68ea9355b0b75b454dbee"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

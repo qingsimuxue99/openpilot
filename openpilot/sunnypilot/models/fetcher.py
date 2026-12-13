@@ -112,12 +112,12 @@ class ModelCache:
 
 class ModelFetcher:
   """Handles fetching and caching of model data from remote source"""
-  MODEL_URL = "https://raw.githubusercontent.com/sunnypilot/sunnypilot-models/refs/heads/gh-pages/docs/driving_models_v27.json"
+  # 3xl 分支自带模型清单，改走本仓库 cnb 直链（国内可达，无需 ghproxy）。
+  MODEL_URL = "https://cnb.cool/msfy1024/openpilot/-/git/raw/3xl/docs/models/driving_models_v27.json"
   MODEL_URL_CHESTNUT = "https://raw.githubusercontent.com/sunnypilot/sunnypilot-models/refs/heads/gh-pages/docs/driving_models_chestnut_v28.json"
 
-  # GitHub raw is frequently unreachable from mainland China. Mirror first,
-  # then fall back to the authoritative raw URL.
-  MODEL_URL_MIRROR = "https://ghproxy.net/" + MODEL_URL
+  # qcom 清单已托管在 cnb，直链即可；chestnut 仍走 GitHub，保留 ghproxy 镜像。
+  MODEL_URL_MIRROR = MODEL_URL
   MODEL_URL_CHESTNUT_MIRROR = "https://ghproxy.net/" + MODEL_URL_CHESTNUT
 
   MODEL_SOURCES = {
