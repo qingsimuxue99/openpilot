@@ -8,27 +8,149 @@
 ``get()`` 返回已解码的 Python 值，``put()`` 要求传入与 key 类型匹配的值。
 因此源码里基于 bytes 的 get/put 不能直接使用，下面按类型分别做了转换。
 
-本服务只管理 ``config.py``(nav_params.json) 这一套参数：
-网页上的「导出配置 / 恢复配置」备份与恢复的也只是这套参数，
-**不涉及 openpilot 系统参数**（原 cp 系统的参数不走这个渠道）。
+本服务管理两类参数：
+  1. ``config.py``(nav_params.json) 的 amapnavi 参数；
+  2. openpilot 系统 Params 中带 BACKUP 标志的持久参数。
+
+网页上的「备份 / 恢复」会同时导出和恢复这两类参数。系统 Params 只备份
+BACKUP 标志的键，并排除设备身份/安全凭据；旧版扁平 JSON 备份仍然兼容，
+只按 amapnavi 参数恢复。
 
 接口列表：
   GET  /                       -> 重定向到 /nav_params
   GET  /nav_params             -> 参数设置页面 (nav_params.html)
   GET  /nav_params_data        -> 当前配置 (JSON)，供页面接口使用
-  GET  /nav_params_download    -> 当前配置以 JSON 文件下载（备份，兼容 iOS Safari）
+  GET  /nav_params_download    -> 完整备份以 JSON 文件下载（兼容 iOS Safari）
   GET  /get_default_nav_params -> 默认配置 (JSON)
-  POST /nav_params             -> 保存配置；{"reset": "true"} 时恢复默认值
+  POST /nav_params             -> 保存/恢复配置；{"reset": "true"} 时恢复默认值
 """
 
+import base64
+import datetime
 import json
 import os
+import re
 import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+import openpilot.common.params as common_params
+from openpilot.common.params import ParamKeyType, Params
 from openpilot.selfdrive.carrot.amapnavi.config import UnifiedParams
 
 DEFAULT_HTTP_PORT = 8088
+BACKUP_FORMAT = "carrot_backup_v1"
+
+# 设备身份/凭据类参数：即使带 BACKUP 标志也不导出，避免备份文件泄露或跨设备误恢复。
+SYSTEM_PARAM_EXCLUDE = frozenset({
+  "AccessToken", "DongleId", "GithubSshKeys", "GithubUsername", "SecOCKey",
+  "PairingEmail", "GsmApn", "GsmMetered", "SshEnabled", "AdbEnabled",
+  "GitBranch", "GitCommit", "GitRemote", "Version", "BackupManager_PublicKey",
+  "BackupManager_EncryptionKey", "BackupManager_RestoreVersion",
+})
+
+
+def _key_str(key):
+  return key.decode("utf-8") if isinstance(key, bytes) else str(key)
+
+
+_BACKUP_KEYS_CACHE = None
+
+
+def _registered_backup_keys():
+  """从 params_keys.h 解析带 BACKUP 标志的键。
+
+  本 fork 的 params_keys_by_flag() C++ 实现复用 thread_local 返回缓冲区，
+  all_keys(BACKUP) 在 Python 侧拿到的是被覆盖的乱码，不能用于枚举。
+  """
+  global _BACKUP_KEYS_CACHE
+  if _BACKUP_KEYS_CACHE is not None:
+    return _BACKUP_KEYS_CACHE
+
+  keys = set()
+  header = os.path.join(os.path.dirname(common_params.__file__), "params_keys.h")
+  try:
+    with open(header, "r", encoding="utf-8") as f:
+      for line in f:
+        match = re.match(r'\s*\{\s*"([^"]+)"\s*,\s*\{([^}]*)\}\s*\}', line)
+        if match and re.search(r'\bBACKUP\b', match.group(2)):
+          keys.add(match.group(1))
+  except OSError:
+    pass
+
+  _BACKUP_KEYS_CACHE = keys
+  return keys
+
+
+def _device_is_onroad():
+  try:
+    with open("/data/params/d/IsOnroad", "r") as f:
+      return f.read().strip() == "1"
+  except (OSError, ValueError):
+    return False
+
+
+def _param_to_jsonable(value, value_type):
+  if value_type == ParamKeyType.BYTES:
+    return {"__base64__": base64.b64encode(value).decode("ascii")}
+  if value_type == ParamKeyType.TIME:
+    return value.isoformat()
+  if value_type in (ParamKeyType.JSON, ParamKeyType.BOOL, ParamKeyType.INT,
+                    ParamKeyType.FLOAT, ParamKeyType.STRING):
+    return value
+  return str(value)
+
+
+def _jsonable_to_param(value, value_type):
+  if value_type == ParamKeyType.BYTES:
+    if isinstance(value, dict) and "__base64__" in value:
+      return base64.b64decode(value["__base64__"])
+    raise ValueError("BYTES 参数缺少 base64 数据")
+  if value_type == ParamKeyType.TIME:
+    return datetime.datetime.fromisoformat(value)
+  return value
+
+
+def collect_system_params():
+  """导出带 BACKUP 标志的系统 Params，排除设备身份/凭据。"""
+  p = Params()
+  result = {}
+  for key in sorted(_registered_backup_keys()):
+    if key in SYSTEM_PARAM_EXCLUDE:
+      continue
+    try:
+      value_type = p.get_type(key)
+      value = p.get(key)
+      if value is None:
+        continue
+      result[key] = _param_to_jsonable(value, value_type)
+    except Exception:
+      continue
+  return result
+
+
+def restore_system_params(system_params):
+  """恢复系统 Params；返回 (恢复数量, 跳过列表, 错误列表)。"""
+  if not isinstance(system_params, dict):
+    return 0, [], ["system_params 不是 JSON 对象"]
+
+  if _device_is_onroad():
+    return 0, [], ["设备处于 onroad，已跳过系统参数恢复"]
+
+  p = Params()
+  allowed = _registered_backup_keys() - SYSTEM_PARAM_EXCLUDE
+  restored, skipped, errors = 0, [], []
+  for key, value in system_params.items():
+    key = _key_str(key)
+    if key not in allowed:
+      skipped.append(key)
+      continue
+    try:
+      value_type = p.get_type(key)
+      p.put(key, _jsonable_to_param(value, value_type), block=True)
+      restored += 1
+    except Exception as e:
+      errors.append(f"{key}: {e}")
+  return restored, skipped, errors
 
 
 class ConfigWeb:
@@ -163,12 +285,18 @@ class ConfigWeb:
                     self.send_error(500, f"Internal server erro: {str(e)}")
 
             def send_nav_params_file(self):
-                """下载当前配置为 JSON 文件（带 Content-Disposition，兼容 iOS Safari）"""
+                """下载完整备份：amapnavi 参数 + 系统 Params（兼容 iOS Safari）"""
                 try:
                     unified_params._match_system_param()
-                    payload = json.dumps(unified_params.nav_data, ensure_ascii=False, indent=2)
+                    backup = {
+                        'format': BACKUP_FORMAT,
+                        'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+                        'nav_params': dict(unified_params.nav_data),
+                        'system_params': collect_system_params(),
+                    }
+                    payload = json.dumps(backup, ensure_ascii=False, indent=2)
                     body = payload.encode('utf-8')
-                    filename = time.strftime("amapnavi_params_%Y%m%d_%H%M%S.json")
+                    filename = time.strftime("carrot_backup_%Y%m%d_%H%M%S.json")
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json; charset=utf-8')
                     self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
@@ -214,7 +342,7 @@ class ConfigWeb:
                     print(f"发送参数数据错误: {e}")
 
             def handle_nav_params(self, data):
-                """处理 amapnavi 参数更新 - 复用 UnifiedParams 逻辑"""
+                """处理本页参数/完整备份恢复 - 复用 UnifiedParams 逻辑"""
                 try:
                     if not data:
                         self.send_json_response({'status': 'error', 'message': '无效的数据'})
@@ -226,11 +354,35 @@ class ConfigWeb:
                         unified_params._save_nav_data()
                         unified_params._save_system_param()
                         self.send_json_response({'status': 'success', 'message': '参数已恢复默认'})
-                    else:
-                        unified_params.nav_data = data
+                        return
+
+                    if data.get('format') == BACKUP_FORMAT:
+                        nav_data = data.get('nav_params')
+                        if not isinstance(nav_data, dict) or not nav_data:
+                            self.send_json_response({'status': 'error', 'message': '备份文件中没有有效的 nav_params'})
+                            return
+
+                        unified_params.nav_data = nav_data
                         unified_params._save_nav_data()
                         unified_params._save_system_param()
-                        self.send_json_response({'status': 'success', 'message': '参数已保存'})
+
+                        restored, skipped, errors = restore_system_params(data.get('system_params', {}))
+                        unified_params._match_system_param()
+                        unified_params._save_nav_data()
+
+                        message = f"配置已恢复：本页参数已恢复，系统参数恢复 {restored} 项"
+                        if skipped:
+                            message += f"，跳过 {len(skipped)} 项"
+                        if errors:
+                            message += f"，失败 {len(errors)} 项（{errors[0]}）"
+                        self.send_json_response({'status': 'success', 'message': message})
+                        return
+
+                    # 旧版扁平 JSON：只恢复本页参数，保持向后兼容
+                    unified_params.nav_data = data
+                    unified_params._save_nav_data()
+                    unified_params._save_system_param()
+                    self.send_json_response({'status': 'success', 'message': '参数已保存'})
                 except Exception as e:
                     self.send_json_response({'status': 'error', 'message': f'保存失败: {str(e)}'})
 

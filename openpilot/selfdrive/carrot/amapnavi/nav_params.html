@@ -437,7 +437,7 @@
     <div class="container">
         <div class="header">
             <h1>⚙️ AMAPNAVI 参数设置</h1>
-            <p>根据参数下面的说明设置适合的值</p>
+            <p>根据参数下面的说明设置适合的值；备份包含本页参数与系统参数（不含凭据）</p>
         </div>
 
         <div class="search-container">
@@ -1451,14 +1451,14 @@
             }, 3000);
         }
 
-        // 备份/恢复只针对本页(config.py -> nav_params.json)管理的参数，
-        // 不涉及 openpilot 系统参数。备份=下载 JSON 文件，恢复=选择 JSON 文件。
+        // 备份包含本页参数(config.py -> nav_params.json)和系统 Params 中带 BACKUP
+        // 标志的持久参数（排除设备身份/凭据）；旧版扁平 JSON 仍可恢复，只恢复本页参数。
         // 备份走服务端下载接口（带 Content-Disposition），
         // iOS Safari 不支持 a[download] + Blob，用这个方式全平台通用。
         function exportConfig() {
-            showStatus("正在备份参数...", "tip");
+            showStatus("正在备份参数（含系统参数）...", "tip");
             window.location.href = "/nav_params_download";
-            showStatus("备份文件已开始下载", "success");
+            showStatus("完整备份文件已开始下载", "success");
         }
 
         function pickConfigFile() {
