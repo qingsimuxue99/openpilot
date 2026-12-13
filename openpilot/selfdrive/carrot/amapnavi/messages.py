@@ -8,6 +8,7 @@ import json
 import time
 
 from openpilot.selfdrive.carrot.amapnavi.config import unified_params
+from openpilot.selfdrive.carrot.amapnavi.navi_state import current_onroad
 from openpilot.selfdrive.carrot.amapnavi.lane_width import (
   LaneWidthSmoother, lane_geometry, _interp_y, T_IDXS,
 )
@@ -66,7 +67,7 @@ class NaviMessageBuilder:
     msg['ip'] = self.local_ip_address
     msg['port'] = self.listen_port
     msg['device'] = "op"
-    isOnroad = unified_params.get_bool("IsOnroad")
+    isOnroad = current_onroad(sm, unified_params)
     msg['IsOnroad'] = isOnroad
 
     # 车态不跟 IsOnroad 走：App 导航页的车速优先取 v_ego_kph（cpSpeedKph()），
@@ -198,7 +199,7 @@ class NaviMessageBuilder:
     msg['ip'] = self.local_ip_address
     msg['port'] = self.listen_port
     msg['device'] = "op"
-    isOnroad = unified_params.get_bool("IsOnroad")
+    isOnroad = current_onroad(sm, unified_params)
     msg['IsOnroad'] = isOnroad
 
     if isOnroad:
@@ -233,7 +234,7 @@ class NaviMessageBuilder:
     msg['ip'] = self.local_ip_address
     msg['port'] = self.listen_port
     msg['device'] = "op"
-    isOnroad = unified_params.get_bool("IsOnroad")
+    isOnroad = current_onroad(sm, unified_params)
     msg['IsOnroad'] = isOnroad
 
     if isOnroad:

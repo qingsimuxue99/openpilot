@@ -15,7 +15,7 @@ carrot 的 carrot_man.py 是两千行的大杂烩，除了通讯还管 SDI 减�
 与 carrot 的差异（有意为之）：
   * 不做控制策略裁剪 —— carrot 会根据 AutoNaviSpeedCtrlMode 把 xSpdLimit 乘安全
     系数、或者干脆清零；这里输出 App 给的原始值，策略留给消费方决定。
-  * 不写 IsOnroad 参数（本分支由 amapnavi 维护），只读取。
+  * 不读写 IsOnroad 参数；onroad 由 selfdriveState/deviceState/carState 实时判断。
 """
 
 import json
@@ -27,6 +27,7 @@ import time
 # 因为 phone_navi 也要用它推 TBT 方向，而那里不能导入本包
 # （``amapnavi/__init__`` 会拉起 opendbc / OpenCV）。
 from openpilot.selfdrive.carrot.turn_types import TURN_TYPE_TEXT
+from openpilot.selfdrive.carrot.amapnavi.navi_state import current_onroad
 
 # cereal / Params 在 CarrotManBridge 里延迟导入：NaviState 是纯解析逻辑，
 # 单独 import 本模块时不需要 capnp 环境（方便跑单元测试）。
@@ -408,8 +409,7 @@ class CarrotManBridge:
     self.state = state or NaviState()
     self.params = Params()
     self.pm = messaging.PubMaster(['carrotMan'])
-    # deviceState 用来判 onroad：本分支没有 IsOnroad 参数（get_bool 会直接抛），
-    # 用 deviceState.started 才拿得到真实状态，否则车速永远发 0。
+    # onroad 实时判断需要 selfdriveState/deviceState/carState，三者都已订阅。
     self.sm = messaging.SubMaster(['carState', 'selfdriveState', 'deviceState'])
 
     # 收发统计：写进 param memory，方便现场排查 App 到底有没有在发/收
@@ -500,20 +500,12 @@ class CarrotManBridge:
     return "255.255.255.255"
 
   def _is_onroad(self) -> bool:
-    """判断是否在行驶状态。
+    """实时判断是否在行驶状态。
 
-    IsOnroad 不是 openpilot 的系统参数（不在 params_keys.h 里），
-    它由 amapnavi 写进自己的 nav_params.json，用 Params() 读会抛
-    UnknownKeyName。这里优先用 deviceState.started（实时、无跨进程延迟），
-    再退到 unified_params 读 amapnavi 维护的那份。
+    selfdriveState.active/enabled、deviceState.started、carState.vEgo、系统 IsOffroad 任一成立即 onroad。
+    IsOffroad 由 navi_state 低频读取（1 秒一次），避免高频参数访问。
     """
-    if self.sm.alive['deviceState']:
-      return bool(self.sm['deviceState'].started)
-    try:
-      from openpilot.selfdrive.carrot.amapnavi.config import unified_params
-      return bool(unified_params.get_bool("IsOnroad"))
-    except Exception:
-      return False
+    return current_onroad(self.sm, self.params)
 
   def _payload(self):
     """对齐 carrot 的 make_send_message，只带本分支拿得到的字段。"""

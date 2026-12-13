@@ -105,11 +105,9 @@ class AmapNaviServ:
     self.params = UnifiedParams()
 
     # 自有订阅：只依赖 cereal，不依赖项目其它代码
-    # deviceState 用于维护 IsOnroad 参数：本分支没有 carrot_man.py 写它，
-    # 不补的话 App 收到的一直是 IsOnroad=False，只有 7 个字段、拿不到车速。
+    # selfdriveState/deviceState/carState 由 navi_state.current_onroad 实时判断 onroad。
     self.sm = messaging.SubMaster(['carState', 'modelV2', 'selfdriveState', 'radarState',
                                    'carrotMan', 'deviceState'])
-    self._onroad_cached = None
     try:
       self.pm = messaging.PubMaster(['amapNavi'])
     except Exception as e:
@@ -226,33 +224,6 @@ class AmapNaviServ:
     for advisor in self.advisors.values():
       advisor.cfg = cfg
 
-  # ------------------------------------------------------------------ onroad 标志
-  def _refresh_onroad_param(self):
-    """把 deviceState.started 同步到 IsOnroad 参数。
-
-    carrot 原版由 carrot_man.py 写这个参数，本分支没有那个进程，
-    不补的话 App 收到的一直是 IsOnroad=False，导航帧只有 7 个字段。
-    """
-    if not self.sm.alive['deviceState']:
-      return
-    onroad = bool(self.sm['deviceState'].started)
-    # started 只在第一次 engage 后置 True，之后清零要靠停驶判定。台架/停车起步
-    # 或 App 刚连上时它可能还是 False，但车已经在动，此时也该按 onroad 下发车态
-    # （否则导航帧退化，车速在 App 上显示 0）。
-    try:
-      if self.sm.alive['carState'] and abs(self.sm['carState'].vEgo) > 0.3:
-        onroad = True
-    except Exception:
-      pass
-    if onroad == self._onroad_cached:
-      return
-    self._onroad_cached = onroad
-    try:
-      self.params.put_bool("IsOnroad", onroad)
-      print(f"[amapnavi] IsOnroad -> {onroad}")
-    except Exception as e:
-      print(f"[amapnavi] set IsOnroad failed: {e}")
-
   # ------------------------------------------------------------------ 主循环
   def _data_deal_thread(self):
     rk = Ratekeeper(DATA_HZ, print_delay_threshold=0.02)
@@ -260,7 +231,6 @@ class AmapNaviServ:
     while True:
       try:
         self.sm.update(0)
-        self._refresh_onroad_param()
         self.update_param()
         update_from_submaster(self.shared_data, self.sm)
         apply_stock_front_blind(self.shared_data, self.sm, 1.0 / DATA_HZ, self.stock_front_blind)
