@@ -713,7 +713,7 @@ class CarState(CarStateBase):
       self.cp_cam = can_parsers[Bus.cam]
       self.cp_alt = can_parsers[Bus.alt] if Bus.alt in can_parsers else None
 
-      def add_if_seen(parser, name, ignore_counter = False):
+      def add_if_seen(parser, name, ignore_counter = False, ignore_alive = False):
         msg = parser.dbc.name_to_msg.get(name)
         if not msg:
           print(f"{name} not in DBC")
@@ -722,10 +722,13 @@ class CarState(CarStateBase):
           return
         if msg.address in parser.addresses:
           return
-        parser._add_message(name, ignore_counter = ignore_counter)   # ← 이름으로 등록
+        # ignore_alive: 消息在车上并非始终发送（如 R 挡的 LKAS11），freq=nan 只登记解析、
+        # 不参与 can_valid 存活判定，避免整车正常行为被误判成总线故障。
+        parser._add_message(name, freq = math.nan if ignore_alive else None,
+                            ignore_counter = ignore_counter)
 
-      def add_and_cache(parser, name: str, attr: str, ignore_counter: bool = False):
-        add_if_seen(parser, name, ignore_counter)
+      def add_and_cache(parser, name: str, attr: str, ignore_counter: bool = False, ignore_alive: bool = False):
+        add_if_seen(parser, name, ignore_counter, ignore_alive)
         if name in parser.vl:   # 등록 성공했을 때만
           setattr(self, attr, parser.vl[name])
           return True
@@ -752,7 +755,11 @@ class CarState(CarStateBase):
         if self.controls_ready_count == 104:
           if not add_and_cache(self.cp_cam, "FCA11", "fca11"):
             add_and_cache(self.cp, "FCA11", "fca11")
-          add_and_cache(self.cp_cam, "LKAS11", "lkas11")
+          # LKAS11 在 R（倒车）挡时整车停发：2026-12-13 09:05 实测倒车 40 秒全程零帧，
+          # 挡回 P 后立刻恢复。而频率学习会把它的超时阈值收紧到 0.1 秒（100Hz×10），
+          # 于是 can_valid=False -> UI 误报「CAN Error: Check Connections!! / LKAS11 0x340」。
+          # 本车无任何代码读取 self.lkas11（仅此处赋值），故仅保留解析、排除出存活判定。
+          add_and_cache(self.cp_cam, "LKAS11", "lkas11", ignore_alive = True)
           add_and_cache(self.cp, "CLU11", "clu11")
         elif self.controls_ready_count == 105:
           cp_cruise = self.cp_cam if self.CP.flags & HyundaiFlags.CAMERA_SCC else self.cp
