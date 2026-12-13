@@ -2761,3 +2761,11 @@ msgstr "弯道纯视觉前车"
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Use vision-only lead targets while driving through a curve. Outside of curves, the normal Vision Only Lead setting applies. Radar-based side blind spot detection is unaffected."
 msgstr "弯道中临时只使用视觉前车目标；离开弯道后恢复原来的纯视觉前车设置。基于雷达的侧向盲区检测不受影响。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
+msgid "Curve Vision-Only Sensitivity"
+msgstr "弯道纯视觉灵敏度"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
+msgid "Model-predicted lateral acceleration required to switch to vision-only lead in curves. Lower values switch earlier. Default 1.50 m/s2; the exit threshold is automatically 0.50 m/s2 lower."
+msgstr "进入弯道纯视觉前车所需的模型预测横向加速度。数值越小切换越早；默认 1.50 m/s2，退出阈值自动比它低 0.50 m/s2。"

@@ -32,8 +32,11 @@ SPEED, ACCEL = 0, 1     # Kalman filter states enum
 V_EGO_STATIONARY = 4.   # no stationary object flag below this speed
 
 # 弯道纯视觉前车：用模型预测横向加速度判断弯道，进入快、退出慢，避免频繁切换
-CURVE_ENTER_LAT_ACCEL = 1.5
-CURVE_EXIT_LAT_ACCEL = 1.0
+CURVE_ENTER_LAT_ACCEL = 1.5  # 默认值，实际值从 CurveVisionOnlyLatAccel 读取
+CURVE_ENTER_LAT_ACCEL_MIN = 1.0
+CURVE_ENTER_LAT_ACCEL_MAX = 2.5
+CURVE_EXIT_MARGIN = 0.5
+CURVE_EXIT_LAT_ACCEL_MIN = 0.5
 CURVE_HOLD_S = 1.5
 CURVE_PRED_T_MAX_S = 3.0
 
@@ -216,6 +219,7 @@ class RadarD:
     self.params = Params()
     self.vision_only_lead = False
     self.vision_only_lead_on_curve = False
+    self.curve_enter_lat_accel = CURVE_ENTER_LAT_ACCEL
     self.curve_vision_only_active = False
     self._curve_below_frames = 0
     self._param_frame = 0
@@ -240,6 +244,12 @@ class RadarD:
       self.vision_only_lead_on_curve = self.params.get_bool("VisionOnlyLeadOnCurve")
     except Exception:
       self.vision_only_lead_on_curve = False
+    try:
+      threshold = float(self.params.get("CurveVisionOnlyLatAccel", return_default=True))
+      if CURVE_ENTER_LAT_ACCEL_MIN <= threshold <= CURVE_ENTER_LAT_ACCEL_MAX:
+        self.curve_enter_lat_accel = threshold
+    except Exception:
+      self.curve_enter_lat_accel = CURVE_ENTER_LAT_ACCEL
 
   def _update_curve_vision_only(self, sm: messaging.SubMaster) -> None:
     """弯道中临时使用纯视觉 lead；用预测横向加速度做滞回，避免频繁切换。"""
@@ -264,8 +274,9 @@ class RadarD:
     except Exception:
       predicted_lat_acc = current_lat_acc = 0.0
 
-    enter = max(predicted_lat_acc, current_lat_acc) >= CURVE_ENTER_LAT_ACCEL
-    exit_ok = max(predicted_lat_acc, current_lat_acc) < CURVE_EXIT_LAT_ACCEL
+    exit_threshold = max(CURVE_EXIT_LAT_ACCEL_MIN, self.curve_enter_lat_accel - CURVE_EXIT_MARGIN)
+    enter = max(predicted_lat_acc, current_lat_acc) >= self.curve_enter_lat_accel
+    exit_ok = max(predicted_lat_acc, current_lat_acc) < exit_threshold
     if not self.curve_vision_only_active:
       if enter:
         self.curve_vision_only_active = True

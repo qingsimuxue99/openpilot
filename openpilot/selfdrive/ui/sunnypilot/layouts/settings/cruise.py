@@ -30,6 +30,10 @@ ACC_ENABLED_DESCRIPTION = tr_noop("Enable custom Short & Long press increments f
 ACC_NOLONG_DESCRIPTION = tr_noop("This feature can only be used with sunnypilot longitudinal control enabled.")
 ACC_PCMCRUISE_DISABLED_DESCRIPTION = tr_noop("This feature is not supported on this platform due to vehicle limitations.")
 ONROAD_ONLY_DESCRIPTION = tr_noop("Start the vehicle to check vehicle compatibility.")
+CURVE_VISION_SENSITIVITY_DESCRIPTION = tr_noop(
+  "Model-predicted lateral acceleration required to switch to vision-only lead in curves. " +
+  "Lower values switch earlier. Default 1.50 m/s2; the exit threshold is automatically 0.50 m/s2 lower."
+)
 
 
 class CruiseLayout(Widget):
@@ -84,6 +88,15 @@ class CruiseLayout(Widget):
       min_value=1, max_value=3, value_change_step=1,
       inline=True)
 
+    self.curve_vision_sensitivity = option_item_sp(
+      title=lambda: tr("Curve Vision-Only Sensitivity"),
+      description=lambda: tr(CURVE_VISION_SENSITIVITY_DESCRIPTION),
+      param="CurveVisionOnlyLatAccel",
+      min_value=100, max_value=250, value_change_step=10,
+      use_float_scaling=True,
+      label_callback=lambda v: f"{v / 100.0:.2f} m/s2",
+      inline=True)
+
     self.sla_settings_button = simple_button_item_sp(
       button_text=lambda: tr("Speed Limit"),
       button_width=800,
@@ -95,6 +108,7 @@ class CruiseLayout(Widget):
       self._toggles_layout._toggles["IsMetric"],
       self._toggles_layout._toggles["VisionOnlyLead"],
       self._toggles_layout._toggles["VisionOnlyLeadOnCurve"],
+      self.curve_vision_sensitivity,
       self.scc_v_toggle,
       self.scc_m_toggle,
       self.sla_settings_button,

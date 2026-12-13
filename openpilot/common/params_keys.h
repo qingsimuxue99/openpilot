@@ -155,6 +155,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"Version", {PERSISTENT, STRING}},
   {"VisionOnlyLead", {PERSISTENT | BACKUP, BOOL}},
   {"VisionOnlyLeadOnCurve", {PERSISTENT | BACKUP, BOOL}},
+  {"CurveVisionOnlyLatAccel", {PERSISTENT | BACKUP, FLOAT, "1.5"}},
 
     // --- sunnypilot params --- //
     {"AccelBoostSP", {PERSISTENT | BACKUP, BOOL, "1"}},
