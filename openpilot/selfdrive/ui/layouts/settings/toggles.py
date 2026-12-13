@@ -39,6 +39,10 @@ DESCRIPTIONS = {
     "Ignore radar targets when selecting the lead vehicle and use the vision model only. " +
     "Radar-based side blind spot detection is unaffected."
   ),
+  "VisionOnlyLeadOnCurve": tr_noop(
+    "Use vision-only lead targets while driving through a curve. Outside of curves, the normal " +
+    "Vision Only Lead setting applies. Radar-based side blind spot detection is unaffected."
+  ),
   }
 
 
@@ -69,6 +73,12 @@ class TogglesLayout(Widget):
       "VisionOnlyLead": (
         lambda: tr("Vision Only Lead"),
         DESCRIPTIONS["VisionOnlyLead"],
+        "eye_open.png",
+        False,
+      ),
+      "VisionOnlyLeadOnCurve": (
+        lambda: tr("Vision Only Lead On Curve"),
+        DESCRIPTIONS["VisionOnlyLeadOnCurve"],
         "eye_open.png",
         False,
       ),

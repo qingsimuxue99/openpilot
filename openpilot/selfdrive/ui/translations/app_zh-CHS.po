@@ -2753,3 +2753,11 @@ msgstr "纯视觉前车"
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Ignore radar targets when selecting the lead vehicle and use the vision model only. Radar-based side blind spot detection is unaffected."
 msgstr "选择前车时忽略雷达目标，只使用视觉模型。基于雷达的侧向盲区检测不受影响。"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Vision Only Lead On Curve"
+msgstr "弯道纯视觉前车"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Use vision-only lead targets while driving through a curve. Outside of curves, the normal Vision Only Lead setting applies. Radar-based side blind spot detection is unaffected."
+msgstr "弯道中临时只使用视觉前车目标；离开弯道后恢复原来的纯视觉前车设置。基于雷达的侧向盲区检测不受影响。"

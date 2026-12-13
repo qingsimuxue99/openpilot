@@ -94,6 +94,7 @@ class CruiseLayout(Widget):
       self._toggles_layout._toggles["LongitudinalPersonality"],
       self._toggles_layout._toggles["IsMetric"],
       self._toggles_layout._toggles["VisionOnlyLead"],
+      self._toggles_layout._toggles["VisionOnlyLeadOnCurve"],
       self.scc_v_toggle,
       self.scc_m_toggle,
       self.sla_settings_button,

@@ -31,6 +31,12 @@ SPEED, ACCEL = 0, 1     # Kalman filter states enum
 # stationary qualification parameters
 V_EGO_STATIONARY = 4.   # no stationary object flag below this speed
 
+# 弯道纯视觉前车：用模型预测横向加速度判断弯道，进入快、退出慢，避免频繁切换
+CURVE_ENTER_LAT_ACCEL = 1.5
+CURVE_EXIT_LAT_ACCEL = 1.0
+CURVE_HOLD_S = 1.5
+CURVE_PRED_T_MAX_S = 3.0
+
 RADAR_TO_CAMERA = 1.52  # RADAR is ~ 1.5m ahead from center of mesh frame
 
 
@@ -209,6 +215,9 @@ class RadarD:
     # 雷达 track 仍然保留，leadLeft/leadRight（侧前盲区）不受影响。
     self.params = Params()
     self.vision_only_lead = False
+    self.vision_only_lead_on_curve = False
+    self.curve_vision_only_active = False
+    self._curve_below_frames = 0
     self._param_frame = 0
     self._refresh_vision_only_lead()
 
@@ -227,6 +236,49 @@ class RadarD:
     except Exception:
       # 参数键缺失（旧 params_keys.h）时保持雷达参与，不影响原行为
       self.vision_only_lead = False
+    try:
+      self.vision_only_lead_on_curve = self.params.get_bool("VisionOnlyLeadOnCurve")
+    except Exception:
+      self.vision_only_lead_on_curve = False
+
+  def _update_curve_vision_only(self, sm: messaging.SubMaster) -> None:
+    """弯道中临时使用纯视觉 lead；用预测横向加速度做滞回，避免频繁切换。"""
+    if not self.vision_only_lead_on_curve or self.vision_only_lead or not self.ready:
+      self.curve_vision_only_active = False
+      self._curve_below_frames = 0
+      return
+
+    try:
+      rates = np.abs(np.asarray(sm['modelV2'].orientationRate.z, dtype=float))
+      vels = np.abs(np.asarray(sm['modelV2'].velocity.x, dtype=float))
+      times = np.asarray(sm['modelV2'].t, dtype=float)
+      n = min(len(rates), len(vels))
+      if n == 0:
+        raise ValueError("empty model path")
+      n = min(n, len(times)) if len(times) else n
+      horizon = (times[:n] <= CURVE_PRED_T_MAX_S) if len(times) else np.ones(n, dtype=bool)
+      if not np.any(horizon):
+        horizon = np.ones(n, dtype=bool)
+      predicted_lat_acc = float(np.percentile((rates[:n] * vels[:n])[horizon], 90))
+      current_lat_acc = float(rates[0] * max(vels[0], self.v_ego))
+    except Exception:
+      predicted_lat_acc = current_lat_acc = 0.0
+
+    enter = max(predicted_lat_acc, current_lat_acc) >= CURVE_ENTER_LAT_ACCEL
+    exit_ok = max(predicted_lat_acc, current_lat_acc) < CURVE_EXIT_LAT_ACCEL
+    if not self.curve_vision_only_active:
+      if enter:
+        self.curve_vision_only_active = True
+        self._curve_below_frames = 0
+      return
+
+    if exit_ok:
+      self._curve_below_frames += 1
+      if self._curve_below_frames >= int(CURVE_HOLD_S / DT_MDL):
+        self.curve_vision_only_active = False
+        self._curve_below_frames = 0
+    else:
+      self._curve_below_frames = 0
 
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
@@ -241,6 +293,8 @@ class RadarD:
       self.v_ego = sm['carState'].vEgo
       self.v_ego_hist.append(self.v_ego)
       self.last_v_ego_frame = sm.recv_frame['carState']
+
+    self._update_curve_vision_only(sm)
 
     ar_pts = {pt.trackId: [pt.dRel, pt.yRel, pt.vRel] for pt in rr.points}
 
@@ -281,9 +335,10 @@ class RadarD:
         else:
           self.lead_prob_filters[i].update(lead_prob)
 
-      # 纯视觉模式下传空 track 字典：get_lead 会自动走 modelV2 的视觉路径；
-      # self.tracks 仍保留给下面的 side_leads 使用。
-      lead_tracks = {} if self.vision_only_lead else self.tracks
+      # 纯视觉模式 / 弯道纯视觉模式下传空 track 字典：get_lead 会自动走 modelV2 的视觉路径；
+      # self.tracks 仍保留给下面的 side_leads 使用。弯道判定带滞回，避免频繁切换。
+      force_vision = self.vision_only_lead or self.curve_vision_only_active
+      lead_tracks = {} if force_vision else self.tracks
       self.radar_state.leadOne = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
                                           self.CP, self.CP_SP, low_speed_override=True)
       self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
