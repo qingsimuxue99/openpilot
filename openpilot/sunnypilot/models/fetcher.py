@@ -114,7 +114,7 @@ class ModelFetcher:
   """Handles fetching and caching of model data from remote source"""
   # 3xl 分支自带模型清单，改走本仓库 cnb 直链（国内可达，无需 ghproxy）。
   MODEL_URL = "https://cnb.cool/msfy1024/openpilot/-/git/raw/3xl/docs/models/driving_models_v27.json"
-  MODEL_URL_CHESTNUT = "https://raw.githubusercontent.com/sunnypilot/sunnypilot-models/refs/heads/gh-pages/docs/driving_models_chestnut_v28.json"
+  MODEL_URL_CHESTNUT = "https://raw.githubusercontent.com/sunnypilot/sunnypilot-models/refs/heads/gh-pages/docs/driving_models_chestnut_v29.json"
 
   # qcom 清单已托管在 cnb，直链即可；chestnut 仍走 GitHub，保留 ghproxy 镜像。
   MODEL_URL_MIRROR = MODEL_URL
