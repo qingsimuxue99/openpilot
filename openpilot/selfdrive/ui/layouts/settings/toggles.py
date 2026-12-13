@@ -97,10 +97,16 @@ class TogglesLayout(Widget):
     self._toggles = {}
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
+      try:
+        enabled = self._params.get_bool(param)
+      except UnknownKeyName:
+        # 新参数加入后如果 manager 仍是旧 libparams_c.so（例如刚 pull 完还没重启），
+        # 不能让整个 UI 起不来；未知键按默认值关闭显示，下次重启后再正常读写。
+        enabled = False
       toggle = toggle_item(
         title,
         desc,
-        self._params.get_bool(param),
+        enabled,
         callback=lambda state, p=param: self._toggle_callback(state, p),
         icon=icon,
       )
