@@ -114,7 +114,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
     else:
       self.mpc.set_cur_state(v_ego, sm['carState'].aEgo)
-    self.mpc.update(sm['radarState'], personality=sm['selfdriveState'].personality,
+    model_for_mpc = sm['modelV2'] if self.CP.openpilotLongitudinalControl else None
+    self.mpc.update(model_for_mpc, sm['radarState'], personality=sm['selfdriveState'].personality,
                     traffic_stop_obstacle_m=self.traffic_stop.stop_dist_m)
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
