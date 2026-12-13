@@ -833,7 +833,7 @@
                 category: "盲区合并来源"
             },
             "TrafficStop": {
-                chineseName: "红灯自动停车",
+                chineseName: "红灯停车加强",
                 defaultValue: 0,
                 description: "利用驾驶模型自己的预测轨迹判读前方红灯/停止标志，在车前放一条虚拟停止线，让车平顺刹停（不需要红绿灯识别模型）。激活时屏幕上会显示「减速停车」提示。0:关闭，1:打开",
                 inputRange: [0, 1],
@@ -842,7 +842,7 @@
                     { value: 0, text: "关闭" },
                     { value: 1, text: "打开" }
                 ],
-                category: "红灯自动停车"
+                category: "红灯停车加强"
             },
             "TrafficStopDistanceAdjustM": {
                 chineseName: "停止位置微调(米)",
@@ -851,7 +851,7 @@
                 inputRange: [-5, 5],
                 step: 1,
                 uiType: "number",
-                category: "红灯自动停车"
+                category: "红灯停车加强"
             },
         };
 
@@ -865,7 +865,7 @@
             "速度参数": "#FF9800",
             "原车前侧盲区": "#00BCD4",
             "盲区合并来源": "#795548",
-            "红灯自动停车": "#F44336",
+            "红灯停车加强": "#F44336",
         };
 
         var NavParamsData = {};
