@@ -19,6 +19,8 @@ TurnDirection = custom.ModelDataV2SP.TurnDirection
 LANE_CHANGE_SPEED_MIN = 20 * CV.MPH_TO_MS
 LANE_CHANGE_TIME_MAX = 10.
 LANE_CHANGE_START_TIME = 0.5
+# 跨线后停在 finishing 的时间：让 App（20Hz 收 7705）能观测到 atcState=3 并完成收尾。
+LANE_CHANGE_FINISH_TIME = 0.5
 
 TURN_DESIRES = {
   TurnDirection.none: log.Desire.none,
@@ -132,12 +134,19 @@ class DesireHelper:
 
         if lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME:
           self.lane_change_timer = 0.0
-          if one_blinker:
-            self.lane_change_state = LaneChangeState.preLaneChange
-            self.lane_change_direction = blinker_dir
-          else:
-            # Starting 后车道概率掉下来 = 已经跨过车道线，按正常完成记录。
-            self._set_lane_change_off(LC_EXIT_COMPLETED)
+          # 车道概率掉下来 = 已经跨过车道线。进 finishing 缓冲态停一拍：
+          #   · 不再回 preLaneChange —— App 在 Prepare/Off 每 250ms 补发新 index 命令，
+          #     回 Prepare 会把补发当成第二次变道，造成"一次命令连续变多次"。
+          #   · 让 atcState=Finishing 发到 App(7705)，App 走"finishing→off"的带冷却
+          #     完成路径（见 App processLaneChangeState），与 carrot-wip 语义一致。
+          # 屏蔽期在进 Starting 时 release() 已开启，finishing 期间不 release、不响应新脉冲。
+          self.lane_change_state = LaneChangeState.laneChangeFinishing
+
+      elif self.lane_change_state == LaneChangeState.laneChangeFinishing:
+        self.lane_change_timer += DT_MDL
+        # finishing 期间保持方向/desire（虚拟转向灯不灭），只等固定时长后按正常完成退出。
+        if self.lane_change_timer >= LANE_CHANGE_FINISH_TIME:
+          self._set_lane_change_off(LC_EXIT_COMPLETED)
 
     # 反向方向盘扭矩 = 驾驶员真干预。用 lane_change_direction 而不是 blinker_dir：
     # 进入 Starting 后 remote_lane_change.release() 已清掉虚拟转向灯，blinker_dir 会是 none。
@@ -152,7 +161,8 @@ class DesireHelper:
       self.desire = TURN_DESIRES[self.lane_turn_direction]
     else:
       self.desire = log.Desire.none
-      if self.lane_change_state == LaneChangeState.laneChangeStarting:
+      # finishing 期间也保持变道 desire，避免刚跨线就丢 desire 造成 CP 抖动。
+      if self.lane_change_state in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
         if self.lane_change_direction == LaneChangeDirection.left:
           self.desire = log.Desire.laneChangeLeft
         elif self.lane_change_direction == LaneChangeDirection.right:
