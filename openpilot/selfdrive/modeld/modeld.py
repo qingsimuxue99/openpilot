@@ -2,6 +2,7 @@
 import os
 os.environ['GMMU'] = '0' # for usbgpu fast loading, noop for qcom
 from tinygrad.tensor import Tensor
+import signal
 import time
 import threading
 import numpy as np
@@ -339,6 +340,19 @@ def main(demo=False):
     usbgpu_model_loaded = model is not None
     params.put_bool("UsbGpuActive", usbgpu_model_loaded)
 
+  # tinygrad 的 kernel 搜索 worker 会把 SIGINT 设成永久忽略且从不恢复
+  # (tinygrad/codegen/opt/search.py 的 _init_worker)，而 manager 停止进程发的
+  # 正是 SIGINT。被忽略后 modeld 就成了管理不到的僵尸进程：切设置模式停不下来、
+  # eGPU 上下文不释放，切回行驶模式自然也谈不上重新加载。加载完先复位一次，
+  # 主循环里再周期性兜底（见 frame % 100 分支）。
+  if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    cloudlog.warning("restored SIGINT handler so manager can stop modeld")
+  # 运行期真正在用的模型是否 eGPU；降级为内置模型时置 False。
+  # 主循环据此周期性重写 UsbGpuActive——该参数带 CLEAR_ON_OFFROAD_TRANSITION
+  # 标记，切设置模式会被删掉，而原先只有启动过程写它，切回后就一直是空的。
+  usbgpu_runtime_active = usbgpu_model_loaded
+
   # Keep the internal-GPU model ready so a USB disconnect or runtime error does
   # not take modeld down while driving.
   phase_start = time.monotonic()
@@ -457,6 +471,15 @@ def main(demo=False):
       params.put_bool_nonblocking("UsbGpuPresent", usbgpu_present_now)
       if usbgpu_present_now:
         params.put_bool_nonblocking("UsbGpuHardwareSeen", True)
+      # UsbGpuActive 带 CLEAR_ON_OFFROAD_TRANSITION 标记，切设置模式时参数文件
+      # 会被直接删掉，而原先只有启动过程写它 → 切回行驶模式后就一直是空的，
+      # 网页端和集群页都显示"eGPU 未激活"。这里按实际运行状态周期重写；
+      # 运行期降级到内置模型时 usbgpu_runtime_active 已置 False，不会被写回。
+      params.put_bool_nonblocking("UsbGpuActive", usbgpu_runtime_active)
+      # 兜底：tinygrad 若在本进程运行期再次把 SIGINT 设成忽略，5 秒内复位。
+      if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        cloudlog.warning("restored SIGINT handler again (tinygrad reset it)")
 
     frames = camera_gap.receive(vipc_client_main, vipc_client_extra if use_extra_client else None)
     if frames is None:
@@ -536,6 +559,7 @@ def main(demo=False):
       params.put_bool("UsbGpuActive", False)
       params.put_bool("UsbGpuStartupFailed", True)
       params.put_bool("UsbGpuLoading", False)
+      usbgpu_runtime_active = False
       usbgpu_startup_pending = False
       model = small_model
       if internal_needs_reset:
@@ -699,6 +723,7 @@ def main(demo=False):
           params.put_bool('UsbGpuStartupFailed', False)
           params.put_bool('UsbGpuActive', True)
           params.put_bool('UsbGpuLoading', True)
+          usbgpu_runtime_active = True
           usbgpu_startup_pending = True
           run_count = 0
           cloudlog.warning('eGPU recovered; selected at the Jetlink transition gate')

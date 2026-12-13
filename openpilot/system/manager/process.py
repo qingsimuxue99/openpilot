@@ -1,3 +1,4 @@
+import contextlib
 import importlib
 import os
 import signal
@@ -18,8 +19,36 @@ from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.manager.process_crash import enable_fault_handler, flush_crash_reports, report_process_exit
 
+# 停止进程的两段超时：
+#   STOP_JOIN_SEC     — 发 SIGINT 后礼貌等待多久，超时升级 SIGKILL
+#   STOP_KILL_JOIN_SEC — 发 SIGKILL 后再等待多久，超时也不无限等
+# 卡在内核态（如 USB/GPU 传输）的进程，SIGKILL 也要等 IO 返回才生效，
+# 所以任何 join 都必须有上限，否则会把 manager 主循环拖死。
+STOP_JOIN_SEC = 5.0
+STOP_KILL_JOIN_SEC = 10.0
+
+
+@contextlib.contextmanager
+def blocked_wakeup_signal():
+  """fork 期间屏蔽 msgq 的 SIGUSR2 唤醒信号。
+
+  msgq 每发一条消息都会 tkill(tid, SIGUSR2) 唤醒订阅线程，manager 订阅
+  carState(100Hz) 时每秒可被唤醒上百次。fork 在这么密的信号下会反复被中断
+  返回 ERESTARTNOINTR，永远拿不到完成窗口（实测 strace：4 秒内 85 次 clone
+  无一完成），manager 主循环就此卡死——既不发布 managerState，也轮不到停止
+  该停的进程（例如切设置模式时停不掉 modeld）。fork 只需屏蔽这一个信号。
+  """
+  prev = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR2})
+  try:
+    yield
+  finally:
+    signal.pthread_sigmask(signal.SIG_SETMASK, prev)
+
 
 def launcher(proc: str, name: str) -> None:
+  # fork 期间父进程为防 SIGUSR2 打断而屏蔽了该信号，子进程会继承这份掩码；
+  # 必须在这里解除，否则本进程的 msgq 订阅永远等不到唤醒。
+  signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGUSR2})
   enable_fault_handler()
   try:
     # import the process
@@ -73,6 +102,7 @@ class ManagerProcess(ABC):
   name = ""
   shutting_down = False
   restart_if_crash = False
+  stop_requested_at: float | None = None
 
   @abstractmethod
   def prepare(self) -> None:
@@ -97,17 +127,31 @@ class ManagerProcess(ABC):
           sig = signal.SIGKILL if self.sigkill else signal.SIGINT
         self.signal(sig)
         self.shutting_down = True
+        self.stop_requested_at = time.monotonic()
 
         if not block:
           return None
 
-      join_process(self.proc, 5)
+      if block:
+        join_process(self.proc, STOP_JOIN_SEC)
 
-      # If process failed to die send SIGKILL
-      if self.proc.exitcode is None and retry:
-        cloudlog.info(f"killing {self.name} with SIGKILL")
-        self.signal(signal.SIGKILL)
-        self.proc.join()
+        # If process failed to die send SIGKILL
+        if self.proc.exitcode is None and retry:
+          cloudlog.info(f"killing {self.name} with SIGKILL")
+          self.signal(signal.SIGKILL)
+          join_process(self.proc, STOP_KILL_JOIN_SEC)
+      else:
+        # 非阻塞路径（ensure_running 每轮都会调用）：
+        # 有些进程收到 SIGINT 后会在内核态阻塞（实测 modeld 卡在 USB GPU 传输里时，
+        # 信号要等 IO 返回才能生效，SIGKILL 同样如此）。此处绝对不能等待——
+        # 上游原来在这里无条件 join_process(proc, 5)，紧接着又 self.proc.join() 无限等，
+        # 会让整个 manager 主循环被单个赖着不退的进程拖死几十秒甚至无限，
+        # 连带所有进程的起停全部停摆。改为只按间隔升级一次 SIGKILL，始终不等待。
+        now = time.monotonic()
+        if retry and self.stop_requested_at is not None and (now - self.stop_requested_at) >= STOP_JOIN_SEC:
+          cloudlog.info(f"killing {self.name} with SIGKILL (non-blocking)")
+          self.signal(signal.SIGKILL)
+          self.stop_requested_at = now
 
     ret = self.proc.exitcode
     if ret not in (None, 0) and not self.shutting_down:
@@ -116,6 +160,7 @@ class ManagerProcess(ABC):
 
     if self.proc.exitcode is not None:
       self.shutting_down = False
+      self.stop_requested_at = None
       self.proc = None
 
     return ret
@@ -206,8 +251,9 @@ class PythonProcess(ManagerProcess):
     name = self.name if "modeld" not in self.name else "MainProcess"
 
     cloudlog.info(f"starting python {self.module}")
-    self.proc = self.process_factory(name=name, target=self.launcher, args=(self.module, self.name))
-    self.proc.start()
+    with blocked_wakeup_signal():
+      self.proc = self.process_factory(name=name, target=self.launcher, args=(self.module, self.name))
+      self.proc.start()
     self.shutting_down = False
 
 

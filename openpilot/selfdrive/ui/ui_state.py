@@ -191,6 +191,13 @@ class UIState:
     # ⚠️ 只看 updated/valid，不看 alive：这个服务是低频采样 + 每帧重发，
     # SubMaster 的 alive 判定按声明频率算，很容易误判成"掉线"，
     # 一旦按 alive 清空，UI 就会一闪一闪。
+    # 但纯粹只认 updated 也不够：modeld 一停，chestnutGpuState 就此断流，
+    # 铭牌会永远冻结在最后一帧（实测切设置模式后仍显示 54℃/32W 的旧值）。
+    # 这里用发布时刻做 2 秒超时兜底，断流后自动隐藏这一行。
+    stale = getattr(self, 'egpu_metrics', None)
+    if stale is not None and time.monotonic() - stale.get("ts", 0.0) > 2.0:
+      self.egpu_metrics = None
+
     if self.sm.updated["chestnutGpuState"]:
       if self.sm.valid["chestnutGpuState"]:
         e = self.sm["chestnutGpuState"]
