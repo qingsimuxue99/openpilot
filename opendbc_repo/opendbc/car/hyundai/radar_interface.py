@@ -580,6 +580,17 @@ class RadarInterface(RadarInterfaceBase):
       if not keep:
         self.pts.pop(tid, None)
         continue
+      # ============================================================
+      # ★ 回归防护标注（2026-12-19，禁止删除/禁止给点云补 trackState）★
+      # 下方点云点刻意不赋值 trackState，capnp 默认 = 0。这是防误刹的关键：
+      # 主匹配 primary.py 里所有「静止物升级成主车」的确认门槛都要求
+      # trackState >= 2（STATIONARY_FRONT_POSITION_LOCK_MIN_TRACK_STATE、
+      # radar-only stationary promotion、closing range 等）。
+      # 点云 trackState=0 ⇒ 静止点云杂波拿不到升级资格 ⇒ 不会误当静止前车急刹。
+      # ⚠️ 若给点云补上 trackState（尤其 >=2），静止杂波将被当作静止目标采纳，
+      #    「前面没车却急刹」会显著恶化。除非同步重做防误刹验证，否则禁止补值。
+      # 代价：点云静止目标可能跟不稳（拿不到位置锁定增强）——方向对误刹有利，可接受。
+      # ============================================================
       point = structs.RadarData.RadarPoint()
       point.trackId = tid
       point.radarSource = "frontRadar"
