@@ -42,6 +42,17 @@ VISION_CORROBORATED_MIN_OBSERVED_S = 0.25
 VISION_CORROBORATED_MAX_OBSERVATION_GAP_S = 0.15
 PRIMARY_RADAR_SOURCES = frozenset(("frontRadar", "scc"))
 LOW_SPEED_SCC_MAX_VLEAD_MPS = 5.0
+
+# ── 幽灵目标防护（2026-12-21）──
+# 0x238 多目标点云扩展轨 TID 200~209（CUSTIN_RADAR_TID_BASE=200, 10 槽）
+# 的 trackState 恒为 0（刻意设计，防静止杂波误刹），却在 source rank 里以
+# frontRadar 身份排最高优先级，且高速段 v_lead>5m/s 时 scc 主目标被
+# LOW_SPEED_SCC_MAX_VLEAD 门槛挡出候选池 → 无视觉时单条点云轨即可当主 lead，
+# 造成"前方无车却压速"的幽灵（20:14 实证 fastLeadTrackId=200、视觉leads空）。
+# 正解：视觉明确无 lead 时，点云扩展轨不得作为 radar-only 主 lead；
+# 点云仍参与识别/切入判断/交叉验证，有视觉确认时照常当 lead，控制能力不变。
+_POINT_CLOUD_TID_MIN = 200
+_POINT_CLOUD_TID_MAX = 209
 STATIONARY_VISION_MIN_PROB = VISION_LEAD_MIN_PROB
 STATIONARY_WEAK_VISION_MIN_PROB = 0.20
 STATIONARY_WEAK_VISION_PAIR_CONFIRMATION_S = 0.35
@@ -4120,6 +4131,17 @@ class VisionRadarMatcher:
       path,
       time_s,
     )
+    # ── 幽灵目标防护：视觉无 lead 时，0x238 点云扩展轨不得当 radar-only 主 lead ──
+    # 视觉明确看到车（vision is not None）时完全不放宽，点云照常参与控制；
+    # 仅当视觉为空、且 radar-only 选中的是 TID200~209 点云轨时才丢弃，
+    # 让同位置的真实 frontRadar/scc 轨（若有）继续按既有规则胜出。
+    if (
+      radar_moving is not None
+      and vision is None
+      and radar_moving.point.source == "frontRadar"
+      and _POINT_CLOUD_TID_MIN <= radar_moving.point.track_id <= _POINT_CLOUD_TID_MAX
+    ):
+      radar_moving = None
     if regular is not None:
       # Mirror conventional radard's closer-second-track preference. Once a
       # central moving point has its own physical continuity, do not let a

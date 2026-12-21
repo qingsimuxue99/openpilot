@@ -59,7 +59,9 @@ _services: dict[str, tuple] = {
   "carOutput": (True, 100., 10),
   # modelV2-triggered plans run at 20 Hz; the fast physical-radar path follows
   # the supported 14-25 Hz liveTracks range.
-  "longitudinalPlan": (True, 20., 10, QueueSize.SMALL, (14., 25.)),
+  # 2026-12-21: 上界 25→32, 报警线 30→38.4Hz, 覆盖快路径偶发顶限误报"速率低",
+  # 下界 14 不变(真停摆/掉频仍可检出)。
+  "longitudinalPlan": (True, 20., 10, QueueSize.SMALL, (14., 32.)),
   "lateralManeuverPlan": (True, 20.),
   "driverAssistance": (True, 20., 20),
   "procLog": (True, 0.5, 15, QueueSize.BIG),
