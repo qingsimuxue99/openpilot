@@ -53,6 +53,11 @@ LOW_SPEED_SCC_MAX_VLEAD_MPS = 5.0
 # 点云仍参与识别/切入判断/交叉验证，有视觉确认时照常当 lead，控制能力不变。
 _POINT_CLOUD_TID_MIN = 200
 _POINT_CLOUD_TID_MAX = 209
+# 时间兜底：视觉短暂丢失（隧道/逆光/急弯几帧）不得误丢正在跟真车的点云 lead。
+# 只有"同一条点云轨 + 视觉持续无 lead"连续满足帧数 AND 最短秒数，才确认幽灵。
+# 视觉一旦恢复立即清零，因此偶发丢帧不会触发；真幽灵场景（视觉全程无车）必然触发。
+POINT_CLOUD_GHOST_CONFIRM_FRAMES = 20   # 连续帧数（约 1s @20Hz）
+POINT_CLOUD_GHOST_CONFIRM_S = 1.0       # 最短持续时间（秒），与帧数取 AND 更保守
 STATIONARY_VISION_MIN_PROB = VISION_LEAD_MIN_PROB
 STATIONARY_WEAK_VISION_MIN_PROB = 0.20
 STATIONARY_WEAK_VISION_PAIR_CONFIRMATION_S = 0.35
@@ -861,6 +866,10 @@ class VisionRadarMatcher:
     self._match_time_s: float | None = None
     self._vision_previous: tuple[float, VisionLead] | None = None
     self._vision_continuous_frames = 0
+    # 幽门时间兜底：视觉连续无 lead 时点云轨的确认计时（见 _ghost_gate_point_cloud）
+    self._ghost_pc_identity: tuple[str, int] | None = None
+    self._ghost_pc_since_s: float | None = None
+    self._ghost_pc_frames = 0
     self._moving_selected: tuple[float, RadarPointSnapshot] | None = None  # last point _match_moving returned
     self.stationary_identity: tuple[str, int] | None = None
     self._stationary_pending_identity: tuple[str, int] | None = None
@@ -936,6 +945,9 @@ class VisionRadarMatcher:
     self._reset_rejected_radar_only_moving()
     self._vision_fallback = None
     self._vision_fallback_hold_frames = 0
+    self._ghost_pc_identity = None
+    self._ghost_pc_since_s = None
+    self._ghost_pc_frames = 0
     self._stationary_front_evidence.clear()
     self._moving_vision_evidence.clear()
     self._corner_motion_history.clear()
@@ -1104,6 +1116,48 @@ class VisionRadarMatcher:
       return
     self._vision_fallback = None
     self._vision_fallback_hold_frames = 0
+
+  def _ghost_gate_point_cloud(
+    self,
+    match: VisionRadarMatch | None,
+    vision: VisionLead | None,
+    time_s: float | None,
+  ) -> VisionRadarMatch | None:
+    """视觉无 lead 时，点云扩展轨需连续确认 N 帧+M 秒才判定为幽灵并丢弃。
+
+    副作用防护：视觉短暂丢失（隧道/逆光/急弯几帧）会立即清零计时，
+    正在跟真车的点云 lead 不会被误丢；只有视觉持续无车、同一条点云轨
+    长时间在位（真幽灵特征）才丢弃。有视觉确认时完全不介入。
+    """
+    if (
+      match is not None
+      and vision is None
+      and match.point.source == "frontRadar"
+      and _POINT_CLOUD_TID_MIN <= match.point.track_id <= _POINT_CLOUD_TID_MAX
+    ):
+      ident = (match.point.source, match.point.track_id)
+      if ident != self._ghost_pc_identity:
+        # 目标换了：重新计时
+        self._ghost_pc_identity = ident
+        self._ghost_pc_since_s = time_s
+        self._ghost_pc_frames = 1
+      else:
+        self._ghost_pc_frames += 1
+      # 帧数判据：time_s 缺失时退化为仅帧数（保守，不会更激进）
+      frames_ok = self._ghost_pc_frames >= POINT_CLOUD_GHOST_CONFIRM_FRAMES
+      # 时间判据：首帧或时钟回退时视为未满足（更保守）
+      if self._ghost_pc_since_s is None or time_s is None or time_s < self._ghost_pc_since_s:
+        seconds_ok = False
+      else:
+        seconds_ok = (time_s - self._ghost_pc_since_s) >= POINT_CLOUD_GHOST_CONFIRM_S
+      if frames_ok and seconds_ok:
+        return None
+      return match
+    # 视觉恢复 / 非点云轨 / 无候选：立即清零，杜绝偶发丢帧误伤
+    self._ghost_pc_identity = None
+    self._ghost_pc_since_s = None
+    self._ghost_pc_frames = 0
+    return match
 
   @property
   def vision_fallback(self) -> VisionLead | None:
@@ -4132,16 +4186,10 @@ class VisionRadarMatcher:
       time_s,
     )
     # ── 幽灵目标防护：视觉无 lead 时，0x238 点云扩展轨不得当 radar-only 主 lead ──
-    # 视觉明确看到车（vision is not None）时完全不放宽，点云照常参与控制；
-    # 仅当视觉为空、且 radar-only 选中的是 TID200~209 点云轨时才丢弃，
-    # 让同位置的真实 frontRadar/scc 轨（若有）继续按既有规则胜出。
-    if (
-      radar_moving is not None
-      and vision is None
-      and radar_moving.point.source == "frontRadar"
-      and _POINT_CLOUD_TID_MIN <= radar_moving.point.track_id <= _POINT_CLOUD_TID_MAX
-    ):
-      radar_moving = None
+    # 带时间兜底：需同一条点云轨 + 视觉连续无 lead 达到 N 帧且 M 秒才丢弃，
+    # 视觉短暂丢失（隧道/逆光几帧）立即清零，不误丢正在跟真车的点云 lead。
+    # 视觉明确看到车时完全不介入，点云照常参与控制。
+    radar_moving = self._ghost_gate_point_cloud(radar_moving, vision, time_s)
     if regular is not None:
       # Mirror conventional radard's closer-second-track preference. Once a
       # central moving point has its own physical continuity, do not let a
