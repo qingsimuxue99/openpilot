@@ -120,3 +120,50 @@ class LiveStreamVideoStreamTrack(TiciVideoStreamTrack):
 
   def codec_preference(self) -> str | None:
     return "H264"
+
+
+class LiveStreamDecodedVideoStreamTrack(LiveStreamVideoStreamTrack):
+  """Same livestream source as LiveStreamVideoStreamTrack, but decodes the H264
+  packets into frames so aiortc can encode them with the negotiated codec
+  (e.g. VP8 for old WebViews whose offer does not contain H264)."""
+
+  DECODER_THREADS = 1
+  DECODE_ERROR_LOG_INTERVAL_SEC = 5.0
+
+  def __init__(self, camera_type: str, *, use_source_frame_timestamps: bool = False):
+    super().__init__(camera_type, use_source_frame_timestamps=use_source_frame_timestamps)
+    self._decoder = av.CodecContext.create("h264", "r")
+    self._decoder.thread_count = self.DECODER_THREADS
+    self._decode_errors = 0
+    self._decode_error_logged_at = 0.0
+
+  def codec_preference(self) -> str | None:
+    # Do not force H264: this track is only used when the offer has no H264.
+    return None
+
+  def _note_decode_error(self, exc: Exception, packet) -> None:
+    # Packets received before the first keyframe (SPS/PPS + IDR) cannot be
+    # decoded and are dropped; the decoder syncs once a keyframe arrives.
+    self._decode_errors += 1
+    now = time.monotonic()
+    if now - self._decode_error_logged_at >= self.DECODE_ERROR_LOG_INTERVAL_SEC:
+      self._decode_error_logged_at = now
+      cloudlog.warning("[webrtcd-video] %s skipped %d undecodable H264 packet(s) (last: %s pts=%s)",
+                       self._source_name, self._decode_errors, type(exc).__name__, packet.pts)
+
+  async def recv(self):
+    while True:
+      packet = await super().recv()
+      try:
+        frames = self._decoder.decode(packet)
+      except asyncio.CancelledError:
+        raise
+      except Exception as exc:
+        self._note_decode_error(exc, packet)
+        continue
+      if not frames:
+        continue
+      frame = frames[-1]
+      frame.pts = packet.pts
+      frame.time_base = packet.time_base
+      return frame

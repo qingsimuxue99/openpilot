@@ -347,7 +347,12 @@ class WebRTCAnswerStream(WebRTCBaseStream):
 
       preferred_codecs: List[aiortc.RTCRtpCodecParameters] = [c for c in m.rtp.codecs if c.mimeType in codec_mimes]
       if len(preferred_codecs) == 0:
-        raise ValueError(f"None of {preferred_codecs} codecs is supported in remote SDP")
+        # The remote offer has none of the preferred codecs (e.g. an old WebView
+        # that only offers VP8). Keep the offered codecs so negotiation can fall
+        # back to a codec both sides support instead of failing the stream.
+        self._log_warning("remote SDP has none of %s, keeping offered codecs %s", codec_mimes,
+                          [c.mimeType for c in m.rtp.codecs])
+        continue
 
       m.rtp.codecs = preferred_codecs
       m.fmt = [c.payloadType for c in preferred_codecs]

@@ -296,6 +296,12 @@ class SoftwareLayout(Widget):
       action_item=_RainbowStepper("param", "CarrotRainbowBreath", 24, 12, 40, 2,
                                   unit="s", scale=0.1, digits=1),
     )
+    self._rb_path_width_item = ListItem(
+      title="原版路径的宽度",
+      description="点 − / + 调节原版（非彩虹）路径的宽度（厘米）：1~8 动画、9~12 复杂、13~15 特殊模式都生效。"
+                  "默认 100cm，范围 50~200cm，步进 1cm。彩虹模式不受此项影响，请用上面的「彩虹路径的宽度」。",
+      action_item=_RainbowStepper("file", "path_width", 100, 50, 200, 1, unit="cm"),
+    )
 
     # ---- 萝卜 UI 自定义参数：在「软件」菜单内分类放置 -------------------
     # 这 6 个参数已写入 params_keys.h 白名单（params_pyx.so 已重编）并落盘，
@@ -318,6 +324,7 @@ class SoftwareLayout(Widget):
       self._rb_bright_item,
       self._rb_width_item,
       self._rb_breath_item,
+      self._rb_path_width_item,
       self._uninstall_btn,
     ], line_separator=True, spacing=0)
 

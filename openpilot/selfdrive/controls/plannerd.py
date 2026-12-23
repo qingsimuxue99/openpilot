@@ -60,12 +60,7 @@ def main():
     ['carControl', 'carState', 'controlsState', 'liveParameters', 'radarState',
      'liveTracks', 'modelV2', 'selfdriveState', 'carrotMan', 'carrotNavi', 'livePose'],
     poll=(['modelV2', 'liveTracks'] if live_tracks_longitudinal else 'modelV2'),
-    # freqfix: 档位>=1双poll(modelV2+liveTracks,update_freq=40Hz)时,
-    # fork的FrequencyTracker把非poll的100Hz服务(carState等)上限误压到40Hz,
-    # 实测这些服务以~68Hz到达>48Hz上限→freq_ok=False→本进程三消息valid=False
-    # →selfdrived commIssue NO_ENTRY→接管失败.这些服务在selfdrived侧仍严格
-    # 检查,此处仅解除fork频率窗口误判;档位0(single poll)不受影响.
-    ignore_avg_freq=['radarState','carState','controlsState','selfdriveState','carControl','liveTracks'],
+    ignore_avg_freq=['radarState'],
   )
   carrot = CarrotPlanner()
   model_frame = 0

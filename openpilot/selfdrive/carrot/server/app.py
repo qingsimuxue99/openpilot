@@ -38,13 +38,13 @@ async def log_mw(request, handler):
   ua = request.headers.get("User-Agent", "")
   ip = request.remote
   t0 = time.time()
+  resp = await handler(request)
   try:
-    resp = await handler(request)
-    return resp
-  finally:
-    #dt = (time.time() - t0) * 1000
-    #print(f"[REQ] {ip} {request.method} {request.path_qs} {dt:.1f}ms UA={ua[:80]}")
+    dt = (time.time() - t0) * 1000
+    print(f"[REQ] {time.strftime('%H:%M:%S')} {ip} {request.method} {request.path_qs} {getattr(resp, 'status', '-')} {dt:.0f}ms UA={ua[:60]}", flush=True)
+  except Exception:
     pass
+  return resp
 
 
 def _do_gc_and_trim() -> None:

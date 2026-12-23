@@ -991,9 +991,12 @@ class GuiApplication:
 
       rl.init_window(self._scaled_width, self._scaled_height, title)
       self._read_framebuffer = _make_framebuffer_reader()
-      # 后台预热 Venus 录屏：把 V4L2 设备 open 的一次性开销提前付掉，
-      # 让「点录制按钮」时不用等驱动初始化。
-      self._warmup_screen_recorder()
+      # [2026-12-22 禁用] 原为 self._warmup_screen_recorder()（开机后台预热 Venus 录屏）。
+      # 设备 dmesg 实证：预热会在开机约 53s 用 320x180@5 打开一个 Venus 编码会话并立刻
+      # 关闭（不送帧）；内核等固件响应 2s 超时 → msm_comm_kill_session → abort timed out
+      # → SYS_ERROR received for core：整个 Venus 编码核被复位，主 encoderd /
+      # carrot_vision_encoderd / 超级投屏 的会话全部变成 bad state 不再出帧，
+      # 车机/网页 WebRTC 永久「连接中」。预热只省首次点录制的约 0.6s，代价不成比例。
 
       # FBO 按需创建（与当前 UI 一致）：不录屏时直画屏幕，只在缩放 / 烧录 /
       # CLI 录制或点了录像按钮（start_recording -> _ensure_render_texture_for_recording）

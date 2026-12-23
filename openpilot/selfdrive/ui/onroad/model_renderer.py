@@ -441,6 +441,8 @@ class ModelRenderer(Widget):
     self._carrot_show_path_mode = 13
     self._carrot_show_path_color = 14
     self._carrot_show_path_width = 1.0
+    # 原版（非彩虹）路径宽度参数（cm；100 = 原版系数 1.0），由 _refresh_carrot_params 读文件刷新
+    self._carrot_path_width = 100
     self._carrot_active_lane_line = False
     self._carrot_long_active = False
     self._carrot_use_lane_line_speed_apply = 0
@@ -615,6 +617,10 @@ class ModelRenderer(Widget):
     self._carrot_rainbow_breath = int(ui_state.params.get_int("CarrotRainbowBreath") or 24)
     self._carrot_rainbow_width = self._read_rainbow_cfg("rainbow_width", 100, 50, 200)
     self._carrot_rainbow_bright = self._read_rainbow_cfg("rainbow_bright", 255, 1, 255)
+    # 原版（非彩虹）路径宽度：/data/carrot_state/path_width（cm），100 = 原版 1.0 系数。
+    # 作用于 0/1~8/9~12/13~15 所有非彩虹路径（共用 _path.projected_points）；彩虹分支自带 wfac，不受此项影响。
+    self._carrot_path_width = self._read_rainbow_cfg("path_width", 100, 50, 200)
+    self._carrot_show_path_width = max(0.5, min(2.0, self._carrot_path_width / 100.0))
     # 盲区护栏颜色仍走38 色板 (默认 36 冰蓝)
     self._carrot_blind_spot_barrier_color = int(ui_state.params.get_int("BlindSpotBarrierColor") or 36)
     self._carrot_radar_lead_color = int(ui_state.params.get_int("RadarLeadColor") or 2)
@@ -2286,10 +2292,13 @@ class ModelRenderer(Widget):
 
     # 타이어 트랙 밴드: 경로중심 ±0.9m 위치에 얇은 리본. 원근투영으로 폭은 자동 축소.
     # model +Y = RIGHT (same axis as laneLines): left band = -0.9, right band = +0.9. The old sign here painted the wrong side.
-    band_half = 0.075  # 총 폭 0.15m (실제 타이어 접지폭 근사)
+    # 轮胎轨迹跟随「原版路径的宽度」系数（path_width/100，50~200cm→0.5~2.0）：
+    # 轨迹位置 ±0.9m 与带宽 0.075m 同比例缩放；默认 100cm=1.0 时与原版完全一致。
+    twfac = self._carrot_show_path_width
+    band_half = 0.075 * twfac  # 총 폭 0.15m (실제 타이어 접지폭 근사)
     # 彩虹模式：两条轨迹带已由「彩虹边缘呼吸灯」替代，保留底部偏差标签
     for y_shift, col in (() if self._carrot_rainbow_enabled
-                         else ((-0.9, color_left), (0.9, color_right))):
+                         else ((-0.9 * twfac, color_left), (0.9 * twfac, color_right))):
       ribbon = self._map_line_to_polygon(path, band_half, 1.22, max_idx, max_dist, True, y_shift)
       if ribbon.size == 0:
         continue

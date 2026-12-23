@@ -100,6 +100,11 @@ const RTC_ICE_GATHER_TIMEOUT_MS = 700;            // host-only candidates gather
 const RTC_INITIAL_TRACK_TIMEOUT_MS = 3000;        // track should arrive quickly on host-only WebRTC
 const RTC_INITIAL_FRAME_TIMEOUT_MS = 6000;        // ICE/track connected but no first frame -> recreate /stream session
 const RTC_STREAM_FETCH_TIMEOUT_MS = 10000;
+// Chromium < 69 (Android WebView 66 on the car head unit) ships RTCPeerConnection
+// without addTransceiver()/getTransceivers(): there the video receive m-line has
+// to be requested through the legacy Plan B createOffer({offerToReceiveVideo}).
+const RTC_SUPPORTS_TRANSCEIVER = typeof RTCPeerConnection !== "undefined"
+  && typeof RTCPeerConnection.prototype.addTransceiver === "function";
 const CARROT_VISION_HEALTH_POLL_MS = 2000;
 const RTC_PERF_STATE = {
   active: false,
@@ -1358,11 +1363,12 @@ async function rtcConnectOnce(options = {}) {
       });
     }
 
-    pc = new RTCPeerConnection({
+    const pcConfig = {
       iceServers: [],
-      sdpSemantics: "unified-plan",
       iceCandidatePoolSize: 1,
-    });
+    };
+    if (RTC_SUPPORTS_TRANSCEIVER) pcConfig.sdpSemantics = "unified-plan";
+    pc = new RTCPeerConnection(pcConfig);
     rtcPcLabel(pc);
     pc.__carrotTrackSeen = false;
     pc.__carrotCreatedAtMs = Date.now();
@@ -1397,7 +1403,9 @@ async function rtcConnectOnce(options = {}) {
     frameSyncChannel.onmessage = (event) => rtcHandleFrameSyncMessage(event, pc);
     pc.__carrotFrameSyncChannel = frameSyncChannel;
 
-    pc.addTransceiver("video", { direction: "recvonly" });
+    if (RTC_SUPPORTS_TRANSCEIVER) {
+      pc.addTransceiver("video", { direction: "recvonly" });
+    }
 
     pc.ontrack = async (ev) => {
       if (RTC_PENDING_PC !== pc || !rtcPeerTransactionIsCurrent(pc)) return;
@@ -1509,7 +1517,9 @@ async function rtcConnectOnce(options = {}) {
       }
     };
 
-    const offer = await pc.createOffer();
+    const offer = RTC_SUPPORTS_TRANSCEIVER
+      ? await pc.createOffer()
+      : await pc.createOffer({ offerToReceiveVideo: true });
     rtcAssertCurrentTransaction(transaction, pc, "offer creation");
     await pc.setLocalDescription(offer);
     rtcAssertCurrentTransaction(transaction, pc, "local description");

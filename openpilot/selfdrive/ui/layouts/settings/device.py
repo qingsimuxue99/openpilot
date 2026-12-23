@@ -126,6 +126,10 @@ class DeviceLayout(Widget):
       self._params.remove("LiveParametersV2")
       self._params.remove("LiveDelay")
       self._params.put_bool("OnroadCycleRequested", True)
+      # 重置校准后走真实重启：onroad cycle 只软重启进程组，eGPU 加载大模型时
+      # camerad 上电慢、5s 宽限不够会误报 cameraMalfunction（ET.PERMANENT 钉死）。
+      # 与 carrot web reset_calib 的 spawn_reboot 行为对齐，恢复"确认即重启"。
+      self._params.put_bool_nonblocking("DoReboot", True)
       self._update_calib_description()
 
     dialog = ConfirmDialog(tr("Are you sure you want to reset calibration?"), tr("Reset"), callback=reset_calibration)

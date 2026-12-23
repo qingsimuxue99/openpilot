@@ -16,6 +16,23 @@ CARROT_STREAM_DISCONNECTED_GRACE_SEC = 3.0
 CARROT_STREAM_PRUNE_INTERVAL_SEC = 1.0
 
 
+STREAM_FAILURE_DUMP_PATH = "/data/carrot_state/webrtcd_stream_err.log"
+
+
+def _dump_stream_failure(sdp: str) -> None:
+  """Keep the offer SDP and traceback of the last failed /stream request."""
+  try:
+    import traceback
+    with open(STREAM_FAILURE_DUMP_PATH, "w") as f:
+      f.write("%s offer_sdp_bytes=%d\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), len(sdp or "")))
+      f.write(traceback.format_exc())
+      f.write("\n---- offer SDP ----\n")
+      f.write(sdp or "")
+  except Exception:
+    pass
+  webrtcd.webrtcd_log("warning", "Carrot Vision stream failed, dump written to %s", STREAM_FAILURE_DUMP_PATH)
+
+
 def normalize_stream_identifier(value: Any) -> str:
   return _STREAM_IDENTIFIER_PATTERN.sub("-", str(value or "").strip()).strip("-")[:128]
 
@@ -303,6 +320,7 @@ async def get_stream(request: web.Request):
     try:
       answer = await session.get_answer()
     except Exception:
+      _dump_stream_failure(body.sdp)
       await session.stop()
       raise
     session.start()

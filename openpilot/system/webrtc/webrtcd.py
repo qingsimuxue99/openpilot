@@ -174,8 +174,9 @@ class StreamSession:
 
   def __init__(self, sdp: str, cameras: list[str], incoming_services: list[str], outgoing_services: list[str],
                debug_mode: bool = False, client_key: str = "", carrot_state: bool = False):
+    import aiortc
     from aiortc.mediastreams import VideoStreamTrack
-    from openpilot.system.webrtc.device.video import LiveStreamVideoStreamTrack
+    from openpilot.system.webrtc.device.video import LiveStreamDecodedVideoStreamTrack, LiveStreamVideoStreamTrack
     from teleoprtc import WebRTCAnswerBuilder
     from teleoprtc.info import parse_info_from_offer
 
@@ -183,16 +184,32 @@ class StreamSession:
     config = parse_info_from_offer(sdp)
     builder = WebRTCAnswerBuilder(sdp)
 
+    # Clients that cannot decode H264 (e.g. old Android WebView versions that only
+    # offer VP8) get the stream decoded and re-encoded in the negotiated codec
+    # instead of the pre-encoded H264 packets.
+    try:
+      offer_desc = aiortc.sdp.SessionDescription.parse(sdp)
+      offered_video_codecs = sorted({c.mimeType for m in offer_desc.media
+                                     if m.kind == "video" and getattr(m, "rtp", None) is not None
+                                     for c in m.rtp.codecs})
+    except Exception:
+      offered_video_codecs = []
+    self.offer_supports_h264 = "video/H264" in offered_video_codecs
+    webrtcd_log("info", "offer video codecs %s -> %s video pipeline", offered_video_codecs,
+                "h264-passthrough" if (self.offer_supports_h264 or debug_mode) else "decode+encode")
+
     self._video_tracks = []
     self.carrot_state = _carrot_vision_mode and bool(carrot_state)
     self.uses_road_camera = "road" in cameras
     assert len(cameras) == config.n_expected_camera_tracks, "Incoming stream has misconfigured number of video tracks"
     for cam in cameras:
       try:
-        track = LiveStreamVideoStreamTrack(
-          cam,
-          use_source_frame_timestamps=_carrot_vision_mode,
-        ) if not debug_mode else VideoStreamTrack()
+        if debug_mode:
+          track = VideoStreamTrack()
+        elif self.offer_supports_h264:
+          track = LiveStreamVideoStreamTrack(cam, use_source_frame_timestamps=_carrot_vision_mode)
+        else:
+          track = LiveStreamDecodedVideoStreamTrack(cam, use_source_frame_timestamps=_carrot_vision_mode)
         builder.add_video_stream(cam, track)
         if hasattr(track, 'close_sock'):
           self._video_tracks.append(track)

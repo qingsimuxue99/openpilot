@@ -78,6 +78,9 @@ def launcher(proc: str, name: str) -> None:
 
 
 def nativelauncher(pargs: list[str], cwd: str, name: str) -> None:
+  # fork 期间父进程为防 SIGUSR2 打断而屏蔽了该信号，子进程会继承这份掩码；
+  # exec 之前必须解除，否则被拉起的本机进程（msgq 订阅者）永远等不到唤醒。
+  signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGUSR2})
   os.environ['MANAGER_DAEMON'] = name
 
   # exec the process
@@ -214,8 +217,14 @@ class NativeProcess(ManagerProcess):
 
     cwd = os.path.join(BASEDIR, self.cwd)
     cloudlog.info(f"starting process {self.name}")
-    self.proc = Process(name=self.name, target=self.launcher, args=(self.cmdline, cwd, self.name))
-    self.proc.start()
+    # 与 PythonProcess.start() 一致：fork 期间屏蔽 msgq 的 SIGUSR2 唤醒信号。
+    # 不屏蔽时 fork 会被 100Hz 的 SIGUSR2 唤醒反复打断（ERESTARTNOINTR），os.fork 无限
+    # 重试 → manager 主循环永久卡死（2026-12-22 00:0x 实测：NativeProcess 重启
+    # carrot_vision_encoderd 时 manager 陷入 clone 死循环，strace 4 秒内 41 次 clone
+    # 全部 ERESTARTNOINTR，之后再也没能发布 managerState / 停止任何进程）。
+    with blocked_wakeup_signal():
+      self.proc = Process(name=self.name, target=self.launcher, args=(self.cmdline, cwd, self.name))
+      self.proc.start()
     self.shutting_down = False
 
 

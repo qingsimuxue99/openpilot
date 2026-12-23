@@ -23,6 +23,24 @@ NetworkType = log.DeviceState.NetworkType
 NetworkStrength = log.DeviceState.NetworkStrength
 
 
+def _cold_boost_freq(n):
+  """policy n 在 boost_freq_cap 以内可用的最高频率; 读不到配置或异常时回退 1689600"""
+  try:
+    with open(f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_available_frequencies') as _af:
+      _avail = [int(_x) for _x in _af.read().split()]
+    _cap = 2208000
+    try:
+      with open("/data/openpilot/boost_freq_cap") as _cf:
+        _cap = int(float(_cf.read().strip()))
+    except Exception:
+      pass
+    _cap = max(1689600, min(max(_avail), _cap))
+    _cands = [f for f in _avail if f <= _cap]
+    return str(max(_cands) if _cands else 1689600)
+  except Exception:
+    return '1689600'
+
+
 def is_c3x_lite() -> bool:
   from openpilot.common.params import Params
   return Params().get_bool("HardwareC3xLite")
@@ -385,8 +403,67 @@ class Tici(HardwareBase):
       gov = 'ondemand' if powersave_enabled else 'performance'
       sudo_write(gov, f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_governor')
       if not powersave_enabled:
-        # cap max core freq to 1689 Mhz
-        sudo_write('1689600', f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_max_freq')
+        # [COLD-BOOST 2026-12-20 v2] 冷启动限时提频, 根治开机卡 + 避免过温:
+        #   原逻辑: 开机锁 1689600 (1.69GHz), 冷启动十几个进程初始化算力不够 -> UI 卡.
+        #   v1 问题: boost 拉硬件满频(2.8GHz+) -> 温度冲到 89C, 触发 openpilot 过温保护
+        #            "Device temperature too high. System cooling down before starting", 反而开不了机.
+        #   v2 做法: 不再拉满频, 改用"够用但不烫"的中间档(默认 2208000 = 2.2GHz), 到点写回 1689600.
+        #   两个标志: _cold_boost_timer_started 防重复起定时器; _cold_boost_done 到点置位防后续再拉满.
+        #             boost 窗口内 hardwared 重复调用 -> 幂等维持中间频, 不会提前降频也不会重复起线程.
+        #   调时长: echo 300 > /data/openpilot/cold_boost_sec   (范围 10~900, 默认 300)
+        #   调频率: echo 2419200 > /data/openpilot/boost_freq_cap (还卡就调大; 还烫就调小, 如 2016000)
+        #   回退原行为(全程锁频): touch /data/openpilot/COLD_BOOST_RAW
+        # [2026-12-21 v3] boost 结束后不再掉回 1689600, 维持巡航频(=boost档, 跟随 boost_freq_cap).
+        #   根因: v2 定时器到点写回 1689600 -> 大核腰斩 -> 走1公里后卡顿. 巡航档已被验证不烫(45-57C).
+        if os.path.exists("/data/openpilot/COLD_BOOST_RAW"):
+          # 真回退态 -> 全程锁 1689600 (原行为)
+          sudo_write('1689600', f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_max_freq')
+        elif getattr(self, '_cold_boost_done', False):
+          # boost 已结束 -> 维持巡航频(跟随 boost_freq_cap), 不再掉回 1689600
+          sudo_write(_cold_boost_freq(n), f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_max_freq')
+        else:
+          # boost 窗口内: 每次调用都写满频(幂等), 不提前降频
+          _boost_freq = '1689600'
+          try:
+            with open(f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_available_frequencies') as _af:
+              _avail = [int(_x) for _x in _af.read().split()]
+            if _avail:
+              # [v2] 不拉满频, 取 <= cap 的最高可用档, 默认 2.2GHz(够用且不烫)
+              _cap = 2208000
+              try:
+                with open("/data/openpilot/boost_freq_cap") as _cf:
+                  _cap = int(float(_cf.read().strip()))
+              except Exception:
+                pass
+              _cap = max(1689600, min(max(_avail), _cap))
+              _cands = [f for f in _avail if f <= _cap]
+              _boost_freq = str(max(_cands) if _cands else 1689600)
+          except Exception:
+            pass
+          sudo_write(_boost_freq, f'/sys/devices/system/cpu/cpufreq/policy{n}/scaling_max_freq')
+          # 定时器只起一次 (policy4 这轮起)
+          if n == '4' and not getattr(self, '_cold_boost_timer_started', False):
+            self._cold_boost_timer_started = True
+            try:
+              _sec = 300
+              try:
+                with open("/data/openpilot/cold_boost_sec") as _sf:
+                  _sec = max(10, min(900, int(float(_sf.read().strip()))))
+              except Exception:
+                pass
+              def _restore_cold_freq():
+                time.sleep(_sec)
+                for _nn in ('0', '4'):
+                  try:
+                    # [2026-12-21 v3] 到点维持巡航频(跟随 boost_freq_cap), 不再掉回 1689600
+                    sudo_write(_cold_boost_freq(_nn), f'/sys/devices/system/cpu/cpufreq/policy{_nn}/scaling_max_freq')
+                  except Exception:
+                    pass
+                self._cold_boost_done = True
+              import threading
+              threading.Thread(target=_restore_cold_freq, daemon=True).start()
+            except Exception:
+              pass
 
     # *** IRQ config ***
 
