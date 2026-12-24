@@ -1,3 +1,4 @@
+import os
 import pyray as rl
 import time
 from dataclasses import dataclass
@@ -73,7 +74,7 @@ class Sidebar(Widget, SidebarSP):
 
     self._temp_status = MetricData(tr_noop("TEMP"), tr_noop("GOOD"), Colors.GOOD)
     self._panda_status = MetricData(tr_noop("VI"), tr_noop("ONLINE"), Colors.GOOD)
-    self._connect_status = MetricData(tr_noop("RA"), tr_noop("OFFLINE"), Colors.WARNING)
+    self._storage_status = MetricData(tr_noop("STOR"), "-- GB", Colors.GOOD)
     self._recording_audio = False
     self._ip = ""
     self._ip_last = 0.0
@@ -115,7 +116,7 @@ class Sidebar(Widget, SidebarSP):
     self._recording_audio = ui_state.recording_audio
     self._update_network_status(device_state)
     self._update_temperature_status(device_state)
-    self._update_connection_status(device_state)
+    self._update_storage_status(device_state)
     self._update_panda_status()
 
   def _update_network_status(self, device_state):
@@ -146,14 +147,15 @@ class Sidebar(Widget, SidebarSP):
     else:
       self._temp_status.update(tr_noop("TEMP"), tr_noop("HIGH"), Colors.DANGER)
 
-  def _update_connection_status(self, device_state):
-    last_ping = device_state.lastAthenaPingTime
-    if last_ping == 0:
-      self._connect_status.update(tr_noop("RA"), tr_noop("OFFLINE"), Colors.WARNING)
-    elif time.monotonic_ns() - last_ping < 80_000_000_000:  # 80 seconds in nanoseconds
-      self._connect_status.update(tr_noop("RA"), tr_noop("ONLINE"), Colors.GOOD)
-    else:
-      self._connect_status.update(tr_noop("RA"), tr_noop("ERROR"), Colors.DANGER)
+  def _update_storage_status(self, device_state):
+    """把原远程协助状态框改为 /data 剩余空间显示。"""
+    try:
+      st = os.statvfs('/data')
+      free_gb = st.f_bavail * st.f_frsize / (1024 ** 3)
+      color = Colors.GOOD if free_gb > 5 else (Colors.WARNING if free_gb > 2 else Colors.DANGER)
+      self._storage_status.update(tr_noop("STOR"), f"{free_gb:.1f} GB", color)
+    except OSError:
+      self._storage_status.update(tr_noop("STOR"), "-- GB", Colors.WARNING)
 
   def _update_panda_status(self):
     if ui_state.panda_type == log.PandaState.PandaType.unknown:
@@ -229,10 +231,10 @@ class Sidebar(Widget, SidebarSP):
       rl.draw_text_ex(self._font_regular, tr(self._net_type), text_pos, FONT_SIZE, 0, Colors.WHITE)
 
   def _draw_metrics(self, rect: rl.Rectangle):
-    metrics = [self._temp_status, self._panda_status]  # 远程协助指标已剥离
+    metrics = [self._temp_status, self._panda_status, self._storage_status]
 
     # 接了 eGPU 时四个框同尺寸等间距(300/442/584/726)，否则保持原来的三框布局
-    slots = 3 if self._egpu_status_visible() else 2
+    slots = 4 if self._egpu_status_visible() else 3
     for metric, y in zip(metrics, self._metric_slot_ys(rect, slots)):
       self._draw_metric(rect, metric, y)
 

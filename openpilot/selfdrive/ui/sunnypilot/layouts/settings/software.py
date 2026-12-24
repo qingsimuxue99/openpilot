@@ -43,14 +43,16 @@ class SoftwareLayoutSP(SoftwareLayout):
     self._scroller.add_widget(self.disable_updates_toggle)
 
   def _handle_reboot(self, result):
+    # 稍等：不做任何操作，参数已写入，等待下次自行重启生效
     if result == DialogResult.CONFIRM:
-      ui_state.params.put_bool("DisableUpdates", self.disable_updates_toggle.action_item.get_state())
       ui_state.params.put_bool("DoReboot", True)
-    else:
-      self.disable_updates_toggle.action_item.set_state(ui_state.params.get_bool("DisableUpdates"))
 
   def _on_disable_updates_toggled(self, enabled):
-    dialog = ConfirmDialog(tr("System reboot required for changes to take effect. Reboot now?"), tr("Reboot"), callback=self._handle_reboot)
+    ui_state.params.put_bool("DisableUpdates", enabled)
+    if not enabled:
+      return
+    dialog = ConfirmDialog(tr("Disable updates enabled. Reboot now to apply?"), tr("Confirm"),
+                           cancel_text=tr("Later"), callback=self._handle_reboot)
     gui_app.push_widget(dialog)
 
   def _on_select_branch(self):
@@ -79,9 +81,8 @@ class SoftwareLayoutSP(SoftwareLayout):
   def _update_state(self):
     super()._update_state()
     self._branch_btn.set_visible(False)
-    show_advanced = ui_state.params.get_bool("ShowAdvancedControls")
     self.disable_updates_toggle.action_item.set_enabled(ui_state.is_offroad())
-    self.disable_updates_toggle.set_visible(show_advanced)
+    self.disable_updates_toggle.set_visible(True)
 
     disable_updates_desc = tr(DESCRIPTIONS["disable_updates_offroad"] if ui_state.is_offroad() else DESCRIPTIONS["disable_updates_onroad"])
     self.disable_updates_toggle.set_description(disable_updates_desc)

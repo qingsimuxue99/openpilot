@@ -2994,3 +2994,13 @@ msgstr "小模型：轻量、切换快，适合日常驾驶。"
 
 msgid "Big model: higher compute, stronger scene understanding."
 msgstr "大模型：算力要求高，场景理解更强。"
+
+msgid "STOR"
+msgstr "存储剩余"
+
+msgid "Disable updates enabled. Reboot now to apply?"
+msgstr "已开启禁止更新，是否现在重启？"
+
+msgid "Later"
+msgstr "稍等"
+

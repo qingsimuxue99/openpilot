@@ -165,7 +165,7 @@ class SidebarSP:
     return [top + i * step for i in range(count)]
 
   def _draw_metrics_w_sunnylink(self, rect: rl.Rectangle, _temp, _panda, _connect):
-    metrics = [_temp, _panda]  # 远程协助指标已剥离
+    metrics = [_temp, _panda, _connect]
     start_y = int(rect.y) + METRIC_START_Y
     # eGPU 在线时底部给状态框让位（指标框整体上移），未接 eGPU 时恢复常规排布
     reserve = (EGPU_STATUS_BOX_HEIGHT + EGPU_STATUS_BOX_GAP + METRIC_BOX_GAP) if self._egpu_status_visible() else METRIC_MARGIN
