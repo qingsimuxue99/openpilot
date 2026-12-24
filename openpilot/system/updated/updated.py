@@ -484,17 +484,13 @@ class Updater:
 
 
 def write_current_description(params: Params) -> None:
-  """只读本地 git / version.h 写当前版本描述，供界面显示；不触发任何更新或联网动作。"""
+  """只读本地 git 写当前版本描述，供界面显示；不触发任何更新或联网动作。"""
   try:
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], BASEDIR).rstrip()
     commit = run(["git", "rev-parse", "--short", "HEAD"], BASEDIR).rstrip()
     ts = run(["git", "show", "-s", "--format=%ct", "HEAD"], BASEDIR).rstrip()
     date = datetime.datetime.fromtimestamp(int(ts)).strftime("%Y-%m-%d") if ts.isdigit() else ""
-    with open(os.path.join(BASEDIR, "openpilot", "sunnypilot", "common", "version.h")) as f:
-      version = f.read().split('"')[1]
-    desc = " / ".join(x for x in (version, branch, commit) if x)
-    if date:
-      desc += f" / {date}"
+    desc = " / ".join(x for x in (branch, commit, date) if x)
     params.put("UpdaterCurrentDescription", desc, block=True)
   except Exception:
     cloudlog.exception("updated.write_current_description")

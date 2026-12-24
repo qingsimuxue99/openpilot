@@ -43,18 +43,13 @@ def _git_output(repo: Path, *args: str) -> str:
 
 
 def _current_version_info() -> tuple[str, str]:
-  """直接从当前分支 git 与 version.h 读取版本描述与提交日期，不依赖 updated 后台。"""
+  """直接从当前分支 git 读取分支/提交与提交日期，不依赖 updated 后台。"""
   repo = Path(__file__).resolve().parents[6]
-  version = ""
-  try:
-    version = (repo / "openpilot" / "sunnypilot" / "common" / "version.h").read_text().split('"')[1]
-  except Exception:
-    pass
   branch = _git_output(repo, "rev-parse", "--abbrev-ref", "HEAD")
   commit = _git_output(repo, "rev-parse", "--short", "HEAD")
   ts = _git_output(repo, "show", "-s", "--format=%ct", "HEAD")
   date = datetime.datetime.fromtimestamp(int(ts)).strftime("%Y-%m-%d") if ts.isdigit() else ""
-  desc = " / ".join(x for x in (version, branch, commit) if x)
+  desc = " / ".join(x for x in (branch, commit) if x)
   return desc, date
 
 
