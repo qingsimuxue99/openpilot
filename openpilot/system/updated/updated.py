@@ -483,8 +483,28 @@ class Updater:
     cloudlog.info("finalize success!")
 
 
+def write_current_description(params: Params) -> None:
+  """只读本地 git / version.h 写当前版本描述，供界面显示；不触发任何更新或联网动作。"""
+  try:
+    branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], BASEDIR).rstrip()
+    commit = run(["git", "rev-parse", "--short", "HEAD"], BASEDIR).rstrip()
+    ts = run(["git", "show", "-s", "--format=%ct", "HEAD"], BASEDIR).rstrip()
+    date = datetime.datetime.fromtimestamp(int(ts)).strftime("%Y-%m-%d") if ts.isdigit() else ""
+    with open(os.path.join(BASEDIR, "openpilot", "sunnypilot", "common", "version.h")) as f:
+      version = f.read().split('"')[1]
+    desc = " / ".join(x for x in (version, branch, commit) if x)
+    if date:
+      desc += f" / {date}"
+    params.put("UpdaterCurrentDescription", desc, block=True)
+  except Exception:
+    cloudlog.exception("updated.write_current_description")
+
+
 def main() -> None:
   params = Params()
+
+  # 禁止更新时也需要显示当前版本与更新日期，此项只写本地显示参数
+  write_current_description(params)
 
   if params.get_bool("DisableUpdates"):
     cloudlog.warning("updates are disabled by the DisableUpdates param")
