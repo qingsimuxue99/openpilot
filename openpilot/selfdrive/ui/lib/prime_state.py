@@ -85,6 +85,7 @@ class PrimeState:
       cloudlog.error(f"Failed to fetch prime status: {e}")
 
   def _fetch_pairing_provider(self) -> None:
+    return  # 远程后台已剥离
     dongle_id = self._params.get("DongleId")
     if not dongle_id or dongle_id == UNREGISTERED_DONGLE_ID:
       return

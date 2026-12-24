@@ -2783,3 +2783,214 @@ msgstr "运行内存已用"
 
 msgid "Memory Available"
 msgstr "运行内存可用"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Actuator Delay:"
+msgstr "执行器延迟："
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adjust Camera Offset"
+msgstr "居中位置调整（向左+向右-）"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adjust Lane Turn Speed"
+msgstr "调整车道转弯速度"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adjust Software Delay"
+msgstr "调整软件延迟"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adjust the software delay when Live Learning Steer Delay is toggled off. The default software delay value is 0.2"
+msgstr "当实时学习转向延迟关闭时调整软件延迟。默认软件延迟值为 0.2"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Big Model"
+msgstr "大模型"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Big model unavailable until the next drive."
+msgstr "大模型不可用，下次行程恢复。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Big model unavailable, {} is driving until the next drive."
+msgstr "大模型不可用，{} 将继续驱动直到下次行程。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Blendful (Alpha)"
+msgstr "融合车道居中（Alpha）"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. Not available with the Default model."
+msgstr "在模型自身转向的基础上，向车道中心提供轻微修正；车道线清晰时修正更强。遇到障碍物时会让行。默认模型不支持。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Select a non-Default model to use Blendful."
+msgstr "请选择非默认模型以使用融合车道居中。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "CLEAR"
+msgstr "清除"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "CLEARING..."
+msgstr "清除中…"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+#: openpilot/system/ui/widgets/confirm_dialog.py
+#: openpilot/system/ui/widgets/keyboard.py
+#: openpilot/system/ui/widgets/network.py
+#: openpilot/system/ui/widgets/option_dialog.py
+msgid "Cancel"
+msgstr "取消"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Cancel Download"
+msgstr "取消下载"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Cancel Verification"
+msgstr "取消校验"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Download"
+msgstr "下载"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "FETCHING..."
+msgstr "获取中..."
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Getting the big model ready."
+msgstr "正在准备大模型。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Live Learning Steer Delay"
+msgstr "实时学习转向延迟"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Live Steer Delay:"
+msgstr "实时转向延迟："
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Model Status"
+msgstr "模型状态"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "No models are available for this hardware yet. Connect to the internet and refresh the model list."
+msgstr "当前硬件暂无可用模型。请连接网络后刷新模型列表。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Only available when vehicle is off, or always offroad mode is on"
+msgstr "仅在车辆熄火或停车设置模式开启时可用"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "REFRESH"
+msgstr "刷新"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Refresh Model List"
+msgstr "刷新模型列表"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/torque_settings.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/__init__.py
+msgid "SELECT"
+msgstr "选择"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Select a Model"
+msgstr "选择模型"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Set the maximum speed for lane turn desires. Default is 19 mph."
+msgstr "设置车道转弯期望的最大速度。默认为 19 mph。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Small Model"
+msgstr "小模型"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Software Delay:"
+msgstr "软件延迟："
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Total Delay:"
+msgstr "总延迟："
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Use Lane Turn Desires"
+msgstr "使用车道转弯期望"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Virtually shift camera's perspective to move model's center to Left(+ values) or Right (- values)"
+msgstr "虚拟移动摄像头视角，将模型中心向左（+值）或向右（-值）移动"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "big"
+msgstr "大"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "download failed"
+msgstr "下载失败"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "queued"
+msgstr "已排队"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "small"
+msgstr "小"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "verifying"
+msgstr "校验中"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "{} drives until the big model is ready."
+msgstr "大模型就绪前由 {} 驱动。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "{} will drive when the chestnut is ready."
+msgstr "{} 将在显卡坞准备就绪后接管驾驶。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "{} will drive. If it fails during a drive, {} takes over until the next drive."
+msgstr "由 {} 驱动。若行程中失败，{} 将接管直到下次行程。"
+
+msgid "Enable this for the car to learn and adapt its steering response time. Disable to use a fixed steering response time. Keeping this on provides the stock openpilot experience."
+msgstr "开启后车辆会学习并自适应转向响应时间；关闭则使用固定响应时间。保持开启可获得原版 openpilot 的体验。"
+
+msgid "If you're driving at 20 mph (32 km/h) or below and have your blinker on, the car will plan a turn in that direction at the nearest drivable path. This prevents situations (like at red lights) where the car might plan the wrong turn direction."
+msgstr "当车速低于 20 mph（32 km/h）且开启转向灯时，车辆会在最近的可行驶路径上按转向灯方向规划转弯，避免在红灯等场景下规划出错误的转向方向。"
+
+msgid "canceling..."
+msgstr "正在取消..."
+
+msgid "resuming..."
+msgstr "正在恢复..."
+
+msgid "Clear Small Model Cache"
+msgstr "清除小模型缓存"
+
+msgid "Clear Big Model Cache"
+msgstr "清除大模型缓存"
+
+msgid "Only non-active small models are removed; big models are untouched."
+msgstr "仅清除小模型的非当前缓存，不影响大模型。"
+
+msgid "Only non-active big models are removed; small models are untouched."
+msgstr "仅清除大模型的非当前缓存，不影响小模型。"
+
+msgid "Only non-active %s models are removed; the active model and the other slot are kept. Continue?"
+msgstr "仅清除%s的非当前缓存，当前使用中的模型与另一槽位均保留。确定继续？"
+
+msgid "Small model: lightweight, fast switching, for daily driving."
+msgstr "小模型：轻量、切换快，适合日常驾驶。"
+
+msgid "Big model: higher compute, stronger scene understanding."
+msgstr "大模型：算力要求高，场景理解更强。"

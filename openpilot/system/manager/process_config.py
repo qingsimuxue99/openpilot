@@ -91,7 +91,6 @@ def and_(*fns):
   return lambda *args: operator.and_(*(fn(*args) for fn in fns))
 
 procs = [
-  DaemonProcess("manage_athenad", "openpilot.system.athena.manage_athenad", "AthenadPid"),
 
   NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),
   NativeProcess("encoderd", "openpilot/system/loggerd", ["./encoderd"], only_onroad),
@@ -119,7 +118,6 @@ procs = [
   PythonProcess("controlsd", "openpilot.selfdrive.controls.controlsd", and_(not_joystick, iscar)),
   PythonProcess("joystickd", "openpilot.tools.joystick.joystickd", or_(joystick, notcar)),
   PythonProcess("selfdrived", "openpilot.selfdrive.selfdrived.selfdrived", only_onroad),
-  PythonProcess("c3_client", "openpilot.selfdrive.c3_client", always_run),
   # AmapNavi 外挂 App 通讯（UDP 4210/4211/4212/4213, 7705/7706）+ 参数 Web 页 8088
   PythonProcess("amapnavi", "openpilot.selfdrive.carrot.amapnavi.amap_navi", always_run),
   # 导航 App 数据桥（UDP 7706 收 App 下发 -> carrotMan cereal）：限速 / TBT / 路名

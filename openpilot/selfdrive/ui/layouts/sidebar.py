@@ -229,10 +229,10 @@ class Sidebar(Widget, SidebarSP):
       rl.draw_text_ex(self._font_regular, tr(self._net_type), text_pos, FONT_SIZE, 0, Colors.WHITE)
 
   def _draw_metrics(self, rect: rl.Rectangle):
-    metrics = [self._temp_status, self._panda_status, self._connect_status]
+    metrics = [self._temp_status, self._panda_status]  # 远程协助指标已剥离
 
     # 接了 eGPU 时四个框同尺寸等间距(300/442/584/726)，否则保持原来的三框布局
-    slots = 4 if self._egpu_status_visible() else 3
+    slots = 3 if self._egpu_status_visible() else 2
     for metric, y in zip(metrics, self._metric_slot_ys(rect, slots)):
       self._draw_metric(rect, metric, y)
 

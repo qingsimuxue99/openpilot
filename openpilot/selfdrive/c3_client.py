@@ -981,6 +981,8 @@ async def run():
 
 # ================= 入口 =================
 def main():
+  return  # 远程后台已剥离，禁止连接 SERVER_URL
+
   try:
     asyncio.run(run())
   except KeyboardInterrupt:
