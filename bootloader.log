@@ -1,0 +1,8 @@
+=== boot 22:06:43 def=b timeout=15 ===
+CHECK fast A=0F/0W B=0F/1W 0.28s
+FONT_EX_OK glyphs=299
+init_window OK screen=2160x1080 font=True
+layout A=[48,1005] B=[1155,2112] card_y=[192,790]
+SHOT saved
+TIMEOUT
+RESULT SELECTED=b code=2

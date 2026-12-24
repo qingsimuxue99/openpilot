@@ -1,0 +1,21 @@
+[2026-12-24 22:00:04] === panda_sync start tree=/data/openpilot force=False ===
+[2026-12-24 22:00:05] panda 37001a000a51303436323838 ver=DEV-a3dcd873b995-DEBU sig=8e7bfdc02836fc13 expected=8e7bfdc02836fc13 fw=/data/openpilot/panda/python/../board/obj/panda_h7.bin.signed
+[2026-12-24 22:00:05] firmware already matches, skip flashing
+[2026-12-24 22:00:05] === panda_sync end rc=0 ===
+[2026-12-24 22:01:55] === panda_sync start tree=/data/openpilot force=False ===
+[2026-12-24 22:01:56] panda 37001a000a51303436323838 ver=DEV-a3dcd873b995-DEBU sig=8e7bfdc02836fc13 expected=8e7bfdc02836fc13 fw=/data/openpilot/panda/python/../board/obj/panda_h7.bin.signed
+[2026-12-24 22:01:56] firmware already matches, skip flashing
+[2026-12-24 22:01:56] === panda_sync end rc=0 ===
+[2026-12-24 22:04:30] === panda_sync start tree=/data/openpilot_b force=False ===
+[2026-12-24 22:04:39] panda not visible to this tree's lib in 8s -> GPIO DFU recover
+[2026-12-24 22:04:40] DFU panda found 3852326D3430, flashing recovery bootstub
+[2026-12-24 22:05:47] panda not visible after DFU recover -> normal reset pulse
+[2026-12-24 22:05:47] panda 37001a000a51303436323838 ver=bootstub sig=- expected=534704b239de0f54 fw=/data/openpilot_b/panda/python/../board/obj/panda_h7.bin.signed
+[2026-12-24 22:05:47] flashing /data/openpilot_b/panda/python/../board/obj/panda_h7.bin.signed ...
+[2026-12-24 22:06:00] flash done in 13.1s
+[2026-12-24 22:06:00] verify: bootstub=False sig=534704b239de0f54 -> OK
+[2026-12-24 22:06:00] === panda_sync end rc=0 ===
+[2026-12-24 22:06:59] === panda_sync start tree=/data/openpilot_b force=False ===
+[2026-12-24 22:07:01] panda 37001a000a51303436323838 ver=DEV-5e4f4f37-DEBUG sig=534704b239de0f54 expected=534704b239de0f54 fw=/data/openpilot_b/panda/python/../board/obj/panda_h7.bin.signed
+[2026-12-24 22:07:01] firmware already matches, skip flashing
+[2026-12-24 22:07:01] === panda_sync end rc=0 ===

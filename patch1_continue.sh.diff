@@ -1,0 +1,108 @@
+--- /e/C3_分支启动器_复刻源码/continue.sh.bak-ab	2026-12-24 23:10:54.491395500 +0800
++++ /e/C3_分支启动器_复刻源码/continue.sh	2026-12-24 23:10:53.869893400 +0800
+@@ -120,6 +120,33 @@
+ unset _pf _pv _pb
+ 
+ cd /data/openpilot || { echo "[guard] 致命：/data/openpilot 不存在，无法启动"; exit 1; }
++# ===== AB_SWITCH: 开机分支选择（只在脚本顶部执行一次，守护循环不重复弹窗）=====
++AB_DEFAULT="a"
++[ -f /data/.boot_branch ] && AB_DEFAULT="$(tr -d '[:space:]' < /data/.boot_branch 2>/dev/null)"
++case "$AB_DEFAULT" in a|b) ;; *) AB_DEFAULT="a" ;; esac
++AB_SELECTED=""
++if [ -x /data/bootloader.py ]; then
++  AB_OUT="$(timeout 45 /usr/local/venv/bin/python /data/bootloader.py "$AB_DEFAULT" 15 2>/dev/null || true)"
++  AB_SELECTED="$(printf '%s\n' "$AB_OUT" | sed -n 's/^SELECTED=//p' | tail -1 | tr -d '[:space:]')"
++fi
++case "$AB_SELECTED" in a|b) ;; *) AB_SELECTED="$AB_DEFAULT" ;; esac
++echo -n "$AB_SELECTED" > /data/.boot_branch 2>/dev/null || true
++if [ "$AB_SELECTED" = "b" ] && [ -f /data/openpilot_b/launch_openpilot.sh ]; then
++  export BOOT_BRANCH=b
++  export PARAMS_ROOT=/data/params_b
++  export AGNOS_VERSION="$(cat /VERSION 2>/dev/null || echo 19.8-carrot-bt1)"
++  TREE=/data/openpilot_b
++else
++  export BOOT_BRANCH=a
++  unset PARAMS_ROOT
++  TREE=/data/openpilot
++fi
++PARAMS_DIR="${PARAMS_ROOT:-/data/params}/d"
++mkdir -p "$PARAMS_DIR" 2>/dev/null || true
++cd "$TREE" || { echo "[guard] 致命：分支目录 $TREE 不存在，无法启动"; exit 1; }
++echo "[ab] branch=$AB_SELECTED tree=$TREE params=$PARAMS_DIR agnos=${AGNOS_VERSION:-(默认)}"
++# ===== AB_SWITCH END =====
++
+ 
+ # ---------------------------------------------------------------------------
+ # 日志轮转：单文件超过约 2MB 时保留最后 4000 行，避免无限增长
+@@ -187,7 +214,7 @@
+   done
+   echo "--- params 关键项 ---"
+   for p in DoReboot DoShutdown DoUninstall; do
+-    echo "  $p = $(cat "/data/params/d/$p" 2>/dev/null || echo '(无)')"
++    echo "  $p = $(cat "${PARAMS_DIR}/$p" 2>/dev/null || echo '(无)')"
+   done
+   echo "--- 编译标记 ---"
+   ls -la /data/carrot_build.* 2>&1
+@@ -339,15 +366,15 @@
+ power_request_pending() {
+   local f b mt
+   for f in DoReboot DoShutdown; do
+-    [ -f "/data/params/d/$f" ] || continue
++    [ -f "${PARAMS_DIR}/$f" ] || continue
+     # 只认本次守护启动之后写入的请求。上次残留的 param 若不加这层过滤，
+     # 每个开机轮次都会再重启一次（实测 13:22 连环 4 次）。
+-    mt=$(stat -c %Y "/data/params/d/$f" 2>/dev/null || echo 0)
++    mt=$(stat -c %Y "${PARAMS_DIR}/$f" 2>/dev/null || echo 0)
+     [ "$mt" -ge "${GUARD_BOOT_EPOCH:-0}" ] 2>/dev/null || continue
+     # 取第一个字节的十进制值判断，两种存储格式都吃：
+     #   本机实测 Params 写 ASCII '1'（十进制 49）
+     #   早期/二进制写入路径可能写 \x01（十进制 1）
+-    b="$(od -An -tu1 -N1 "/data/params/d/$f" 2>/dev/null | tr -d ' \n')"
++    b="$(od -An -tu1 -N1 "${PARAMS_DIR}/$f" 2>/dev/null | tr -d ' \n')"
+     case "$b" in
+       1|49) printf '%s' "$f"; return 0 ;;
+     esac
+@@ -359,8 +386,8 @@
+ # manager.py 只读取 DoReboot/DoShutdown 触发 HARDWARE.reboot()，不会删除文件，
+ # 残留的 param 会让下次开机又触发一轮重启 —— 这就是连环重启的死循环来源。
+ clear_power_params() {
+-  rm -f /data/params/d/DoReboot /data/params/d/DoShutdown 2>/dev/null || \
+-    sudo -n rm -f /data/params/d/DoReboot /data/params/d/DoShutdown 2>/dev/null || true
++  rm -f "${PARAMS_DIR}/DoReboot" "${PARAMS_DIR}/DoShutdown" 2>/dev/null || \
++    sudo -n rm -f "${PARAMS_DIR}/DoReboot" "${PARAMS_DIR}/DoShutdown" 2>/dev/null || true
+ }
+ 
+ do_power_action() {
+@@ -369,7 +396,7 @@
+   {
+     echo "[guard] $(date '+%F %T') 强制执行 ${name}"
+     echo "  原因      : 电源请求等待超过 ${POWER_GRACE}s，manager 清理未见完成"
+-    echo "  学习值    : 已在 /data/params/d/ 实时落盘，不受影响"
++    echo "  学习值    : 已在 ${PARAMS_DIR}/ 实时落盘，不受影响"
+   } >> "$GUARDLOG" 2>&1
+   clear_power_params
+   sync
+@@ -494,10 +521,10 @@
+   # 过滤基准统一用 GUARD_BOOT_EPOCH，与 power_request_pending 保持一致
+   while true; do
+     for f in DoReboot DoShutdown; do
+-      [ -f "/data/params/d/$f" ] || continue
+-      mt=$(stat -c %Y "/data/params/d/$f" 2>/dev/null || echo 0)
++      [ -f "${PARAMS_DIR}/$f" ] || continue
++      mt=$(stat -c %Y "${PARAMS_DIR}/$f" 2>/dev/null || echo 0)
+       [ "$mt" -ge "${GUARD_BOOT_EPOCH:-0}" ] 2>/dev/null || continue
+-      b="$(od -An -tu1 -N1 "/data/params/d/$f" 2>/dev/null | tr -d ' \n')"
++      b="$(od -An -tu1 -N1 "${PARAMS_DIR}/$f" 2>/dev/null | tr -d ' \n')"
+       case "$b" in
+         1|49)
+           handle_power_request "$f"
+@@ -539,6 +566,9 @@
+   # 必须后台跑：前台阻塞时无法检测 hang。
+   # stdin 接 /dev/null：后台任务读终端会收到 SIGTTIN 被挂起。
+   t_launch_ms=$(date +%s%N)
++  cd "$TREE" || exit 1
++  # AB_SWITCH: 启动前按本分支预刷 panda 固件（失败只记日志，不阻塞）
++  timeout 100 /usr/local/venv/bin/python /data/panda_sync.py "$TREE" >/dev/null 2>&1 || true
+   ./launch_openpilot.sh >> "$BOOTLOG" 2>&1 < /dev/null &
+   launch_pid=$!
+ 

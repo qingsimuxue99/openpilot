@@ -1,0 +1,20 @@
+=== 开机体检 2026-12-24 22:06:43 mode=快速 /VERSION=19.8-carrot-bt1 slot=_a 耗时 0.28s ===
+[ENV] PASS 系统版本 19.8-carrot-bt1 (活动槽 _a)
+[ENV] PASS 触摸屏 / SPI panda / GPIO / 预刷脚本 / 中文字体全部就绪
+[ENV] PASS panda_sync.py 语法正常
+[ENV] PASS /data 可用空间 18.1G
+[A] PASS 启动脚本完好 (bash -n 3/3)
+[A] PASS 预编译标志存在 (2026-12-12)
+[A] PASS git HEAD bb0d52213
+[A] PASS panda 固件完整 (签名 8e7bfdc02836fc13)
+[A] PASS 核心预编译二进制齐全 (3/3)
+[A] PASS 参数目录可写 /data/params/d
+[A] PASS 模型目录就绪 (3 个模型文件)
+[B] PASS 启动脚本完好 (bash -n 3/3)
+[B] PASS 预编译标志存在 (2026-12-24)
+[B] PASS git HEAD c274db8
+[B] PASS panda 固件完整 (签名 534704b239de0f54)
+[B] PASS 核心预编译二进制齐全 (3/3)
+[B] PASS 参数目录可写 /data/params_b/d
+[B] WARN 模型目录为空，首次启动将自动下载模型
+=== 汇总: A 0异常/0警告  B 0异常/1警告 ===
