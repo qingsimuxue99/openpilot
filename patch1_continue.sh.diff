@@ -1,5 +1,5 @@
---- /e/C3_分支启动器_复刻源码/continue.sh.bak-ab	2026-12-24 23:10:54.491395500 +0800
-+++ /e/C3_分支启动器_复刻源码/continue.sh	2026-12-24 23:10:53.869893400 +0800
+--- continue.sh.bak-ab	2026-12-24 23:10:54.491395500 +0800
++++ continue.sh	2026-12-25 00:02:59.741998500 +0800
 @@ -120,6 +120,33 @@
  unset _pf _pv _pb
  
@@ -10,7 +10,7 @@
 +case "$AB_DEFAULT" in a|b) ;; *) AB_DEFAULT="a" ;; esac
 +AB_SELECTED=""
 +if [ -x /data/bootloader.py ]; then
-+  AB_OUT="$(timeout 45 /usr/local/venv/bin/python /data/bootloader.py "$AB_DEFAULT" 15 2>/dev/null || true)"
++  AB_OUT="$(timeout 45 /usr/local/venv/bin/python /data/bootloader.py "$AB_DEFAULT" 10 2>/dev/null || true)"
 +  AB_SELECTED="$(printf '%s\n' "$AB_OUT" | sed -n 's/^SELECTED=//p' | tail -1 | tr -d '[:space:]')"
 +fi
 +case "$AB_SELECTED" in a|b) ;; *) AB_SELECTED="$AB_DEFAULT" ;; esac
