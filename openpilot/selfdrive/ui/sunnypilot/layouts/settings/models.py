@@ -47,7 +47,8 @@ class ModelsLayout(Widget):
 
     self._initialize_items()
 
-    self.clear_cache_item.action_item.set_value(f"{self.calculate_cache_size():.2f} MB")
+    self.clear_small_cache_item.action_item.set_value(f"{self.calculate_cache_size('qcom'):.2f} MB")
+    self.clear_big_cache_item.action_item.set_value(f"{self.calculate_cache_size('chestnut'):.2f} MB")
     for ctrl, key in [(self.lane_turn_value_control, "LaneTurnValue"), (self.delay_control, "LagdToggleDelay"), (self.camera_offset, "CameraOffset")]:
       ctrl.action_item.set_value(int(float(ui_state.params.get(key, return_default=True)) * 100))
 
@@ -73,11 +74,18 @@ class ModelsLayout(Widget):
                                     lambda: tr("FETCHING...") if self._refreshing else tr("REFRESH"), "",
                                     self._refresh_models)
 
-    self.clear_cache_item = ListItemSP(
-      title=tr("Clear Model Cache"),
-      description="",
+    self.clear_small_cache_item = ListItemSP(
+      title=tr("Clear Small Model Cache"),
+      description=tr("Only non-active small models are removed; big models are untouched."),
       action_item=NoElideButtonAction(lambda: tr("CLEARING...") if self._clearing else tr("CLEAR")),
-      callback=self._clear_cache
+      callback=lambda: self._clear_cache("qcom")
+    )
+
+    self.clear_big_cache_item = ListItemSP(
+      title=tr("Clear Big Model Cache"),
+      description=tr("Only non-active big models are removed; small models are untouched."),
+      action_item=NoElideButtonAction(lambda: tr("CLEARING...") if self._clearing else tr("CLEAR")),
+      callback=lambda: self._clear_cache("chestnut")
     )
 
     self.cancel_download_item = button_item(lambda: tr("Cancel Verification") if self._verifying else tr("Cancel Download"),
@@ -111,7 +119,7 @@ class ModelsLayout(Widget):
                                         1, None, True, "", style.BUTTON_ACTION_WIDTH, None, True,
                                         lambda v: f"{v / 100:.2f} m")
 
-    self.items = [self.small_model_item, self.big_model_item, self.cancel_download_item, self.download_item, self.refresh_item, self.clear_cache_item,
+    self.items = [self.small_model_item, self.big_model_item, self.cancel_download_item, self.download_item, self.refresh_item, self.clear_small_cache_item, self.clear_big_cache_item,
                   self.blendful_toggle, self.lane_turn_desire_toggle, self.lane_turn_value_control, self.lagd_toggle, self.delay_control,
                   self.camera_offset]
 
@@ -127,16 +135,20 @@ class ModelsLayout(Widget):
     self.lagd_toggle.set_description(desc)
 
   @staticmethod
-  def calculate_cache_size():
-    return model_cache_size_mb()
+  def calculate_cache_size(source=None):
+    return model_cache_size_mb(source)
 
-  def _clear_cache(self):
+  def _clear_cache(self, source: str):
+    key = "ModelManager_ClearCacheQcom" if source == "qcom" else "ModelManager_ClearCacheChestnut"
+    title = tr("Clear Small Model Cache") if source == "qcom" else tr("Clear Big Model Cache")
+    desc = tr("Only non-active %s models are removed; the active model and the other slot are kept. Continue?") % (
+      tr("small") if source == "qcom" else tr("big"))
+
     def _callback(response):
       if response == DialogResult.CONFIRM:
-        ui_state.params.put_bool("ModelManager_ClearCache", True)
+        ui_state.params.put_bool(key, True)
 
-    dialog = ConfirmDialog(tr("This will delete ALL downloaded models from the cache except the currently active model. Are you sure?"),
-                           tr("Clear Cache"), callback=_callback)
+    dialog = ConfirmDialog(desc, title, callback=_callback)
     gui_app.push_widget(dialog)
 
   def _refresh_models(self):
@@ -154,7 +166,8 @@ class ModelsLayout(Widget):
       self.last_cache_calc_time = 0.0  # refresh the size as soon as clearing finishes
     elif (current_time := time.monotonic()) - self.last_cache_calc_time > 0.5:
       self.last_cache_calc_time = current_time
-      self.clear_cache_item.action_item.set_value(f"{self.calculate_cache_size():.2f} MB")
+      self.clear_small_cache_item.action_item.set_value(f"{self.calculate_cache_size('qcom'):.2f} MB")
+      self.clear_big_cache_item.action_item.set_value(f"{self.calculate_cache_size('chestnut'):.2f} MB")
 
     bundle = self.model_manager.selectedBundle if self.model_manager else None
     progresses = [model.artifact.downloadProgress for model in bundle.models if model.artifact.fileName] if bundle else []
@@ -169,7 +182,7 @@ class ModelsLayout(Widget):
 
     state = self._download_row_state(progresses, bundle.internalName)
     if queued := queued_name(bundle.ref):
-      state["name"] += f"  |  {queued} {tr('queued')}"
+      state["name"] = state.get("name", "") + f"  |  {queued} {tr('queued')}"
     self.download_item.action_item.update(**state)
     self._downloading = self.download_item.action_item.downloading
     ds = custom.ModelManagerSP.DownloadStatus
@@ -290,11 +303,11 @@ class ModelsLayout(Widget):
     folders_list = []
     for folder, folder_bundles in sorted(folders.items(), key=lambda x: max((bundle.index for bundle in x[1]), default=-1), reverse=True):
       folder_bundles.sort(key=lambda bundle: bundle.index, reverse=True)
-      name = folder + (f" - (Updated: {m.group(1)})" if folder_bundles and (m := re.search(r'\(([^)]*)\)[^(]*$', folder_bundles[0].displayName)) else "")
+      name = folder + (f" - ({tr('Updated:')} {m.group(1)})" if folder_bundles and (m := re.search(r'\(([^)]*)\)[^(]*$', folder_bundles[0].displayName)) else "")
       folders_list.append(TreeFolder(name, [self._bundle_to_node(bundle) for bundle in folder_bundles]))
 
     if favorites and (fav_bundles := [bundle for bundle in bundles if bundle.ref in favorites]):
-      folders_list.insert(0, TreeFolder("Favorites", [self._bundle_to_node(bundle) for bundle in fav_bundles]))
+      folders_list.insert(0, TreeFolder(tr('Favorites'), [self._bundle_to_node(bundle) for bundle in fav_bundles]))
     return folders_list
 
   def _open_source_dialog(self, source):
@@ -313,7 +326,7 @@ class ModelsLayout(Widget):
     bundles = bundles_for_source(source)
     if not bundles:
       return []
-    folders_list = [TreeFolder("", [TreeNode("Default", {'display_name': default_model_name(source)})])]
+    folders_list = [TreeFolder("", [TreeNode("Default", {'display_name': tr('Default') + ' / ' + default_model_name(source)})])]
     folders_list.extend(self._get_folders(favorites, bundles))
     return folders_list
 
@@ -371,10 +384,15 @@ class ModelsLayout(Widget):
     offroad = ui_state.is_offroad()
     self.small_model_item.action_item.set_enabled(offroad)
     self.big_model_item.action_item.set_enabled(offroad)
-    self.small_model_item.set_description("" if offroad else tr("Only available when vehicle is off, or always offroad mode is on"))
+    small_note = tr("Small model: lightweight, fast switching, for daily driving.")
+    big_note = tr("Big model: higher compute, stronger scene understanding.")
+    avail_note = "" if offroad else "  |  " + tr("Only available when vehicle is off, or always offroad mode is on")
+    self.small_model_item.set_description(small_note + avail_note)
+    self.big_model_item.set_description(big_note + avail_note)
 
     # manager is offroad-only, so an onroad clear would never be serviced
-    self.clear_cache_item.action_item.set_enabled(offroad and not self._downloading and not self._clearing)
+    for _ci in (self.clear_small_cache_item, self.clear_big_cache_item):
+      _ci.action_item.set_enabled(offroad and not self._downloading and not self._clearing)
 
     # manager is offroad-only, so a refresh queued onroad would never be serviced
     self._refreshing = refresh_in_progress(self._refresh_start)

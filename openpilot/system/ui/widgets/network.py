@@ -486,7 +486,7 @@ class WifiManagerUI(Widget):
 
 
 def main():
-  gui_app.init_window("Wi-Fi Manager")
+  gui_app.init_window(tr("Wi-Fi Manager"))
   gui_app.push_widget(WifiManagerUI(WifiManager()))
 
   for _ in gui_app.render():

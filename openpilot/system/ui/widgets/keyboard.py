@@ -274,7 +274,7 @@ if __name__ == "__main__":
 
   gui_app.init_window("Keyboard")
   keyboard = Keyboard(min_text_size=8, show_password_toggle=True, callback=callback)
-  keyboard.set_title("Keyboard Input", "Type your text below")
+  keyboard.set_title(tr("Keyboard Input"), tr("Type your text below"))
 
   gui_app.push_widget(keyboard)
   for _ in gui_app.render():

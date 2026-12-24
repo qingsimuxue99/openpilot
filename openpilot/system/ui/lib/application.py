@@ -771,16 +771,21 @@ class GuiApplication(GuiApplicationExt):
     return self._high_res_speed_fonts[language]
 
   def high_res_text_font(self, font_weight: FontWeight = FontWeight.BOLD) -> rl.Font:
-    """ASCII font rasterized near the size used by large offroad headings."""
+    """高分辨率大字字体：预载 po 与模型名中文词库的全部字形，避免问号。"""
     if not multilang.requires_font_fallback():
       return self._fonts[font_weight]
 
     language = multilang.language
     if language not in self._high_res_text_fonts:
-      codepoints = list(range(32, 127))
+      chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
+      chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
+      for lang_name in multilang.languages:
+        chars.update(lang_name)
+      codepoints = sorted(map(ord, chars))
       codepoint_buffer = rl.ffi.new("int[]", codepoints)
       with as_file(FONT_DIR) as fspath:
-        font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), HIGH_RES_TEXT_FONT_SIZE,
+        # 基字 96 后再按目标尺寸缩放：比 176 省约 3 倍纹理，中文仍清晰
+        font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), 96,
                                rl.ffi.cast("int *", codepoint_buffer), len(codepoints))
       rl.gen_texture_mipmaps(font.texture)
       rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_TRILINEAR)

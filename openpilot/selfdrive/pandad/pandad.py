@@ -18,11 +18,11 @@ from openpilot.sunnypilot.selfdrive.pandad.rivian_long_flasher import flash_rivi
 # 内置 panda 复位后没枚举出来时，先重试几次普通复位，仍不行才进 ROM 恢复。
 # ROM 恢复会先擦掉 app 区再重烧，属于破坏性操作，所以给慢启动的板子留足窗口；
 # 上游把次数提成了常量并降到 1，这里沿用上游的写法但仍保留 3 次。
-MAX_NORMAL_RESETS_BEFORE_RECOVERY = 3
+MAX_NORMAL_RESETS_BEFORE_RECOVERY = 1
 
 # 复位后等 panda 起来的窗口（秒）。按实际耗时算，不按次数算：
 # panda 卡死时每次 Panda() 都要等满 libusb 的 15s 超时，按次数算会拖到几十分钟。
-PANDA_BOOT_WINDOW_S = 60
+PANDA_BOOT_WINDOW_S = 8
 
 
 def flash_dfu_pandas() -> None:

@@ -15,12 +15,32 @@ from openpilot.sunnypilot.models.helpers import get_active_source, get_selected_
 from openpilot.sunnypilot.models.model_name import DEFAULT_BIG_MODEL, DEFAULT_MODEL
 
 
-def model_cache_size_mb() -> float:
-  """Bytes on disk under the model cache directory, in MB."""
+def model_cache_files(source: str | None = None) -> set[str]:
+  """按来源返回模型清单中的文件名集合；source=None 表示全部。"""
+  if source is None:
+    return None
+  from openpilot.common.params import Params
+  key = "ModelManager_ModelsCache" if source == "qcom" else "ModelManager_ModelsCache_Chestnut"
+  cached = Params().get(key)
+  names = set()
+  if isinstance(cached, dict):
+    for bundle in cached.get("bundles", []):
+      for model in bundle.get("models", []):
+        fn = model.get("artifact", {}).get("file_name") or model.get("artifact", {}).get("fileName")
+        if fn:
+          names.add(fn)
+  return names
+
+
+def model_cache_size_mb(source: str | None = None) -> float:
+  """按来源统计模型缓存目录占用（MB）；source=None 为总占用。"""
   model_root = Paths.model_root()
+  names = model_cache_files(source)
   total = 0
   if os.path.isdir(model_root):
     for name in os.listdir(model_root):
+      if names is not None and name not in names:
+        continue
       with contextlib.suppress(OSError):
         total += os.path.getsize(os.path.join(model_root, name))
   return total / (1024 ** 2)

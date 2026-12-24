@@ -100,29 +100,9 @@ msgstr "在 sunnypilot 原有加速基础上提供轻微加速增强；激进模
 msgid "Acknowledge Excessive Actuation"
 msgstr "确认过度作动"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Actuator Delay:"
-msgstr "执行器延迟："
-
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Adaptive Cruise Disabled"
 msgstr "自适应巡航已禁用"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Adjust Camera Offset"
-msgstr "居中位置调整（向左+向右-）"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Adjust Lane Turn Speed"
-msgstr "调整车道转弯速度"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Adjust Software Delay"
-msgstr "调整软件延迟"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Adjust the software delay when Live Learning Steer Delay is toggled off. The default software delay value is 0.2"
-msgstr "当实时学习转向延迟关闭时调整软件延迟。默认软件延迟值为 0.2"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Advanced"
@@ -254,10 +234,6 @@ msgstr "随时准备接管"
 msgid "Become a comma prime member at connect.comma.ai"
 msgstr "前往 connect.comma.ai 成为 comma prime 会员"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Big Model"
-msgstr "大模型"
-
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Big Model Failed "
 msgstr "大模型加载失败"
@@ -265,26 +241,6 @@ msgstr "大模型加载失败"
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Big Model Loading"
 msgstr "大模型加载中"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Big model unavailable until the next drive."
-msgstr "大模型不可用，下次行程恢复。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Big model unavailable, {} is driving until the next drive."
-msgstr "大模型不可用，{} 将继续驱动直到下次行程。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Blendful (Alpha)"
-msgstr "融合车道居中（Alpha）"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. Not available with the Default model."
-msgstr "在模型自身转向的基础上，向车道中心提供轻微修正；车道线清晰时修正更强。遇到障碍物时会让行。默认模型不支持。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Select a non-Default model to use Blendful."
-msgstr "请选择非默认模型以使用融合车道居中。"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 msgid "Block Lane Change: Road Edge Detection"
@@ -327,14 +283,6 @@ msgstr "更改"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "CHECK"
 msgstr "检查"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "CLEAR"
-msgstr "清除"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "CLEARING..."
-msgstr "清除中…"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "CONNECT"
@@ -380,25 +328,9 @@ msgstr "摄像头故障"
 msgid "Camera Malfunction: Reboot Your Device"
 msgstr "摄像头故障：请重启设备"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-#: openpilot/system/ui/widgets/confirm_dialog.py
-#: openpilot/system/ui/widgets/keyboard.py
-#: openpilot/system/ui/widgets/network.py
-#: openpilot/system/ui/widgets/option_dialog.py
-msgid "Cancel"
-msgstr "取消"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Cancel Download"
-msgstr "取消下载"
-
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Cancel Pressed"
 msgstr "已按取消"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Cancel Verification"
-msgstr "取消校验"
 
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Car Detected in Blindspot"
@@ -612,12 +544,6 @@ msgid "Decline, uninstall sunnypilot"
 msgstr "拒绝并卸载 sunnypilot"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/display.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/torque_settings.py
-msgid "Default"
-msgstr "默认"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
 msgid "Default: Device will boot/wake-up normally & will be ready to engage."
 msgstr "默认：设备正常开机/唤醒，并随时可以启用。"
 
@@ -735,11 +661,6 @@ msgstr "设备 ID"
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Door Open"
 msgstr "车门未关"
-
-#: openpilot/selfdrive/ui/layouts/settings/software.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Download"
-msgstr "下载"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "Downloaded Maps"
@@ -935,11 +856,6 @@ msgstr "退出停车设置模式"
 msgid "Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."
 msgstr "实验性功能：为某些受支持的 Subaru 平台在走走停停时启用自动恢复。"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
-msgid "FETCHING..."
-msgstr "获取中..."
-
 #: openpilot/system/ui/widgets/network.py
 msgid "FORGETTING..."
 msgstr "正在遗忘..."
@@ -1005,10 +921,6 @@ msgstr "网关接入"
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Gear not D"
 msgstr "挡位不在 D 挡"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Getting the big model ready."
-msgstr "正在准备大模型。"
 
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Go to https://connect.comma.ai on your phone"
@@ -1167,14 +1079,6 @@ msgstr "前车起步提醒（测试版）"
 msgid "Less Restrict Settings for Self-Tune (Beta)"
 msgstr "自调校较少限制设置（测试版）"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Live Learning Steer Delay"
-msgstr "实时学习转向延迟"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Live Steer Delay:"
-msgstr "实时转向延迟："
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Long Press Increment"
 msgstr "长按增量"
@@ -1249,10 +1153,6 @@ msgstr "英里"
 msgid "Minimum Speed to Pause Lateral Control"
 msgstr "暂停横向控制的最低速度"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Model Status"
-msgstr "模型状态"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/settings.py
 msgid "Models"
 msgstr "模型"
@@ -1294,10 +1194,6 @@ msgstr "否"
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "No SSH keys found for user '{}'"
 msgstr "未找到用户“{}”的 SSH 密钥"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "No models are available for this hardware yet. Connect to the internet and refresh the model list."
-msgstr "当前硬件暂无可用模型。请连接网络后刷新模型列表。"
 
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
 msgid "No release notes available."
@@ -1383,10 +1279,6 @@ msgstr "停车"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
 msgid "Offroad: Device will be in Always Offroad mode after boot/wake-up."
 msgstr "停车：设备开机/唤醒后将处于停车设置模式。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Only available when vehicle is off, or always offroad mode is on"
-msgstr "仅在车辆熄火或停车设置模式开启时可用"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/display.py
 msgid "Onroad Brightness"
@@ -1558,10 +1450,6 @@ msgstr "安静模式"
 msgid "RA"
 msgstr "远程协助"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "REFRESH"
-msgstr "刷新"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/__init__.py
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "REMOVE"
@@ -1617,10 +1505,6 @@ msgstr "重新标定"
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."
 msgstr "行驶时录制并保存麦克风音频。音频将包含在 comma connect 的行车记录视频中。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Refresh Model List"
-msgstr "刷新模型列表"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
@@ -1706,14 +1590,6 @@ msgstr "右侧和底部"
 msgid "Road Camera View"
 msgstr "道路相机视野"
 
-#: openpilot/selfdrive/ui/layouts/settings/software.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/torque_settings.py
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/__init__.py
-msgid "SELECT"
-msgstr "选择"
-
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "SSH Keys"
 msgstr "SSH 密钥"
@@ -1766,10 +1642,6 @@ msgstr "选择"
 msgid "Select Torque Control Tune Version"
 msgstr "选择扭矩控制调校版本"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Select a Model"
-msgstr "选择模型"
-
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/software.py
 msgid "Select a branch"
@@ -1808,10 +1680,6 @@ msgstr "传感器数据无效"
 msgid "Serial"
 msgstr "序列号"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Set the maximum speed for lane turn desires. Default is 19 mph."
-msgstr "设置车道转弯期望的最大速度。默认为 19 mph。"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Short Press Increment"
 msgstr "短按增量"
@@ -1836,10 +1704,6 @@ msgstr "车辆静止时在 HUD 上显示计时器。"
 msgid "Slow down to engage"
 msgstr "减速以启用"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Small Model"
-msgstr "小模型"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Smart Cruise Control - Map"
 msgstr "智能巡航控制 - 地图"
@@ -1856,10 +1720,6 @@ msgstr "延后更新"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/settings.py
 msgid "Software"
 msgstr "更新"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Software Delay:"
-msgstr "软件延迟："
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/visuals.py
 msgid "Speed"
@@ -2116,10 +1976,6 @@ msgstr "分心过久"
 msgid "Torque Control Tune Version"
 msgstr "扭矩控制调校版本"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Total Delay:"
-msgstr "总延迟："
-
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Touch Steering Wheel"
 msgstr "请握住方向盘"
@@ -2185,10 +2041,6 @@ msgstr "上传车内摄像头数据，帮助改进驾驶员监控算法。"
 msgid "Use Bosch-A Radar Data"
 msgstr "使用雷达信息"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Use Lane Turn Desires"
-msgstr "使用车道转弯期望"
-
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Use Metric System"
 msgstr "使用公制"
@@ -2234,10 +2086,6 @@ msgstr "车辆转向时间限制"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/developer.py
 msgid "View the error log for sunnypilot crashes."
 msgstr "查看 sunnypilot 崩溃的错误日志。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "Virtually shift camera's perspective to move model's center to Left(+ values) or Right (- values)"
-msgstr "虚拟移动摄像头视角，将模型中心向左（+值）或向右（-值）移动"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/settings.py
 msgid "Visuals"
@@ -2343,10 +2191,6 @@ msgstr "您的车辆将使用动态纵向调校。"
 msgid "Your vehicle will use the Predictive longitudinal tuning."
 msgstr "您的车辆将使用预测纵向调校。"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "big"
-msgstr "大"
-
 #: openpilot/selfdrive/ui/onroad/cabin_camera_dialog.py
 msgid "camera starting"
 msgstr "相机启动中"
@@ -2370,10 +2214,6 @@ msgstr "默认"
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "down"
 msgstr "下"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "download failed"
-msgstr "下载失败"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "downloading..."
@@ -2455,10 +2295,6 @@ msgstr "paramsd 永久错误"
 msgid "paramsd Temporary Error"
 msgstr "paramsd 临时错误"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "queued"
-msgstr "已排队"
-
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "right"
 msgstr "右"
@@ -2466,10 +2302,6 @@ msgstr "右"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 msgid "s"
 msgstr "秒"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "small"
-msgstr "小"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "sunnypilot Longitudinal Control (Alpha)"
@@ -2519,10 +2351,6 @@ msgstr "已是最新，最后检查：{}"
 msgid "update available"
 msgstr "有可用更新"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "verifying"
-msgstr "校验中"
-
 #: openpilot/selfdrive/ui/layouts/home.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/home.py
 msgid "{} ALERT"
@@ -2535,10 +2363,6 @@ msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} 天前"
 msgstr[1] "{} 天前"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "{} drives until the big model is ready."
-msgstr "大模型就绪前由 {} 驱动。"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "{} hour ago"
@@ -2557,14 +2381,6 @@ msgid "{} segment of your driving is in the training dataset so far."
 msgid_plural "{} segments of your driving is in the training dataset so far."
 msgstr[0] "到目前为止，您有 {} 段驾驶数据被用于训练数据集。"
 msgstr[1] "到目前为止，您有 {} 段驾驶数据被用于训练数据集。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "{} will drive when the chestnut is ready."
-msgstr "{} 将在显卡坞准备就绪后接管驾驶。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
-msgid "{} will drive. If it fails during a drive, {} takes over until the next drive."
-msgstr "由 {} 驱动。若行程中失败，{} 将接管直到下次行程。"
 
 #: openpilot/selfdrive/ui/widgets/prime.py
 msgid "✓ SUBSCRIBED"
@@ -2769,3 +2585,201 @@ msgstr "弯道纯视觉灵敏度"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Model-predicted lateral acceleration required to switch to vision-only lead in curves. Lower values switch earlier. Default 1.50 m/s2; the exit threshold is automatically 0.50 m/s2 lower."
 msgstr "进入弯道纯视觉前车所需的模型预测横向加速度。数值越小切换越早；默认 1.50 m/s2，退出阈值自动比它低 0.50 m/s2。"
+
+msgid "<b>WARNING: sunnypilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>On this car, sunnypilot defaults to the car's built-in ACC instead of sunnypilot's longitudinal control. Enable this to switch to sunnypilot longitudinal control. Enabling Experimental mode is recommended when enabling sunnypilot longitudinal control alpha. Changing this setting will restart sunnypilot if the car is powered on."
+msgstr "<b>警告：sunnypilot 对本车的纵向控制尚处于测试阶段，可能会导致自动紧急制动（AEB）失效。</b><br><br>本车默认使用原厂 ACC，而非 sunnypilot 纵向控制。开启此项即可切换到 sunnypilot 纵向控制。启用 sunnypilot 纵向控制测试版时，建议同时开启实验模式。若车辆已通电，更改此设置将重启 sunnypilot。"
+
+msgid "A beautiful rainbow effect on the path the model wants to take. It does not affect driving in any way."
+msgstr "为模型规划行驶路径添加彩虹渐变效果，纯视觉展示，不影响任何驾驶行为。"
+
+msgid "A chime and on-screen alert will play when the traffic light you are waiting for turns green and you have no vehicle in front of you.<br>Note: This chime is only designed as a notification. It is the driver's responsibility to observe their environment and make decisions accordingly."
+msgstr "等待红灯时，若前方无车且信号灯变绿，将播放提示音并在屏幕上提醒。<br>注意：该提示音仅作通知用途，观察周围环境并作出判断始终是驾驶员的责任。"
+
+msgid "A chime and on-screen alert will play when you are stopped, and the vehicle in front of you start moving.<br>Note: This chime is only designed as a notification. It is the driver's responsibility to observe their environment and make decisions accordingly."
+msgstr "停车状态下，若前车开始起步，将播放提示音并在屏幕上提醒。<br>注意：该提示音仅作通知用途，观察周围环境并作出判断始终是驾驶员的责任。"
+
+msgid "ADB (Android Debug Bridge) allows connecting to your device over USB or over the network. See https://docs.comma.ai/how-to/connect-to-comma for more info."
+msgstr "ADB（Android 调试桥）允许通过 USB 或网络连接到设备。更多信息见 https://docs.comma.ai/how-to/connect-to-comma 。"
+
+msgid "Apply a custom timeout for settings UI.<br>This is the time after which settings UI closes automatically if user is not interacting with the screen."
+msgstr "为设置界面启用自定义超时。<br>若用户在此时间内未操作屏幕，设置界面将自动关闭。"
+
+msgid "Display useful metrics below the chevron that tracks the lead car only applicable to cars with sunnypilot longitudinal control."
+msgstr "在前车跟踪箭头下方显示实用数据，仅适用于支持 sunnypilot 纵向控制的车型。"
+
+msgid "Displays the name of the road the car is traveling on.<br>The OpenStreetMap database of the location must be downloaded from the OSM panel to fetch the road name."
+msgstr "显示车辆当前行驶的道路名称。<br>需先在 OSM 面板下载所在地区的 OpenStreetMap 地图数据，才能获取道路名称。"
+
+msgid "Enable smoother longitudinal control for TSS2 vehicles. Uses a custom speed-dependent integral gain curve for smoother traffic driving."
+msgstr "为 TSS2 车型启用更平顺的纵向控制，采用随车速变化的积分增益曲线，使跟车更柔和。"
+
+msgid "Enable the beloved MADS feature. Disable toggle to revert back to stock sunnypilot engagement/disengagement."
+msgstr "启用 MADS（允许驾驶员随时接管转向）功能。关闭后恢复 sunnypilot 原版的启用/退出逻辑。"
+
+msgid "Enables custom tuning for Torque lateral control. Modifying Lateral Acceleration Factor and Friction below will override the offline values indicated in the YAML files within \"opendbc/car/torque_data\". The values will also be used live when \"Manual Real-Time Tuning\" toggle is enabled."
+msgstr "启用扭矩横向控制的自定义调校。修改下方的横向加速度系数与摩擦系数，将覆盖 \"opendbc/car/torque_data\" 中 YAML 文件的离线值；开启「手动实时调校」时，这些值也会实时生效。"
+
+msgid "Enables self-tune for Torque lateral control for platforms that do not use Torque lateral control by default."
+msgstr "为默认不使用扭矩横向控制的平台启用扭矩自学习调校。"
+
+msgid "Enabling this will display warnings when a vehicle is detected in your blind spot as long as your car has BSM supported."
+msgstr "开启后，若车辆支持盲区监测（BSM），检测到盲区有车时将在屏幕上显示警告。"
+
+msgid "Enforces the torque lateral controller to use the fixed values instead of the learned values from Self-Tune. Enabling this toggle overrides Self-Tune values."
+msgstr "强制扭矩横向控制器使用固定数值，而非自学习得到的值。开启后会覆盖自学习结果。"
+
+msgid "Experimental feature to enable stop and go for Subaru Global models with manual handbrake. Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"
+msgstr "测试功能：为采用机械手刹的斯巴鲁 Global 车型启用走走停停。配备电子手刹的车型请保持关闭。感谢 martinl 实现！"
+
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr "为获得最佳效果，请每周将设备带回室内，连接可靠的 USB-C 电源适配器和 Wi-Fi。\n\n若连接热点或不限流量 SIM 卡，行驶中也可使用 Firehose 模式。"
+
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card.\n\n\nFrequently Asked Questions\n\nDoes it matter how or where I drive? Nope, just drive as you normally would.\n\nDo all of my segments get pulled in Firehose Mode? No, we selectively pull a subset of your segments.\n\nWhat's a good USB-C adapter? Any fast phone or laptop charger should be fine.\n\nDoes it matter which software I run? Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr "为获得最佳效果，请每周将设备带回室内，连接可靠的 USB-C 电源适配器和 Wi-Fi。\n\n若连接热点或不限流量 SIM 卡，行驶中也可使用 Firehose 模式。\n\n\n常见问题\n\n驾驶方式或地点有影响吗？没有，按平时的习惯驾驶即可。\n\nFirehose 模式会上传我所有的行程片段吗？不会，我们只选择性抽取其中一部分。\n\n什么样的 USB-C 适配器合适？任何快充手机或笔记本充电器都可以。\n\n使用哪个软件版本有影响吗？有，只有上游 openpilot（及部分特定分支）的数据可用于训练。"
+
+msgid "Less strict settings when using Self-Tune. This allows torqued to be more forgiving when learning values."
+msgstr "使用自学习调校时采用更宽松的限制，让扭矩控制在参数学习过程中更宽容。"
+
+msgid "Looks ahead at planned steering to reduce sudden corrections, so the wheel moves more smoothly through turns. Works with Self-Tune and custom tuning. Thanks to @twilsonco for the implementation."
+msgstr "提前预判规划转向，减少突发修正，使过弯时方向盘动作更平顺。可与自学习调校和自定义调校配合使用。感谢 @twilsonco 实现！"
+
+msgid "Receive alerts to steer back into the lane when your vehicle drifts over a detected lane line without a turn signal activated while driving over 31 mph (50 km/h)."
+msgstr "车速超过 31 mph（50 km/h）且未打转向灯时，若车辆偏离已识别的车道线，将发出警报并提示回正方向。"
+
+msgid "Set a timer to delay the auto lane change operation when the blinker is used. No nudge on the steering wheel is required to auto lane change if a timer is set. Default is Nudge.<br>Please use caution when using this feature. Only use the blinker when traffic and road conditions permit."
+msgstr "设置打转向灯后延迟自动变道的计时器。设置计时器后，自动变道无需轻拨方向盘；默认方式为轻拨方向盘。<br>使用此功能请谨慎，仅在交通与路况允许时开启转向灯。"
+
+msgid "Show an indicator on the left side of the screen to display real-time vehicle acceleration and deceleration. This displays what the car is currently doing, not what the planner is requesting."
+msgstr "在屏幕左侧显示实时加减速指示，反映车辆当前实际动作，而非规划器请求的数值。"
+
+msgid "Standard is recommended. In aggressive mode, sunnypilot will follow lead cars closer and be more aggressive with the gas and brake. In relaxed mode sunnypilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr "推荐使用「标准」。「激进」模式下跟车更近，油门与刹车动作更果断；「从容」模式下与前车保持更大距离；「更从容」模式跟车距离最远、起步最柔和。支持的车型可通过方向盘跟车距离按键循环切换这些风格。"
+
+msgid "TSS2 Smooth Longitudinal (Alpha)"
+msgstr "TSS2 平顺纵向控制（测试版）"
+
+msgid "Toggle to enable a delay timer for seamless lane changes when blind spot monitoring (BSM) detects a obstructing vehicle, ensuring safe maneuvering."
+msgstr "开启后，当盲区监测（BSM）检测到侧方有车时启用延迟计时，待安全后再完成变道。"
+
+msgid "Toggle visibility of advanced sunnypilot controls.<br>This only changes the visibility of the toggles; it does not change the actual enabled/disabled state."
+msgstr "显示或隐藏 sunnypilot 高级控制项。<br>此项仅改变开关是否可见，不会改变其实际启用/关闭状态。"
+
+msgid "Use the sunnypilot system for adaptive cruise control and lane keep driver assistance. Your attention is required at all times to use this feature."
+msgstr "使用 sunnypilot 系统提供自适应巡航与车道保持辅助。使用该功能时须始终保持注意力集中。"
+
+msgid "Warning: This grants SSH access to all public keys in your GitHub settings. Never enter a GitHub username other than your own. A comma employee will NEVER ask you to add their GitHub username."
+msgstr "警告：此操作会授予您 GitHub 设置中所有公钥的 SSH 访问权限。切勿填写他人的 GitHub 用户名。comma 员工绝不会要求您添加他们的 GitHub 用户名。"
+
+msgid "When enabled, sunnypilot will attempt to manage the built-in cruise control buttons by emulating button presses for limited longitudinal control."
+msgstr "开启后，sunnypilot 将模拟按键操作来管理原厂巡航按键，以实现有限的纵向控制。"
+
+msgid "When toggled on, this creates a prebuilt file to allow accelerated boot times. When toggled off, it removes the prebuilt file so compilation of locally edited cpp files can be made."
+msgstr "开启后生成 prebuilt 文件以加快启动；关闭后移除该文件，便于重新编译本地修改过的 C++ 文件。"
+
+msgid "copyparty is a very capable file server, you can use it to download your routes, view your logs and even make some edits on some files from your browser. Requires you to connect to your comma locally via its IP address."
+msgstr "copyparty 是一款功能强大的文件服务器，可通过浏览器下载行程记录、查看日志，甚至编辑部分文件。需要通过设备 IP 地址在本地连接到设备。"
+
+msgid "sunnypilot is continuously calibrating, resetting is rarely required. Resetting calibration will restart sunnypilot if the car is powered on."
+msgstr "sunnypilot 会持续自动校准，通常无需手动重置。若车辆已通电，重置校准将重启 sunnypilot。"
+
+msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr "sunnypilot 通过观察像您一样的人类驾驶来学习开车。\n\nFirehose 模式可最大化上传训练数据，以改进 openpilot 驾驶模型。数据越多，模型越大，实验模式表现越好。"
+
+msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better driving."
+msgstr "sunnypilot 通过观察像您一样的人类驾驶来学习开车。\n\nFirehose 模式可最大化上传训练数据，以改进 openpilot 驾驶模型。数据越多，模型越大，驾驶表现越好。"
+
+msgid "sunnypilot will allow some Toyota/Lexus cars to auto resume during stop and go traffic. This feature is only applicable to certain models that are able to use longitudinal control. This is an alpha feature. Use at your own risk."
+msgstr "sunnypilot 将允许部分丰田/雷克萨斯车型在走走停停路况下自动恢复巡航。仅适用于支持纵向控制的特定车型。此为测试功能，请自行承担风险。"
+
+msgid "{} ALERT"
+msgstr "{} 警告"
+
+msgid "{} day ago"
+msgstr "{} 天前"
+
+msgid "{} hour ago"
+msgstr "{} 小时前"
+
+msgid "{} minute ago"
+msgstr "{} 分钟前"
+
+msgid "{} segment of your driving is in the training dataset so far."
+msgstr "迄今为止，您的驾驶数据中有 {} 段已纳入训练集。"
+
+msgid "Welcome to MR.ONE"
+msgstr "欢迎使用 MR.ONE"
+
+msgid "Drive smarter. Arrive safer."
+msgstr "更聪明地驾驶，更安全抵达。"
+
+msgid "REL DIST"
+msgstr "相对距离"
+
+msgid "REL SPEED"
+msgstr "相对车速"
+
+msgid "REAL STEER"
+msgstr "实际转向"
+
+msgid "DESIRED STEER"
+msgstr "目标转向"
+
+msgid "ACTUAL L.A."
+msgstr "实际横向G"
+
+msgid "DESIRED L.A."
+msgstr "目标横向G"
+
+msgid "FRIC."
+msgstr "摩擦系数"
+
+msgid "Loading..."
+msgstr "加载中..."
+
+msgid "Perform a search"
+msgstr "执行搜索"
+
+msgid "0% - Downloading Maps"
+msgstr "0% - 正在下载地图"
+
+msgid "Select the version of Torque Control Tune to use."
+msgstr "选择要使用的扭矩控制调校版本。"
+
+msgid "Keyboard Input"
+msgstr "键盘输入"
+
+msgid "Type your text below"
+msgstr "请在下方输入文字"
+
+msgid "Wi-Fi Manager"
+msgstr "Wi-Fi 管理器"
+
+msgid "车速校正系数"
+msgstr "车速校正系数"
+
+msgid "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。只对伊兰特 2021 生效；改完需熄火再点火才生效。"
+msgstr "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。只对伊兰特 2021 生效；改完需熄火再点火才生效。"
+
+msgid "更从容"
+msgstr "更从容"
+
+msgid "Storage"
+msgstr "存储与内存"
+
+msgid "Storage Total"
+msgstr "硬盘总容量"
+
+msgid "Storage Used"
+msgstr "硬盘已用"
+
+msgid "Storage Free"
+msgstr "硬盘剩余"
+
+msgid "Memory Total"
+msgstr "运行内存总量"
+
+msgid "Memory Used"
+msgstr "运行内存已用"
+
+msgid "Memory Available"
+msgstr "运行内存可用"

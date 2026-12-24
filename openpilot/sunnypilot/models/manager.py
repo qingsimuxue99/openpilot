@@ -499,6 +499,13 @@ class ModelManagerSP:
         if self.params.get("ModelManager_ClearCache"):
           self.clear_model_cache()
           self.params.remove("ModelManager_ClearCache")
+        if self.params.get("ModelManager_ClearCacheQcom"):
+          self.clear_model_cache("qcom")
+          self.params.remove("ModelManager_ClearCacheQcom")
+
+        if self.params.get("ModelManager_ClearCacheChestnut"):
+          self.clear_model_cache("chestnut")
+          self.params.remove("ModelManager_ClearCacheChestnut")
 
         self._report_status()
         rk.keep_time()
@@ -507,23 +514,40 @@ class ModelManagerSP:
         cloudlog.exception(f"Error in main thread: {str(e)}")
         rk.keep_time()
 
-  def clear_model_cache(self) -> None:
-    """ Clears the model cache directory of all files except those in the active model bundle."""
+  def clear_model_cache(self, source: str | None = None) -> None:
+    """按来源清理模型缓存；source=None 时清全部非激活文件。"""
     active_files = []
-    for source in ACTIVE_BUNDLE_KEYS:
-      if selected_bundle := get_selected_bundle(self.params, source):
+    for src in ACTIVE_BUNDLE_KEYS:
+      if selected_bundle := get_selected_bundle(self.params, src):
         for model in selected_bundle.models:
           if model.artifact.fileName:
             active_files.append(model.artifact.fileName)
 
+    candidates = None
+    if source is not None:
+      key = "ModelManager_ModelsCache" if source == "qcom" else "ModelManager_ModelsCache_Chestnut"
+      candidates = set()
+      cached = self.params.get(key)
+      if isinstance(cached, dict):
+        for bundle in cached.get("bundles", []):
+          for model in bundle.get("models", []):
+            fn = model.get("artifact", {}).get("file_name") or model.get("artifact", {}).get("fileName")
+            if fn:
+              candidates.add(fn)
+
     model_dir = Paths.model_root()
     try:
+      removed = 0
       for filename in os.listdir(model_dir):
-        if filename not in active_files:
-          file_path = os.path.join(model_dir, filename)
-          if os.path.isfile(file_path):
-            os.remove(file_path)
-      cloudlog.info("Model cache cleared, keeping active model files")
+        if filename in active_files:
+          continue
+        if candidates is not None and filename not in candidates:
+          continue
+        file_path = os.path.join(model_dir, filename)
+        if os.path.isfile(file_path):
+          os.remove(file_path)
+          removed += 1
+      cloudlog.info("Model cache cleared source=%s removed=%d, keeping active model files" % (source or "all", removed))
     except Exception as e:
       cloudlog.exception(f"Error clearing model cache: {str(e)}")
 
