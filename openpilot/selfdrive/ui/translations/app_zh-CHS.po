@@ -595,7 +595,7 @@ msgstr "脱离"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
 msgid "Disengage to Enter Always Offroad Mode"
-msgstr "脱离以进入停车设置模式"
+msgstr "请关闭 ACC 巡航以进入停车设置模式"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Disengage to Power Off"

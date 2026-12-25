@@ -7,7 +7,7 @@
 * 配置项走本分支已有的 ``nav_params.json``（``unified_params`` 同一份文件），
   不走 openpilot Params —— Params 的键要登记在 ``params_keys.h`` 并重编
   C++ 扩展，本分支设备上没有 scons，改完也生效不了。键：
-      TrafficStop                0/1  功能开关（默认关）
+      TrafficStop                0/1  功能开关（默认开）
       TrafficStopDistanceAdjustM -5..5 停止位置微调（米）
   两项都能在 amapnavi 的 web 配置页里改。
 * 没有 dp 的 ``longitudinalPlanDP`` UI 消息，改成 ``status()`` 返回字典，
@@ -101,7 +101,7 @@ PARAM_POLL_FRAMES = round(1.0 / DT_MDL)  # 1s / 20 帧
 SETTINGS_ENABLED_KEY = "TrafficStop"
 SETTINGS_DISTANCE_KEY = "TrafficStopDistanceAdjustM"
 SETTINGS_DEFAULTS = {
-  SETTINGS_ENABLED_KEY: 0,
+  SETTINGS_ENABLED_KEY: 1,
   SETTINGS_DISTANCE_KEY: 0,
 }
 
@@ -225,7 +225,7 @@ class TrafficStopController:
       return
     self._poll_frame = 0
     data = load_settings(self.settings_path)
-    self.is_enabled = bool(int(data.get(SETTINGS_ENABLED_KEY, 0)))
+    self.is_enabled = bool(int(data.get(SETTINGS_ENABLED_KEY, 1)))
     self.distance_adjust_m = float(np.clip(int(data.get(SETTINGS_DISTANCE_KEY, 0)), -5, 5))
 
   def status(self) -> dict:

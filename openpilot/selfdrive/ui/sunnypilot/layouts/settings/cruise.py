@@ -4,7 +4,10 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import json
+import time
 from enum import IntEnum
+from pathlib import Path
 
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed_limit_settings import SpeedLimitSettingsLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
@@ -34,6 +37,37 @@ CURVE_VISION_SENSITIVITY_DESCRIPTION = tr_noop(
   "Model-predicted lateral acceleration required to switch to vision-only lead in curves. " +
   "Lower values switch earlier. Default 1.50 m/s2; the exit threshold is automatically 0.50 m/s2 lower."
 )
+TRAFFIC_STOP_DESCRIPTION = tr_noop(
+  "用驾驶模型自己的预测轨迹判读前方红灯/停止标志，在车前放一条虚拟停止线平顺刹停" +
+  "（不需要红绿灯识别模型）。激活时屏幕显示「减速停车」。与 8088 参数页同源。"
+)
+
+
+def _traffic_stop_settings_path() -> Path:
+  return Path(__file__).resolve().parents[4] / "carrot" / "amapnavi" / "nav_params.json"
+
+
+def _read_traffic_stop() -> bool:
+  try:
+    with open(_traffic_stop_settings_path(), encoding="utf-8") as f:
+      return bool(int(json.load(f).get("TrafficStop", 1)))
+  except (OSError, ValueError):
+    return True
+
+
+def _write_traffic_stop(enabled: bool) -> None:
+  path = _traffic_stop_settings_path()
+  try:
+    with open(path, encoding="utf-8") as f:
+      data = json.load(f)
+  except (OSError, ValueError):
+    data = {}
+  data["TrafficStop"] = int(bool(enabled))
+  try:
+    with open(path, "w", encoding="utf-8") as f:
+      json.dump(data, f, ensure_ascii=False, indent=2)
+  except OSError:
+    pass
 
 
 class CruiseLayout(Widget):
@@ -42,6 +76,7 @@ class CruiseLayout(Widget):
     self._current_panel = PanelType.CRUISE
     self._speed_limit_layout = SpeedLimitSettingsLayout(lambda: self._set_current_panel(PanelType.CRUISE))
     self._toggles_layout = TogglesLayout()
+    self._last_ts_sync = 0.0
 
     items = self._initialize_items()
     self._scroller = Scroller(items, line_separator=True, spacing=0)
@@ -68,6 +103,12 @@ class CruiseLayout(Widget):
       title=lambda: tr("Smart Cruise Control - Vision"),
       description=lambda: tr("Use vision path predictions to estimate the appropriate speed to drive through turns ahead."),
       param="SmartCruiseControlVision")
+
+    self.traffic_stop_toggle = toggle_item_sp(
+      title=lambda: tr("红灯停车加强"),
+      description=lambda: tr(TRAFFIC_STOP_DESCRIPTION),
+      initial_state=_read_traffic_stop(),
+      callback=self._on_traffic_stop_toggled)
 
     self.scc_m_toggle = toggle_item_sp(
       title=lambda: tr("Smart Cruise Control - Map"),
@@ -122,6 +163,7 @@ class CruiseLayout(Widget):
       self._toggles_layout._toggles["VisionOnlyLeadOnCurve"],
       self.curve_vision_sensitivity,
       self.scc_v_toggle,
+      self.traffic_stop_toggle,
       self.scc_m_toggle,
       self.sla_settings_button,
       self.accel_boost_toggle,
@@ -139,6 +181,7 @@ class CruiseLayout(Widget):
 
   def show_event(self):
     self._set_current_panel(PanelType.CRUISE)
+    self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
     self._scroller.show_event()
     self._toggles_layout._update_toggles()
     self.icbm_toggle.show_description(True)
@@ -154,9 +197,15 @@ class CruiseLayout(Widget):
     self._toggles_layout._update_state()
     self._toggles_layout._update_toggles()
 
+    now = time.monotonic()
+    if now - self._last_ts_sync >= 1.0:
+      self._last_ts_sync = now
+      self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
+
     if ui_state.CP is not None and ui_state.CP_SP is not None:
       has_icbm = ui_state.has_icbm
       has_long = ui_state.has_longitudinal_control
+      self.traffic_stop_toggle.action_item.set_enabled(has_long)
 
       if ui_state.CP_SP.intelligentCruiseButtonManagementAvailable and not has_long:
         self.icbm_toggle.action_item.set_enabled(ui_state.is_offroad())
@@ -195,6 +244,7 @@ class CruiseLayout(Widget):
       has_icbm = has_long = False
       self.icbm_toggle.action_item.set_enabled(False)
       self.accel_boost_toggle.action_item.set_enabled(False)
+      self.traffic_stop_toggle.action_item.set_enabled(False)
       self.icbm_toggle.set_description(tr(ONROAD_ONLY_DESCRIPTION))
 
     show_custom_acc_desc = False
@@ -226,3 +276,6 @@ class CruiseLayout(Widget):
     self.custom_acc_long_increment.set_visible(state)
     self.custom_acc_short_increment.action_item.set_enabled(self.custom_acc_toggle.action_item.enabled)
     self.custom_acc_long_increment.action_item.set_enabled(self.custom_acc_toggle.action_item.enabled)
+
+  def _on_traffic_stop_toggled(self, enabled):
+    _write_traffic_stop(enabled)

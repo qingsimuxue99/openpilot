@@ -202,10 +202,10 @@ class UnifiedParams:
             "StockFrontOffTime": 8,       # x0.1s -> 0.8s（清除延时）
 
             # 红绿灯/停止标志自动停车（selfdrive/controls/lib/traffic_stop.py）。
-            # TrafficStop: 0/1 开关，默认关；
+            # TrafficStop: 0/1 开关，默认开；
             # TrafficStopDistanceAdjustM: -5..5 米，正值停更远、负值停更近
             #（叠加在固定的相机到车头保杠修正之上）。
-            "TrafficStop": 0,
+            "TrafficStop": 1,
             "TrafficStopDistanceAdjustM": 0,
         }
 

@@ -156,8 +156,13 @@ class DeviceLayoutSP(DeviceLayout):
     ))
 
   @staticmethod
+  def _acc_engaged() -> bool:
+    """仅判断 ACC 巡航是否接管，不含 MADS；用于停车设置模式入口。"""
+    return bool(ui_state.started and ui_state.sm["selfdriveState"].enabled)
+
+  @staticmethod
   def _handle_always_offroad():
-    if ui_state.engaged:
+    if DeviceLayoutSP._acc_engaged():
       gui_app.push_widget(alert_dialog(tr("Disengage to Enter Always Offroad Mode")))
       return
 
@@ -166,7 +171,7 @@ class DeviceLayoutSP(DeviceLayout):
                         tr("Are you sure you want to enter Always Offroad mode?")
 
     def _set_always_offroad(result: int):
-      if result == DialogResult.CONFIRM and not ui_state.engaged:
+      if result == DialogResult.CONFIRM and not DeviceLayoutSP._acc_engaged():
         ui_state.params.put_bool("OffroadMode", not _offroad_mode_state)
 
     gui_app.push_widget(ConfirmDialog(_offroad_mode_str, tr("Confirm"), callback=lambda result: _set_always_offroad(result)))
