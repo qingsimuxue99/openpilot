@@ -92,7 +92,7 @@ class CruiseLayout(Widget):
       description=lambda: tr("校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速："
                              "例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，"
                              "这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。"
-                             "只对伊兰特 2021 生效；改完需熄火再点火才生效。"),
+                             "对所有车型生效；改完需熄火再点火才生效。"),
       inline=True)
 
     self.icbm_toggle = toggle_item_sp(

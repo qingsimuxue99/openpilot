@@ -2657,7 +2657,7 @@ msgid "Show an indicator on the left side of the screen to display real-time veh
 msgstr "在屏幕左侧显示实时加减速指示，反映车辆当前实际动作，而非规划器请求的数值。"
 
 msgid "Standard is recommended. In aggressive mode, sunnypilot will follow lead cars closer and be more aggressive with the gas and brake. In relaxed mode sunnypilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with your steering wheel distance button."
-msgstr "推荐使用「标准」。「激进」模式下跟车更近，油门与刹车动作更果断；「从容」模式下与前车保持更大距离；「更从容」模式跟车距离最远、起步最柔和。支持的车型可通过方向盘跟车距离按键循环切换这些风格。"
+msgstr "推荐使用「标准」。「激进」模式下跟车更近，油门与刹车动作更果断；「从容」模式下与前车保持更大距离；「舒缓」模式跟车距离最远、起步最柔和。支持的车型可通过方向盘跟车距离按键循环切换这些风格。"
 
 msgid "TSS2 Smooth Longitudinal (Alpha)"
 msgstr "TSS2 平顺纵向控制（测试版）"
@@ -2761,11 +2761,11 @@ msgstr "Wi-Fi 管理器"
 msgid "车速校正系数"
 msgstr "车速校正系数"
 
-msgid "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。只对伊兰特 2021 生效；改完需熄火再点火才生效。"
-msgstr "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。只对伊兰特 2021 生效；改完需熄火再点火才生效。"
+msgid "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。对所有车型生效；改完需熄火再点火才生效。"
+msgstr "校正 openpilot 测到的车速。数值 = 真实车速 / 它测到的车速：例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。对所有车型生效；改完需熄火再点火才生效。"
 
-msgid "更从容"
-msgstr "更从容"
+msgid "舒缓"
+msgstr "舒缓"
 
 msgid "Storage"
 msgstr "存储与内存"

@@ -30,15 +30,11 @@ REPLAY = "REPLAY" in os.environ
 
 EventName = log.OnroadEvent.EventName
 
-# === 轮速标定补偿表（车速校正）===================================================
+# === 轮速标定补偿（车速校正，全车型通用）=========================================
 # 车载 ABS(WHL_SPD11) 换算出的 vEgo 若与真实车速不符，会让定速、跟车距离、
 # 制动时机统统一致地偏掉。数值 = 真实车速 / vEgo 读数。
-# 本车 HYUNDAI_ELANTRA_2021 实测：定速 50 时 vEgo=49.68、真实=55（GPS 与仪表一致）
-#   => 系数 = 55 / 49.68 = 1.107（菜单可调，建议 1.11）
-# 运行期由菜单参数 WheelSpeedFactor 覆盖；仅对本表列出的车型生效。
-WHEEL_SPEED_FACTOR_OVERRIDE = {
-  "HYUNDAI_ELANTRA_2021": 1.11,
-}
+# 运行期由菜单参数 WheelSpeedFactor 覆盖；参数默认 1.00 表示不校正，
+# 只有用户手动调整后才对所有车型生效。
 # ================================================================================
 
 
@@ -137,15 +133,13 @@ class Car:
       self.RI = RI
 
     # === 轮速标定补偿：把 vEgo 校到真实车速（菜单：巡航 -> 车速校正系数）===
+    # 全车型通用；WheelSpeedFactor 默认 1.00（不校正），改过才生效。
     try:
-      _factor = WHEEL_SPEED_FACTOR_OVERRIDE.get(self.CP.carFingerprint)
-      if _factor is not None:
-        try:
-          _pv = float(self.params.get("WheelSpeedFactor", return_default=True))
-        except Exception:
-          _pv = None
-        if _pv is not None and 0.5 <= _pv <= 1.5:
-          _factor = _pv
+      try:
+        _pv = float(self.params.get("WheelSpeedFactor", return_default=True))
+      except Exception:
+        _pv = None
+      _factor = _pv if _pv is not None and 0.5 <= _pv <= 1.5 else None
       if _factor is not None and abs(_factor - 1.0) > 1e-6:
         cloudlog.warning(f"wheelSpeedFactor override [{self.CP.carFingerprint}]: "
                          f"{self.CP.wheelSpeedFactor:.4f} -> {_factor:.4f}")
