@@ -58,6 +58,10 @@ def qcomgps(started: bool, params: Params, CP: car.CarParams) -> bool:
 def always_run(started: bool, params: Params, CP: car.CarParams) -> bool:
   return True
 
+def enable_updated(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # 禁止更新时不拉起 updated，避免启动即退出被 manager 反复重启刷屏
+  return not params.get_bool("DisableUpdates")
+
 def only_onroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started
 
@@ -145,7 +149,7 @@ procs = [
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("modem", "openpilot.common.hardware.comma.modem", always_run, enabled=COMMA_HARDWARE),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
-  PythonProcess("updated", "openpilot.system.updated.updated", always_run, enabled=not PC),
+  PythonProcess("updated", "openpilot.system.updated.updated", enable_updated, enabled=not PC),
   PythonProcess("statsd", "openpilot.sunnypilot.system.statsd", always_run),
 
   # debug procs

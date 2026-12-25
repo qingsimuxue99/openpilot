@@ -83,6 +83,17 @@ def manager_init() -> None:
   params.put_bool("IsReleaseSpBranch", build_metadata.release_sp_channel, block=True)
   params.put("HardwareSerial", serial, block=True)
 
+  # 禁止更新时不启动 updated，由 manager 启动时写一次本地版本描述供首页/软件页显示
+  try:
+    branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=BASEDIR, stderr=subprocess.STDOUT, encoding="utf8").rstrip()
+    commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=BASEDIR, stderr=subprocess.STDOUT, encoding="utf8").rstrip()
+    ts = subprocess.check_output(["git", "show", "-s", "--format=%ct", "HEAD"], cwd=BASEDIR, stderr=subprocess.STDOUT, encoding="utf8").rstrip()
+    date = datetime.datetime.fromtimestamp(int(ts)).strftime("%Y-%m-%d") if ts.isdigit() else ""
+    desc = " / ".join(x for x in (branch, commit, date) if x)
+    params.put("UpdaterCurrentDescription", desc, block=True)
+  except Exception:
+    cloudlog.exception("manager.write_current_description")
+
   # 远程后台已剥离：不向任何服务器注册，仅使用本地标识
   dongle_id = params.get("DongleId") or "UnregisteredDevice"
   os.environ['DONGLE_ID'] = dongle_id  # Needed for swaglog

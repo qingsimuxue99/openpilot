@@ -1,3 +1,4 @@
+import re
 import time
 import pyray as rl
 from dataclasses import dataclass
@@ -69,6 +70,31 @@ ALERT_CRITICAL_REBOOT = Alert(
 )
 
 
+_DYNAMIC_ALERT_TEMPLATES = (
+  (r'^Drive above (.+) to engage$', 'Drive above {} to engage'),
+  (r'^Steer Assist Unavailable Below (.+)$', 'Steer Assist Unavailable Below {}'),
+  (r'^Drive Above (.+)$', 'Drive Above {}'),
+  (r'^Calibrating: (\d+)%$', 'Calibrating: {}%'),
+  (r'^Recalibrating: (\d+)%$', 'Recalibrating: {}%'),
+  (r'^(\d+) minute Left$', '{} minute Left'),
+  (r'^(\d+) minutes Left$', '{} minutes Left'),
+  (r'^(\d+)% full$', '{}% full'),
+  (r'^Speed Error: (.+) m/s$', 'Speed Error: {} m/s'),
+  (r'^Remount Device \(Pitch: (.+)°, Yaw: (.+)°\)$', 'Remount Device (Pitch: {}°, Yaw: {}°)'),
+  (r'^Angle offset too high \(Offset: (.+)°\)$', 'Angle offset too high (Offset: {}°)'),
+  (r'^Steering rack geometry may be off \(Ratio: (.+)\)$', 'Steering rack geometry may be off (Ratio: {})'),
+  (r'^Check tires, pressure, or alignment \(Factor: (.+)\)$', 'Check tires, pressure, or alignment (Factor: {})'),
+  (r'^(\d+)% used$', '{}% used'),
+  (r'^([\d.]+)% frames dropped$', '{}% frames dropped'),
+  (r'^Gas: (\d+)%, Steer: (\d+)%$', 'Gas: {}%, Steer: {}%'),
+  (r'^Following Distance: (.+)$', 'Following Distance: {}'),
+  (r'^Speed Limit Assist: set to (.+) (.+) to engage$', 'Speed Limit Assist: set to {} {} to engage'),
+  (r'^Restart the car to retry,\s*small model is still available$', 'Restart the car to retry, small model is still available'),
+  (r'^pair to connect\s*to view$', 'pair to connect to view'),
+  (r'^Reverse\s*Gear$', 'Reverse Gear'),
+)
+
+
 class AlertRenderer(Widget):
   def __init__(self):
     super().__init__()
@@ -120,6 +146,16 @@ class AlertRenderer(Widget):
     t = tr(text)
     if t != text:
       return t
+    for pattern, template in _DYNAMIC_ALERT_TEMPLATES:
+      m = re.match(pattern, text, re.S)
+      if m:
+        tt = tr(template)
+        if tt != template:
+          for g in m.groups():
+            tg = tr(g)
+            tt = tt.replace("{}", tg if tg != g else g, 1)
+          return tt
+        break
     if ': ' in text:
       head, _, tail = text.partition(': ')
       ht = tr(head)

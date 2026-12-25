@@ -14,6 +14,7 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.sunnypilot.widgets.option_control import OptionControlSP
 from openpilot.system.ui.widgets.list_view import ItemAction
 
+from openpilot.selfdrive.car.carrot_ab_features import read_params as _read_ab_params, write_param as _write_ab_param
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed_limit_settings import SpeedLimitSettingsLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -58,6 +59,56 @@ TRAFFIC_STOP_ADJUST_KEY = "TrafficStopDistanceAdjustM"
 TRAFFIC_STOP_ADJUST_MIN = -50
 TRAFFIC_STOP_ADJUST_MAX = 50
 TRAFFIC_STOP_ADJUST_SCALE = 10
+
+AB_GAS_SYNC_DESC = tr_noop(
+  "When enabled, pressing the accelerator past the set cruise speed updates the set speed "
+  "to the current speed. Off = original behavior unchanged."
+)
+AB_CRUISE_DIST_DESC = tr_noop(
+  "Automatically engages cruise when a lead vehicle is closer than this distance (cm). "
+  "0 = off. Safe engagement conditions still apply. Off = original behavior unchanged."
+)
+
+AB_CRUISE_DIST_TOGGLE_DESC = tr_noop(
+  "Independent on/off switch for distance-based cruise engagement. Off = original behavior unchanged."
+)
+
+
+def _read_ab_flag(key: str) -> bool:
+  return bool(_read_ab_params(log_errors=False).get(key, 0))
+
+
+def _on_ab_flag(key: str, enabled: bool) -> None:
+  _write_ab_param(key, int(bool(enabled)))
+
+
+AB_DIST_MEMO = Path("/data/carrot_state/ab_features_dist_memo.json")
+
+
+def _read_ab_dist() -> int:
+  try:
+    return max(0, min(2000, int(_read_ab_params(log_errors=False).get("巡航开启距离", 0))))
+  except (TypeError, ValueError):
+    return 0
+
+
+def _read_ab_dist_memo() -> int:
+  try:
+    return max(50, min(2000, int(json.loads(AB_DIST_MEMO.read_text(encoding="utf-8")))))
+  except (OSError, ValueError, TypeError):
+    return 100
+
+
+def _write_ab_dist_memo(value: int) -> None:
+  try:
+    AB_DIST_MEMO.parent.mkdir(parents=True, exist_ok=True)
+    AB_DIST_MEMO.write_text(json.dumps(max(0, min(2000, int(value)))), encoding="utf-8")
+  except OSError:
+    pass
+
+
+def _on_ab_dist_toggle(enabled: bool) -> None:
+  _write_ab_param("巡航开启距离", _read_ab_dist_memo() if enabled else 0)
 
 
 def _traffic_stop_settings_path() -> Path:
@@ -150,6 +201,45 @@ class _TrafficStopAdjustControl(OptionControlSP):
     _write_traffic_stop_adjust(value)
 
 
+class _ABDistControl(OptionControlSP):
+  """Reads/writes CruiseOnDist (cm, 0=off) in /data/carrot_state/ab_features.json."""
+
+  def __init__(self):
+    ItemAction.__init__(self, enabled=True)
+    self.min_value = 0
+    self.max_value = 2000
+    self.value_change_step = 50
+    self.value_map = None
+    self.label_width = 350
+    self._minus_enabled = True
+    self._plus_enabled = True
+    self._last_param_sync = 0.0
+    self._ignore_param_sync_until = 0.0
+    self.current_value = int(_read_ab_params(log_errors=False).get("巡航开启距离", 0))
+    self.label_callback = lambda v: f"{v} cm"
+    self._font = gui_app.font(FontWeight.MEDIUM)
+    self.minus_btn_rect = rl.Rectangle(0, 0, 0, 0)
+    self.plus_btn_rect = rl.Rectangle(0, 0, 0, 0)
+    self.label_rect = rl.Rectangle(0, 0, 0, 0)
+
+  def _sync_external_param(self):
+    now = time.monotonic()
+    if now < self._ignore_param_sync_until or now - self._last_param_sync < 0.25:
+      return
+    self._last_param_sync = now
+    self.current_value = int(_read_ab_params(log_errors=False).get("巡航开启距离", 0))
+
+  def set_value(self, value: int):
+    value = max(self.min_value, min(self.max_value, int(value)))
+    if value == self.current_value:
+      return
+    self._ignore_param_sync_until = time.monotonic() + 0.75
+    self.current_value = value
+    if value > 0:
+      _write_ab_dist_memo(value)
+    _write_ab_param("巡航开启距离", value)
+
+
 class CruiseLayout(Widget):
   def __init__(self):
     super().__init__()
@@ -172,6 +262,24 @@ class CruiseLayout(Widget):
                              "例如它测到 50 而实际是 55，填 1.11 就把读数放大 11%，"
                              "这样设定 50 就真的跑 50，不会超速。1.00 = 不校正。"
                              "对所有车型生效；改完需熄火再点火才生效。"),
+      inline=True)
+
+    self.ab_gas_sync_toggle = toggle_item_sp(
+      title=lambda: tr("自动同步巡航速度"),
+      description=lambda: tr(AB_GAS_SYNC_DESC),
+      initial_state=_read_ab_flag("自动同步巡航速度"),
+      callback=lambda state: _on_ab_flag("自动同步巡航速度", state))
+
+    self.ab_cruise_dist_toggle = toggle_item_sp(
+      title=lambda: tr("前车自动开启巡航"),
+      description=lambda: tr(AB_CRUISE_DIST_TOGGLE_DESC),
+      initial_state=_read_ab_dist() > 0,
+      callback=_on_ab_dist_toggle)
+
+    self.ab_cruise_dist = ListItemSP(
+      title=lambda: tr("巡航开启距离"),
+      description=lambda: tr(AB_CRUISE_DIST_DESC),
+      action_item=_ABDistControl(),
       inline=True)
 
     self.icbm_toggle = toggle_item_sp(
@@ -245,6 +353,9 @@ class CruiseLayout(Widget):
       self._toggles_layout._toggles["LongitudinalPersonality"],
       self._toggles_layout._toggles["IsMetric"],
       self.speed_calib_item,
+      self.ab_gas_sync_toggle,
+      self.ab_cruise_dist_toggle,
+      self.ab_cruise_dist,
       self._toggles_layout._toggles["VisionOnlyLead"],
       self._toggles_layout._toggles["VisionOnlyLeadOnCurve"],
       self.curve_vision_sensitivity,
@@ -270,6 +381,8 @@ class CruiseLayout(Widget):
     self._set_current_panel(PanelType.CRUISE)
     self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
     self.traffic_stop_adjust.action_item._ignore_param_sync_until = 0.0
+    self.ab_gas_sync_toggle.action_item.set_state(_read_ab_flag("自动同步巡航速度"))
+    self.ab_cruise_dist_toggle.action_item.set_state(_read_ab_dist() > 0)
     self._scroller.show_event()
     self._toggles_layout._update_toggles()
     self.icbm_toggle.show_description(True)
@@ -289,6 +402,8 @@ class CruiseLayout(Widget):
     if now - self._last_ts_sync >= 1.0:
       self._last_ts_sync = now
       self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
+      self.ab_gas_sync_toggle.action_item.set_state(_read_ab_flag("自动同步巡航速度"))
+    self.ab_cruise_dist_toggle.action_item.set_state(_read_ab_dist() > 0)
 
     if ui_state.CP is not None and ui_state.CP_SP is not None:
       has_icbm = ui_state.has_icbm
