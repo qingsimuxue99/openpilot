@@ -25,7 +25,7 @@ DESCRIPTIONS = {
   "LongitudinalPersonality": tr_noop(
     "Standard is recommended. In aggressive mode, sunnypilot will follow lead cars closer and be more aggressive with the gas and brake. " +
     "In relaxed mode sunnypilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with " +
-    "your steering wheel distance button."
+    "your steering wheel distance button. In more relaxed mode sunnypilot stays even further back and accelerates most gently."
   ),
   "IsLdwEnabled": tr_noop(
     "Receive alerts to steer back into the lane when your vehicle drifts over a detected lane line " +
@@ -137,12 +137,14 @@ class TogglesLayout(Widget):
   def _update_state(self):
     if ui_state.sm.updated["selfdriveState"]:
       personality = PERSONALITY_TO_INT[ui_state.sm["selfdriveState"].personality]
-      if personality != ui_state.personality and ui_state.started:
+      if personality != ui_state.personality:
         self._long_personality_setting.action_item.set_selected_button(personality)
       ui_state.personality = personality
 
   def show_event(self):
     super().show_event()
+    self._long_personality_setting.action_item.set_selected_button(
+      self._params.get("LongitudinalPersonality", return_default=True))
     self._scroller.show_event()
     self._update_toggles()
 
