@@ -38,8 +38,9 @@ CURVE_VISION_SENSITIVITY_DESCRIPTION = tr_noop(
   "Lower values switch earlier. Default 1.50 m/s2; the exit threshold is automatically 0.50 m/s2 lower."
 )
 TRAFFIC_STOP_DESCRIPTION = tr_noop(
-  "用驾驶模型自己的预测轨迹判读前方红灯/停止标志，在车前放一条虚拟停止线平顺刹停" +
-  "（不需要红绿灯识别模型）。激活时屏幕显示「减速停车」。与 8088 参数页同源。"
+  "Use the driving model's predicted trajectory to detect red lights and stop signs ahead, placing a " +
+  "virtual stop line for a smooth stop (no traffic light recognition model needed). Shows 'Slowing to Stop' " +
+  "when active. Shares settings with the 8088 config page."
 )
 
 
