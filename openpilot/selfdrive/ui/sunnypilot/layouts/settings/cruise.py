@@ -9,11 +9,17 @@ import time
 from enum import IntEnum
 from pathlib import Path
 
+import pyray as rl
+from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.sunnypilot.widgets.option_control import OptionControlSP
+from openpilot.system.ui.widgets.list_view import ItemAction
+
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed_limit_settings import SpeedLimitSettingsLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr, tr_noop
-from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp, option_item_sp, simple_button_item_sp, LineSeparatorSP
+from openpilot.system.ui.sunnypilot.widgets.list_view import (ListItemSP, toggle_item_sp, option_item_sp,
+                                                             simple_button_item_sp, LineSeparatorSP)
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 
@@ -42,6 +48,16 @@ TRAFFIC_STOP_DESCRIPTION = tr_noop(
   "virtual stop line for a smooth stop (no traffic light recognition model needed). Shows 'Slowing to Stop' " +
   "when active. Shares settings with the 8088 config page."
 )
+TRAFFIC_STOP_ADJUST_DESCRIPTION = tr_noop(
+  "Fine-tune where the vehicle stops relative to the stop line: positive values stop farther back, "
+  "negative values stop closer. Stacked on the -1.5 m camera-to-bumper offset; adjust in small steps "
+  "from 0. Shares settings with the 8088 config page."
+)
+TRAFFIC_STOP_ADJUST_KEY = "TrafficStopDistanceAdjustM"
+# Internal integer unit is 0.1 m (step 1 => 0.1 m per tap)
+TRAFFIC_STOP_ADJUST_MIN = -50
+TRAFFIC_STOP_ADJUST_MAX = 50
+TRAFFIC_STOP_ADJUST_SCALE = 10
 
 
 def _traffic_stop_settings_path() -> Path:
@@ -69,6 +85,69 @@ def _write_traffic_stop(enabled: bool) -> None:
       json.dump(data, f, ensure_ascii=False, indent=2)
   except OSError:
     pass
+
+
+def _read_traffic_stop_adjust() -> int:
+  try:
+    with open(_traffic_stop_settings_path(), encoding="utf-8") as f:
+      value = int(round(float(json.load(f).get(TRAFFIC_STOP_ADJUST_KEY, 0)) * TRAFFIC_STOP_ADJUST_SCALE))
+    return max(TRAFFIC_STOP_ADJUST_MIN, min(TRAFFIC_STOP_ADJUST_MAX, value))
+  except (OSError, ValueError, TypeError):
+    return 0
+
+
+def _write_traffic_stop_adjust(value: int) -> None:
+  path = _traffic_stop_settings_path()
+  try:
+    with open(path, encoding="utf-8") as f:
+      data = json.load(f)
+  except (OSError, ValueError):
+    data = {}
+  clamped = max(TRAFFIC_STOP_ADJUST_MIN, min(TRAFFIC_STOP_ADJUST_MAX, int(value)))
+  data[TRAFFIC_STOP_ADJUST_KEY] = round(clamped / TRAFFIC_STOP_ADJUST_SCALE, 1)
+  try:
+    with open(path, "w", encoding="utf-8") as f:
+      json.dump(data, f, ensure_ascii=False, indent=2)
+  except OSError:
+    pass
+
+
+class _TrafficStopAdjustControl(OptionControlSP):
+  """Reads/writes TrafficStopDistanceAdjustM in nav_params.json (same source as 8088 page)."""
+
+  def __init__(self):
+    ItemAction.__init__(self, enabled=True)
+    self.min_value = TRAFFIC_STOP_ADJUST_MIN
+    self.max_value = TRAFFIC_STOP_ADJUST_MAX
+    self.value_change_step = 1
+    self.value_map = None
+    self.label_width = 350
+    self._minus_enabled = True
+    self._plus_enabled = True
+    self._last_param_sync = 0.0
+    self._ignore_param_sync_until = 0.0
+    self.current_value = _read_traffic_stop_adjust()
+    self.label_callback = lambda v: (f"{v / TRAFFIC_STOP_ADJUST_SCALE:+.1f} m"
+                                     if v else "0.0 m")
+    self._font = gui_app.font(FontWeight.MEDIUM)
+    self.minus_btn_rect = rl.Rectangle(0, 0, 0, 0)
+    self.plus_btn_rect = rl.Rectangle(0, 0, 0, 0)
+    self.label_rect = rl.Rectangle(0, 0, 0, 0)
+
+  def _sync_external_param(self):
+    now = time.monotonic()
+    if now < self._ignore_param_sync_until or now - self._last_param_sync < 0.25:
+      return
+    self._last_param_sync = now
+    self.current_value = _read_traffic_stop_adjust()
+
+  def set_value(self, value: int):
+    value = max(self.min_value, min(self.max_value, int(value)))
+    if value == self.current_value:
+      return
+    self._ignore_param_sync_until = time.monotonic() + 0.75
+    self.current_value = value
+    _write_traffic_stop_adjust(value)
 
 
 class CruiseLayout(Widget):
@@ -110,6 +189,12 @@ class CruiseLayout(Widget):
       description=lambda: tr(TRAFFIC_STOP_DESCRIPTION),
       initial_state=_read_traffic_stop(),
       callback=self._on_traffic_stop_toggled)
+
+    self.traffic_stop_adjust = ListItemSP(
+      title=lambda: tr("Stop Position Fine-Tune"),
+      description=lambda: tr(TRAFFIC_STOP_ADJUST_DESCRIPTION),
+      action_item=_TrafficStopAdjustControl(),
+      inline=True)
 
     self.scc_m_toggle = toggle_item_sp(
       title=lambda: tr("Smart Cruise Control - Map"),
@@ -165,6 +250,7 @@ class CruiseLayout(Widget):
       self.curve_vision_sensitivity,
       self.scc_v_toggle,
       self.traffic_stop_toggle,
+      self.traffic_stop_adjust,
       self.scc_m_toggle,
       self.sla_settings_button,
       self.accel_boost_toggle,
@@ -183,6 +269,7 @@ class CruiseLayout(Widget):
   def show_event(self):
     self._set_current_panel(PanelType.CRUISE)
     self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
+    self.traffic_stop_adjust.action_item._ignore_param_sync_until = 0.0
     self._scroller.show_event()
     self._toggles_layout._update_toggles()
     self.icbm_toggle.show_description(True)
@@ -207,6 +294,7 @@ class CruiseLayout(Widget):
       has_icbm = ui_state.has_icbm
       has_long = ui_state.has_longitudinal_control
       self.traffic_stop_toggle.action_item.set_enabled(has_long)
+      self.traffic_stop_adjust.action_item.set_enabled(has_long)
 
       if ui_state.CP_SP.intelligentCruiseButtonManagementAvailable and not has_long:
         self.icbm_toggle.action_item.set_enabled(ui_state.is_offroad())

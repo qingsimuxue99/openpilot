@@ -42,7 +42,9 @@ from openpilot.common.realtime import DT_MDL
 V_TARGET_SENTINEL = 1e6
 
 # MPC 障碍物释放阈值（m/s²）。越小越早解除；>= 2.16 保持默认时机。
-RELEASE_BRAKE_MPS2 = 1.6
+# 障碍物交出门槛：降到 1.0 m/s²，让 MPC 更早拿到虚拟停止线、平缓减速，
+# 避免一直不减速到临界点才一次性大脚刹车。
+RELEASE_BRAKE_MPS2 = 1.0
 MPC_OBSTACLE_ONLY_WHEN_MUST_BRAKE = True
 
 # 坡顶防护：前方坡度 = 模型预测路面高度差 / 预测距离（modelV2.position.z）
@@ -226,7 +228,7 @@ class TrafficStopController:
     self._poll_frame = 0
     data = load_settings(self.settings_path)
     self.is_enabled = bool(int(data.get(SETTINGS_ENABLED_KEY, 1)))
-    self.distance_adjust_m = float(np.clip(int(data.get(SETTINGS_DISTANCE_KEY, 0)), -5, 5))
+    self.distance_adjust_m = float(np.clip(float(data.get(SETTINGS_DISTANCE_KEY, 0)), -5, 5))
 
   def status(self) -> dict:
     """给 UI / 调试用的快照。"""

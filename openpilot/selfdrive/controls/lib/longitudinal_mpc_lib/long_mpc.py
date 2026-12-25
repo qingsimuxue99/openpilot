@@ -59,6 +59,9 @@ T_IDXS = np.array(T_IDXS_LST)
 FCW_IDXS = T_IDXS < 5.0
 T_DIFFS = np.diff(T_IDXS, prepend=[0.])
 COMFORT_BRAKE = 2.5
+# 红灯停车虚拟停止线专用舒适减速度：比前车跟车的 2.5 更柔和，
+# 只放大 build_traffic_stop_obstacle 的「还刹得住」下限，提前平缓减速。
+TRAFFIC_STOP_COMFORT_BRAKE = 1.8
 STOP_DISTANCE = 6.0
 MIN_X_LEAD_FACTOR = 0.5
 
@@ -113,7 +116,7 @@ def build_traffic_stop_obstacle(stop_dist_m, v_ego, n=N):
 
       stop_dist = max(stop_dist, v_ego ** 2 / (comfort_brake * 2))
 
-  即「以舒适减速度从当前车速刹停所需要的距离」。注意不能套 process_lead 的
+  即「以红灯停车舒适减速度从当前车速刹停所需要的距离」。注意不能套 process_lead 的
   MIN_X_LEAD_FACTOR —— 那个 0.5 是给**移动**前车用的（相对速度项里已含），
   对静止停止线套上去会少掉一倍多的保守量（60 km/h 下 19.8m vs cp 的 64.3m）。
 
@@ -121,7 +124,7 @@ def build_traffic_stop_obstacle(stop_dist_m, v_ego, n=N):
   整条纵向控制一起失效。
   """
   value = TRAFFIC_STOP_OBSTACLE_DISABLED_M if stop_dist_m is None else float(stop_dist_m)
-  min_x = (v_ego * v_ego) / (2.0 * COMFORT_BRAKE)
+  min_x = (v_ego * v_ego) / (2.0 * TRAFFIC_STOP_COMFORT_BRAKE)
   return np.full(n + 1, max(value, min_x))
 
 def gen_long_model():
