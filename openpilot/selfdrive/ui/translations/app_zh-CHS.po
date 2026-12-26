@@ -3020,21 +3020,9 @@ msgstr "微调停在停止线前多远：填正数停得更靠后，填负数停
 msgid "自动同步巡航速度"
 msgstr "自动同步巡航速度"
 
-msgid "巡航开启距离"
-msgstr "巡航开启距离"
-
 
 msgid "When enabled, pressing the accelerator past the set cruise speed updates the set speed to the current speed. Off = original behavior unchanged."
 msgstr "打开后，踩油门超过定好的巡航速度，就把巡航速度改成当前车速。关掉就保持原样。"
-
-msgid "Automatically engages cruise when a lead vehicle is closer than this distance (cm). 0 = off. Safe engagement conditions still apply. Off = original behavior unchanged."
-msgstr "前车离得比这个距离（厘米）近时，自动开启巡航；填 0 就是关。仍然要满足安全条件。关掉就保持原样。"
-
-msgid "前车自动开启巡航"
-msgstr "前车自动开启巡航"
-
-msgid "Independent on/off switch for distance-based cruise engagement. Off = original behavior unchanged."
-msgstr "距离触发功能的独立开关；关掉后就算设了距离也不会触发，不影响正常行驶。"
 
 msgid "Ensure road ahead is clear"
 msgstr "请确认前方道路畅通"

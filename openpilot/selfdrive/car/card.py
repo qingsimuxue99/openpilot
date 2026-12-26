@@ -81,7 +81,7 @@ class Car:
 
   def __init__(self, CI=None, RI=None) -> None:
     self.can_sock = messaging.sub_sock('can', timeout=20)
-    self.sm = messaging.SubMaster(['pandaStates', 'carControl', 'onroadEvents', 'amapNavi', 'radarState'] +
+    self.sm = messaging.SubMaster(['pandaStates', 'carControl', 'onroadEvents', 'amapNavi'] +
                                   ['carControlSP', 'longitudinalPlanSP'])
     self.pm = messaging.PubMaster(['sendcan', 'carState', 'carParams', 'carOutput', 'radarTracks'] + ['carParamsSP', 'carStateSP'])
 
@@ -204,7 +204,7 @@ class Car:
     self.params.put("CarParamsSPPersistent", cp_sp_bytes)
 
     self.v_cruise_helper = VCruiseHelper(self.CP, self.CP_SP)
-    self.ab_features = ABFeatures()  # 两项独立巡航辅助功能，默认全关
+    self.ab_features = ABFeatures()  # 独立巡航辅助功能，默认关闭
 
     self.is_metric = self.params.get_bool("IsMetric")
     self.initial_cruise_speed = self.params.get("InitialCruiseSpeedKph", return_default=True)
@@ -221,10 +221,6 @@ class Car:
     # Update carState from CAN
     CS, CS_SP = self.CI.update(can_list)
     CS_SP = convert_to_capnp(CS_SP)
-
-    # 前雷达点云需要标定后的车速把绝对速度换算成相对速度；关闭时该赋值无副作用
-    if hasattr(self.RI, 'v_ego'):
-      self.RI.v_ego = CS.vEgo
 
     # Update radar tracks from CAN
     RD: structs.RadarDataT | None = self.RI.update(can_list)
@@ -244,8 +240,6 @@ class Car:
     if can_rcv_valid and REPLAY:
       self.can_log_mono_time = messaging.log_from_bytes(can_strs[0]).logMonoTime
 
-    # 两项独立巡航辅助功能：仅在对应开关开启时才可能置 CS.buttonEnable
-    self.ab_features.pre_update(CS, self.sm, self.sm['carControl'].enabled)
     self.v_cruise_helper.update_speed_limit_assist(self.is_metric, self.sm['longitudinalPlanSP'])
     self.v_cruise_helper.update_v_cruise(CS, self.sm['carControl'].enabled, self.is_metric)
     if self.sm['carControl'].enabled and not self.CC_prev.enabled:
