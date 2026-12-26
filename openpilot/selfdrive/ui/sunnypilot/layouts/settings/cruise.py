@@ -111,6 +111,28 @@ def _on_ab_dist_toggle(enabled: bool) -> None:
   _write_ab_param("巡航开启距离", _read_ab_dist_memo() if enabled else 0)
 
 
+FRONT_RADAR_CLOUD_SWITCH = Path("/data/carrot_state/custin_radar")
+FRONT_RADAR_CLOUD_DESC = tr_noop(
+  "打开后启用前雷达多目标点云，只在摄像头确认同一辆车时辅助跟车与侧前盲区提示。"
+  "关闭后完全不启用，保持原样。"
+)
+
+
+def _read_front_radar_cloud() -> bool:
+  return FRONT_RADAR_CLOUD_SWITCH.exists()
+
+
+def _on_front_radar_cloud_toggled(enabled: bool) -> None:
+  try:
+    FRONT_RADAR_CLOUD_SWITCH.parent.mkdir(parents=True, exist_ok=True)
+    if enabled:
+      FRONT_RADAR_CLOUD_SWITCH.touch()
+    else:
+      FRONT_RADAR_CLOUD_SWITCH.unlink(missing_ok=True)
+  except OSError:
+    pass
+
+
 def _traffic_stop_settings_path() -> Path:
   return Path(__file__).resolve().parents[4] / "carrot" / "amapnavi" / "nav_params.json"
 
@@ -292,6 +314,12 @@ class CruiseLayout(Widget):
       description=lambda: tr("Use vision path predictions to estimate the appropriate speed to drive through turns ahead."),
       param="SmartCruiseControlVision")
 
+    self.front_radar_cloud_toggle = toggle_item_sp(
+      title=lambda: tr("前雷达点云"),
+      description=lambda: tr(FRONT_RADAR_CLOUD_DESC),
+      initial_state=_read_front_radar_cloud(),
+      callback=_on_front_radar_cloud_toggled)
+
     self.traffic_stop_toggle = toggle_item_sp(
       title=lambda: tr("红灯停车加强"),
       description=lambda: tr(TRAFFIC_STOP_DESCRIPTION),
@@ -360,6 +388,7 @@ class CruiseLayout(Widget):
       self._toggles_layout._toggles["VisionOnlyLeadOnCurve"],
       self.curve_vision_sensitivity,
       self.scc_v_toggle,
+      self.front_radar_cloud_toggle,
       self.traffic_stop_toggle,
       self.traffic_stop_adjust,
       self.scc_m_toggle,
@@ -383,6 +412,7 @@ class CruiseLayout(Widget):
     self.traffic_stop_adjust.action_item._ignore_param_sync_until = 0.0
     self.ab_gas_sync_toggle.action_item.set_state(_read_ab_flag("自动同步巡航速度"))
     self.ab_cruise_dist_toggle.action_item.set_state(_read_ab_dist() > 0)
+    self.front_radar_cloud_toggle.action_item.set_state(_read_front_radar_cloud())
     self._scroller.show_event()
     self._toggles_layout._update_toggles()
     self.icbm_toggle.show_description(True)
@@ -403,6 +433,7 @@ class CruiseLayout(Widget):
       self._last_ts_sync = now
       self.traffic_stop_toggle.action_item.set_state(_read_traffic_stop())
       self.ab_gas_sync_toggle.action_item.set_state(_read_ab_flag("自动同步巡航速度"))
+      self.front_radar_cloud_toggle.action_item.set_state(_read_front_radar_cloud())
     self.ab_cruise_dist_toggle.action_item.set_state(_read_ab_dist() > 0)
 
     if ui_state.CP is not None and ui_state.CP_SP is not None:

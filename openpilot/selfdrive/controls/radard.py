@@ -20,6 +20,7 @@ from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 # 侧前目标（leadLeft / leadRight）：上游只填 leadOne/leadTwo，carrot 移植过来的
 # 前侧盲区与 UI 黄圈都依赖这两个字段，这里补上。没有点云时该模块返回 None，不影响原有逻辑。
 from openpilot.selfdrive.controls.lib.side_leads import side_leads
+from openpilot.selfdrive.controls.lib.front_radar_cloud import FrontRadarCloudFusion, is_enabled as front_radar_cloud_enabled
 
 
 # Default lead acceleration decay set to 50% at 1s
@@ -233,6 +234,8 @@ class RadarD:
     self.radar_state_valid = False
 
     self.ready = False
+    # 前雷达点云融合闸门：开关关闭时完全不介入
+    self.cloud_fusion = FrontRadarCloudFusion()
 
   def _refresh_vision_only_lead(self) -> None:
     try:
@@ -349,11 +352,30 @@ class RadarD:
       # 纯视觉模式 / 弯道纯视觉模式下传空 track 字典：get_lead 会自动走 modelV2 的视觉路径；
       # self.tracks 仍保留给下面的 side_leads 使用。弯道判定带滞回，避免频繁切换。
       force_vision = self.vision_only_lead or self.curve_vision_only_active
-      lead_tracks = {} if force_vision else self.tracks
-      self.radar_state.leadOne = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
-                                          self.CP, self.CP_SP, low_speed_override=True)
-      self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, lead_tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
-                                          self.CP, self.CP_SP, low_speed_override=False)
+      cloud_on = front_radar_cloud_enabled()
+      now_s = sm.logMonoTime['modelV2'] * 1e-9
+      if force_vision or not cloud_on:
+        lead_tracks_one = lead_tracks_two = ({} if force_vision else self.tracks)
+      else:
+        try:
+          lead_tracks_one = self.cloud_fusion.select_lead_tracks(self.v_ego, leads_v3[0], self.tracks, now_s)
+          lead_tracks_two = lead_tracks_one
+        except Exception:
+          lead_tracks_one = lead_tracks_two = self.tracks
+      lead_one = get_lead(self.v_ego, self.ready, lead_tracks_one, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
+                          self.CP, self.CP_SP, low_speed_override=True)
+      lead_two = get_lead(self.v_ego, self.ready, lead_tracks_two, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
+                          self.CP, self.CP_SP, low_speed_override=False)
+      if cloud_on and not force_vision:
+        try:
+          # 第五道：点云 lead 错切隔壁车道快车时，连续 0.3 s 改用视觉本车道前车
+          if self.cloud_fusion.check_lane_mismatch(lead_one, leads_v3[0], lead_tracks_one):
+            lead_one = get_RadarState_from_vision(leads_v3[0], self.v_ego, model_v_ego, self.lead_prob_filters[0].x)
+          lead_one = self.cloud_fusion.hold_lead(lead_one, self.lead_prob_filters[0].x, self.v_ego, now_s, leads_v3[0])
+        except Exception:
+          pass
+      self.radar_state.leadOne = lead_one
+      self.radar_state.leadTwo = lead_two
 
     # *** 侧前目标（leadLeft / leadRight）***
     # 上游 radard 只填 leadOne/leadTwo，这两个字段一直是默认值，导致

@@ -222,6 +222,10 @@ class Car:
     CS, CS_SP = self.CI.update(can_list)
     CS_SP = convert_to_capnp(CS_SP)
 
+    # 前雷达点云需要标定后的车速把绝对速度换算成相对速度；关闭时该赋值无副作用
+    if hasattr(self.RI, 'v_ego'):
+      self.RI.v_ego = CS.vEgo
+
     # Update radar tracks from CAN
     RD: structs.RadarDataT | None = self.RI.update(can_list)
 
