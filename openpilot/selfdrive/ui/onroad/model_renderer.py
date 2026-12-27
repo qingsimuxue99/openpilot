@@ -179,6 +179,42 @@ class ModelRenderer(Widget):
     from openpilot.selfdrive.ui.stop_object import draw_stop_object
     draw_stop_object(self, sm, started_frame=ui_state.started_frame)
 
+  def _draw_blendful_indicator(self, sm) -> None:
+    now = time.monotonic()
+    if now - getattr(self, "_blendful_state_ts", 0.0) >= 0.15:
+      self._blendful_state_ts = now
+      trust, curv = 0.0, 0.0
+      try:
+        with open("/data/carrot_state/blendful_state", "r", encoding="utf-8") as f:
+          parts = f.read().strip().split(",")
+          if len(parts) == 2:
+            trust, curv = float(parts[0]), float(parts[1])
+      except (OSError, ValueError):
+        pass
+      self._blendful_state = (trust, curv)
+    trust, curv = getattr(self, "_blendful_state", (0.0, 0.0))
+    if trust <= 0.05 or abs(curv) <= 1e-4:
+      return
+    alpha = int(np.clip(60 + trust * 180, 60, 190))
+    tex = getattr(self, "_blendful_icon", None)
+    if tex is None:
+      tex = gui_app.texture("images/blendful_icon.png", 56, 64)
+      self._blendful_icon = tex
+    rect = self._rect
+    bx = rect.x + 140
+    by = rect.y + rect.height - 230
+    # 与 hud_renderer._draw_carrot_main_background 的仪表大框对齐：
+    # 靠左对齐，距大框左边框 12px；置于大框上沿上方 12px
+    try:
+      with open("/data/params/d/ShowDeviceState", encoding="utf-8") as f:
+        show_dev = int(f.read().strip())
+    except (OSError, ValueError):
+      show_dev = 0
+    box_top = by - (270 if show_dev > 0 else 130)
+    x = bx - 120 + 12
+    y = box_top - 12 - 64
+    rl.draw_texture(tex, int(x), int(y), rl.Color(255, 255, 255, alpha))
+
   def _draw_carrot_overlays(self, sm) -> None:
     timing = self._render_diagnostics
     timing.start()
@@ -186,6 +222,7 @@ class ModelRenderer(Widget):
     timing.call('lanes', self._draw_lane_lines_carrot, sm)
     timing.call('blindspot', self._draw_blind_spot_carrot, sm)
     timing.call('radar', self._draw_radar_info_carrot, sm)
+    timing.call('blendful', self._draw_blendful_indicator, sm)
     # 停车状态计数 + 驾驶数据面板（移植自旧版 0.9.9 / Qt DriveStatsPanel）
     # 驾驶数据面板不在行驶界面绘制：
     # 正相的驾驶数据面板在待机主页 home.py 中，

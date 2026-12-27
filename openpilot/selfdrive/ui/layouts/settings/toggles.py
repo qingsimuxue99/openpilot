@@ -33,6 +33,10 @@ _REPLAY_GUARD_BACKUP_KEYS = ("LiveParametersV2", "LiveTorqueParameters", "LiveDe
 #   ListItem 的描述默认隐藏，点条目才展开，展开时走 HtmlRenderer 支持 <br>。
 #   ⇒ 因此长描述必须**手动用 <br> 分行**，否则会被截断显示不全。
 DESCRIPTIONS = {
+  "Blendful": tr_noop(
+    "在模型自身转向的基础上，向车道中心提供轻微修正；车道线清晰时修正更强。"
+    "遇到障碍物时会让行。"
+  ),
   "OpenpilotEnabledToggle": tr_noop(
     "开启后由萝卜接管自适应巡航与车道保持。<br>"
     "使用该功能时必须全程保持注意力，随时准备接管车辆，系统不会替你观察路况。"
@@ -292,6 +296,12 @@ class TogglesLayout(Widget):
         DESCRIPTIONS["OpenpilotEnabledToggle"],
         "chffr_wheel.png",
         True,
+      ),
+      "Blendful": (
+        lambda: tr("融合车道居中（Alpha）"),
+        DESCRIPTIONS["Blendful"],
+        "chffr_wheel.png",
+        False,
       ),
       "ExperimentalMode": (
         lambda: tr("实验模式"),
