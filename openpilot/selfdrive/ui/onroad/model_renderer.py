@@ -33,6 +33,13 @@ MIN_DRAW_DISTANCE = 10.0
 MAX_DRAW_DISTANCE = 100.0
 CARROT_PARAM_REFRESH_INTERVAL = 1.0
 
+SP_STOCK_PATH_GRADIENT = Gradient(
+  start=(0.0, 1.0),
+  end=(0.0, 0.0),
+  colors=[rl.Color(13, 248, 122, 102), rl.Color(114, 255, 92, 89), rl.Color(114, 255, 92, 0)],
+  stops=[0.0, 0.5, 1.0],
+)
+
 LaneChangeState = log.LaneChangeState
 
 THROTTLE_COLORS = [
@@ -89,6 +96,8 @@ class ModelRenderer(Widget):
     self._longitudinal_control = False
     self._experimental_mode = False
     self._blend_filter = FirstOrderFilter(1.0, 0.25, 1 / gui_app.target_fps)
+    self._sp_width_filter = FirstOrderFilter(0.9, 0.1, 1 / gui_app.target_fps)
+    self._sp_grad_accel = np.zeros(20, dtype=np.float32)
     self._prev_allow_throttle = True
     self._lane_line_probs = np.zeros(4, dtype=np.float32)
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
@@ -649,7 +658,7 @@ class ModelRenderer(Widget):
     self._carrot_show_path_color_lane = ui_state.params.get_int("ShowPathColorLane")
     self._carrot_show_path_color_cruise_off = ui_state.params.get_int("ShowPathColorCruiseOff")
     self._carrot_tire_trajectory = ui_state.params.get_int("CarrotTireTrajectory")
-    self._carrot_rainbow_enabled = 1 if ui_state.params.get_bool("CarrotRainbowEnabled") else 0
+    self._carrot_rainbow_enabled = int(ui_state.params.get_int("CarrotRainbowEnabled") or 1) or 1
     self._carrot_rainbow_speed = int(ui_state.params.get_int("CarrotRainbowSpeed") or 28)
     self._carrot_rainbow_breath = int(ui_state.params.get_int("CarrotRainbowBreath") or 24)
     self._carrot_rainbow_width = self._read_rainbow_cfg("rainbow_width", 100, 50, 200)
@@ -1677,12 +1686,31 @@ class ModelRenderer(Widget):
     if not self._carrot_long_active:
       self._carrot_show_path_color = self._carrot_show_path_color_cruise_off
 
+    wfac = self._carrot_show_path_width
+    if self._carrot_rainbow_enabled == 3:
+      # SP路径：横向激活时路径半宽 0.40 -> 0.9 平滑过渡（仅在模式3生效）
+      sp_half_width = self._sp_width_filter.update(0.9 if self._carrot_long_active else 0.40)
+      wfac *= max(0.25, min(1.0, sp_half_width / 0.9))
+
     if self._carrot_show_path_mode == 0:
-      self._path.projected_points = self._build_path_polygon_update_line_data2_carrot(model_position, self._carrot_show_path_width, 1.22, 1.22, max_idx)
+      self._path.projected_points = self._build_path_polygon_update_line_data2_carrot(model_position, wfac, 1.22, 1.22, max_idx)
+    elif self._carrot_rainbow_enabled == 3:
+      # SP 路径近端从 0.25m 密集采样：原 2.0m 起步在广角 zoom=2.0 下投影落出
+      # clip_region 被裁，最近有效点回到屏幕内，导致屏幕底部缺失一块。
+      distances = [0.25, 0.4, 0.6, 0.9, 1.25, 1.6, 2.0]
+      dist = 2.0
+      while dist < max_distance:
+        dist = dist + dist * 0.15
+        distances.append(dist)
+      distances.append(max_distance)
+      distances = [d for d in distances if d <= max_distance]
+      self._path.projected_points = project_path(
+        sample_path(model_position, distances), wfac, 1.22, 1.22,
+        self._car_space_transform, self._clip_region, False)
     elif self._carrot_show_path_mode < 9 or self._carrot_show_path_mode in (13, 14, 15):
-      self._path.projected_points = self._build_path_polygon_update_line_data_dist_carrot(model_position, self._carrot_show_path_width, 1.22, 1.22, max_distance, False)
+      self._path.projected_points = self._build_path_polygon_update_line_data_dist_carrot(model_position, wfac, 1.22, 1.22, max_distance, False)
     else:
-      self._path.projected_points = self._build_path_polygon_update_line_data_dist3_carrot(sm, model_position, self._carrot_show_path_width, 1.22, 1.22, max_distance, False)
+      self._path.projected_points = self._build_path_polygon_update_line_data_dist3_carrot(sm, model_position, wfac, 1.22, 1.22, max_distance, False)
 
     return self._path.projected_points.size != 0
 
@@ -2177,6 +2205,42 @@ class ModelRenderer(Widget):
       self._draw_mode3_to_8_carrot(self._carrot_path_draw_seq, self._carrot_path_draw_seq2, mode, color_idx, brake_valid)
 
 
+  def _draw_sp_path_carrot(self, sm, color_idx: int, brake_valid: bool):
+    """SP 原版路径动画（不含彩虹）：纵向控制时按加速度变色渐变，否则静态绿渐变。"""
+    pts = self._path.projected_points
+    if pts.size == 0:
+      return
+
+    if not self._longitudinal_control:
+      draw_polygon(self._rect, pts, gradient=SP_STOCK_PATH_GRADIENT)
+      return
+
+    # 固定 20 段屏幕 y 采样：色标不随路径顶点数 / 广角长焦裁剪跳变（消除往前闪动）
+    # 加速度序列也按模型固定长度取样并做 0.3s 平滑，避免逐帧噪声导致色带抖动。
+    accel = self._acceleration_x
+    n = 20
+    if len(accel) == 0:
+      draw_polygon(self._rect, pts, rl.Color(255, 255, 255, 30))
+      return
+    if len(self._sp_grad_accel) != n:
+      self._sp_grad_accel = np.zeros(n, dtype=np.float32)
+    sm_alpha = 1.0 - math.exp(-1.0 / (gui_app.target_fps * 0.3))
+    segment_colors, gradient_stops = [], []
+    for k in range(n):
+      lin_grad_point = 0.75 * k / (n - 1)
+      idx = int(round((len(accel) - 1) * k / (n - 1)))
+      target_a = float(accel[idx])
+      self._sp_grad_accel[k] += sm_alpha * (target_a - self._sp_grad_accel[k])
+      a = float(self._sp_grad_accel[k])
+      path_hue = np.clip(60 + a * 35, 0, 120)
+      saturation = min(abs(a * 1.5), 1)
+      lightness = np.interp(saturation, [0.0, 1.0], [0.95, 0.62])
+      alpha = np.interp(lin_grad_point, [0.75 / 2.0, 0.75], [0.4, 0.0])
+      segment_colors.append(self._hsla_to_color(path_hue / 360.0, saturation, lightness, alpha))
+      gradient_stops.append(lin_grad_point)
+    draw_polygon(self._rect, pts, gradient=Gradient(
+      start=(0.0, 1.0), end=(0.0, 0.0), colors=segment_colors, stops=gradient_stops))
+
   def _draw_path_carrot(self, sm):
     self._refresh_carrot_params(rl.get_time())
     if not self._render_diagnostics.call('path_geometry', self._make_path_data_carrot, sm):
@@ -2211,7 +2275,9 @@ class ModelRenderer(Widget):
 
     show_path_mode = self._carrot_show_path_mode
 
-    if show_path_mode == 0:
+    if self._carrot_rainbow_enabled == 3:
+      self._draw_sp_path_carrot(sm, show_path_color, brake_valid)
+    elif show_path_mode == 0:
       draw_polygon_solid(self._path.projected_points, self._carrot_colors[show_path_color % 10])
       if show_path_color >= 10 or brake_valid:
         self._draw_polygon_outline_carrot(
@@ -2219,7 +2285,7 @@ class ModelRenderer(Widget):
           rl.Color(255, 0, 0, 255) if brake_valid else rl.Color(255, 255, 255, 255),
           2.0,
         )
-    elif self._carrot_rainbow_enabled:
+    elif self._carrot_rainbow_enabled == 2:
       self._draw_rainbow_gradient_carrot(sm, show_path_color, brake_valid)
     elif 13 <= show_path_mode <= 15:
       self._draw_special_modes_carrot(show_path_mode, show_path_color, brake_valid)
@@ -2334,7 +2400,7 @@ class ModelRenderer(Widget):
     twfac = self._carrot_show_path_width
     band_half = 0.075 * twfac  # 총 폭 0.15m (실제 타이어 접지폭 근사)
     # 彩虹模式：两条轨迹带已由「彩虹边缘呼吸灯」替代，保留底部偏差标签
-    for y_shift, col in (() if self._carrot_rainbow_enabled
+    for y_shift, col in (() if self._carrot_rainbow_enabled == 2
                          else ((-0.9 * twfac, color_left), (0.9 * twfac, color_right))):
       ribbon = self._map_line_to_polygon(path, band_half, 1.22, max_idx, max_dist, True, y_shift)
       if ribbon.size == 0:

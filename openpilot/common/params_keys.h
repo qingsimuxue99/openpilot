@@ -202,7 +202,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"TimezoneSource", {PERSISTENT, STRING, ""}},              // 타임존 출처 우선순위 추적 ("app" > "wifi" > "gps")
     {"CarrotTireTrajectory", {PERSISTENT, INT, "0"}},
     // 彩虹路径：开关 / 流动速度(28≈参考速度) / 呼吸周期(0.1s)
-    {"CarrotRainbowEnabled", {PERSISTENT, BOOL, "0"}},
+    {"CarrotRainbowEnabled", {PERSISTENT, INT, "0"}},
     {"CarrotRainbowSpeed", {PERSISTENT, INT, "28"}},
     {"CarrotRainbowBreath", {PERSISTENT, INT, "24"}},
     {"ShowCustomBrightness", {PERSISTENT, INT, "100"}},

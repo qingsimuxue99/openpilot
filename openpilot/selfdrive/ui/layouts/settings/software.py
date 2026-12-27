@@ -69,7 +69,7 @@ class _RainbowStepper(ItemAction):
   def _read_value(self) -> int:
     try:
       if self._source == "mode":
-        value = 2 if ui_state.params.get_bool(self._key) else 1
+        value = int(ui_state.params.get_int(self._key) or 1)
       elif self._source == "file":
         value = _read_rainbow_cfg(self._key, self._default, self._lo, self._hi)
       else:
@@ -82,7 +82,7 @@ class _RainbowStepper(ItemAction):
     value = max(self._lo, min(self._hi, int(value)))
     try:
       if self._source == "mode":
-        ui_state.params.put_bool(self._key, value == 2)
+        ui_state.params.put(self._key, value)
       elif self._source == "file":
         _write_rainbow_cfg(self._key, value)
       else:
@@ -98,7 +98,7 @@ class _RainbowStepper(ItemAction):
 
   def _display(self, value: int) -> str:
     if self._source == "mode":
-      return "1 原版" if value == 1 else "2 彩虹路径"
+      return {1: "1 原版", 2: "2 彩虹路径", 3: "3 SP路径"}.get(value, "1 原版")
     return f"{value * self._scale:.{self._digits}f}{self._unit}"
 
   def _render(self, rect):
@@ -270,9 +270,9 @@ class SoftwareLayout(Widget):
     # ---- 彩虹路径（目标分支下方）------------------------------------
     self._rb_mode_item = ListItem(
       title="彩虹路径",
-      description="点 − / + 切换：1 = 原版路径与轮胎轨迹；2 = 彩虹路径。"
-                  "彩虹模式为赤橙黄绿青蓝紫顺次流转，两侧边缘带柔和呼吸灯。",
-      action_item=_RainbowStepper("mode", "CarrotRainbowEnabled", 1, 1, 2, 1, width=420),
+      description="点 − / + 切换：1 = 原版路径与轮胎轨迹；2 = 彩虹路径（赤橙黄绿青蓝紫顺次流转，两侧边缘带柔和呼吸灯）；"
+                  "3 = SP路径（按加减速变色渐变：加速绿、减速红、随距离淡出；横向激活时路径宽度平滑过渡，无彩虹）。",
+      action_item=_RainbowStepper("mode", "CarrotRainbowEnabled", 1, 1, 3, 1, width=420),
     )
     self._rb_speed_item = ListItem(
       title="彩虹流动速度",
