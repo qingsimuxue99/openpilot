@@ -30,7 +30,7 @@ CRUISE_DISABLED_CHAR = '–'
 CRUISE_SPEED_ANIMATION_START = 120
 CRUISE_SPEED_ANIMATION_MAX = 100
 CRUISE_SPEED_ANIMATION_STEP = 12
-CRUISE_SPEED_ANIMATION_START_SIZE = 80  # 仅仪表框内轻缩放，不再用 300 号字盖出框外
+CRUISE_SPEED_ANIMATION_START_SIZE = 300
 HUD_PARAM_REFRESH_INTERVAL = 1.0
 # eGPU 铭牌第三行的阴影。主字与柔光颜色按温度/功率分档，见 egpu_display.py
 EGPU_STAT_SHADOW = rl.Color(0, 0, 0, 150)
@@ -957,14 +957,14 @@ class HudRenderer(Widget):
     if curve_slot is not None:
       curve_text, curve_label, curve_color = curve_slot
       draw_text_ui_style(
-        curve_text, bx + 345, by - 50 + 5, 44, curve_color,
+        curve_text, bx + 250, by - 50 + 5, 44, curve_color,
         font=self._font_display,
         border_width=1.0,
         shadow_offset=5.0,
         align="center_bottom",
       )
       draw_text_ui_style(
-        curve_label, bx + 345, by - 96, 26, curve_color,
+        curve_label, bx + 250, by - 96, 26, curve_color,
         font=self._font_display,
         border_width=1.0,
         shadow_offset=5.0,
@@ -1001,11 +1001,10 @@ class HudRenderer(Widget):
     animation_time = self._cruise_speed_animation_time
     interpolation_time = min(animation_time, CRUISE_SPEED_ANIMATION_MAX)
 
-    # 巡航设定速度变化只在仪表框内缩放淡入，起点不再放屏幕中央（避免数字飞出仪表框）
+    start_x = rect.x + rect.width / 2.0
+    start_y = rect.y + rect.height - 400.0
     target_x = rect.x + 140.0 + 170.0
     target_y = rect.y + rect.height - 230.0 + 15.0
-    start_x = target_x
-    start_y = target_y
     target_size = 60
 
     x = int((start_x * interpolation_time + target_x * (CRUISE_SPEED_ANIMATION_MAX - interpolation_time)) /
