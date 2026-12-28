@@ -35,6 +35,8 @@ CARROT_PARAM_REFRESH_INTERVAL = 1.0
 # B 分支 SP 融合居中（Blendful）的青蓝色窄车道带参数
 BLENDFUL_COLOR = (0, 200, 255)
 BLENDFUL_ALPHA_MAX = 150  # 降低青蓝带亮度，原 255
+BLENDFUL_INTENSITY_FULL = 0.35  # 介入强度满量程：融合居中带来的横向加速度 m/s²
+BLENDFUL_ALPHA_BASE = 0.35  # 无介入时的基础亮度占比，介入越强越亮，上限仍为 150
 BLENDFUL_HALF_WIDTH = 0.15  # m
 BLENDFUL_LANE_WIDTH_CLIP = (2.8, 4.5)  # m
 
@@ -104,6 +106,7 @@ class ModelRenderer(Widget):
     self._sp_width_filter = FirstOrderFilter(0.9, 0.1, 1 / gui_app.target_fps)
     self._sp_grad_accel = np.zeros(20, dtype=np.float32)
     self._blendful_alpha = FirstOrderFilter(0.0, 0.3, 1 / gui_app.target_fps)
+    self._blendful_intensity = FirstOrderFilter(0.0, 0.5, 1 / gui_app.target_fps)
     self._blendful_state = None
     self._blendful_state_ts = 0.0
     self._prev_allow_throttle = True
@@ -219,7 +222,10 @@ class ModelRenderer(Widget):
 
     纯色带，无渐变色标与加速度索引，且最大距离固定，不会在广角下底部缺失或在长焦下往前闪动。
     """
-    trust, _curv, l_prob, r_prob, lane_width = self._read_blendful_state()
+    trust, curv, l_prob, r_prob, lane_width = self._read_blendful_state()
+    v_ego = max(float(sm['carState'].vEgo), 0.0) if sm.valid['carState'] else 0.0
+    raw_intensity = float(np.clip(abs(curv) * v_ego ** 2 / BLENDFUL_INTENSITY_FULL, 0.0, 1.0))
+    intensity = self._blendful_intensity.update(raw_intensity)
     alpha = self._blendful_alpha.update(float(trust > 0.0 and l_prob + r_prob > 0.0))
     if (alpha < 0.01 or trust <= 0.05 or l_prob + r_prob <= 0.0 or
         not sm.valid['selfdriveState'] or not sm['selfdriveState'].enabled):
@@ -244,7 +250,8 @@ class ModelRenderer(Widget):
     max_idx = self._get_path_length_idx(center[:, 0], max_distance)
     points = self._map_line_to_polygon(center, BLENDFUL_HALF_WIDTH, 0.0, max_idx, max_distance)
     if points.size:
-      a = int(np.clip(trust, 0.2, 1.0) * BLENDFUL_ALPHA_MAX * alpha)
+      a = int(np.clip(trust, 0.2, 1.0) * BLENDFUL_ALPHA_MAX * alpha *
+              (BLENDFUL_ALPHA_BASE + (1.0 - BLENDFUL_ALPHA_BASE) * intensity))
       draw_polygon(self._rect, points, rl.Color(*BLENDFUL_COLOR, a))
 
   def _draw_blendful_indicator(self, sm) -> None:
