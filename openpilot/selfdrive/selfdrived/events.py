@@ -834,7 +834,8 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventName.steerTempUnavailable: {
-    ET.SOFT_DISABLE: soft_disable_alert("Steering Assist Temporarily Unavailable"),
+    # 转弯时 MDPS12 偶发瞬时 CF_Mdps_ToiUnavail/ToiFlt，屏蔽行驶中「请立即接管」弹窗与软禁用；
+    # 仅保留启用前拦截，永久故障 steerUnavailable 不受影响
     ET.NO_ENTRY: NoEntryAlert("Steering Temporarily Unavailable"),
   },
 
