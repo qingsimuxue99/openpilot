@@ -619,7 +619,13 @@ def main(demo=False):
       if run_count % 5 == 0:
         try:
           with open("/data/carrot_state/blendful_state", "w", encoding="utf-8") as f:
-            f.write(f"{blendful.trust if blendful_enabled else 0.0:.3f},{blendful.curvature if blendful_enabled else 0.0:.6f}\n")
+            f.write(
+              f"{blendful.trust if blendful_enabled else 0.0:.3f},"
+              f"{blendful.curvature if blendful_enabled else 0.0:.6f},"
+              f"{blendful.l_prob if blendful_enabled else 0.0:.3f},"
+              f"{blendful.r_prob if blendful_enabled else 0.0:.3f},"
+              f"{blendful.lane_width.x if blendful_enabled else 0.0:.3f}\n"
+            )
         except OSError:
           pass
       fill_model_msg(modelv2_send, model_output, action,

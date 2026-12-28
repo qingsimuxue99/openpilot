@@ -39,6 +39,7 @@ ROLL_STD_MAX = np.radians(1.5)
 LATERAL_ACC_SENSOR_THRESHOLD = 4.0
 OFFSET_MAX = 10.0
 OFFSET_LOWERED_MAX = 8.0
+MAX_DRIVE_OFFSET_DRIFT = 0.3  # deg，单次行车相对开机初值的零点角漂移上限
 MIN_ACTIVE_SPEED = 1.0
 LOW_ACTIVE_SPEED = 10.0
 
@@ -94,6 +95,7 @@ class VehicleParamsLearner:
 
     self.angle_offset, self.roll, self.active = np.degrees(self.x_initial[States.ANGLE_OFFSET].item()), 0.0, False
     self.avg_angle_offset = self.angle_offset
+    self.initial_angle_offset = self.angle_offset
 
   def handle_log(self, t: float, which: str, msg: capnp._DynamicStructReader):
     if which == 'livePose':
@@ -175,6 +177,10 @@ class VehicleParamsLearner:
                                 self.avg_angle_offset - MAX_ANGLE_OFFSET_DELTA, self.avg_angle_offset + MAX_ANGLE_OFFSET_DELTA)
     self.angle_offset = np.clip(np.degrees(x[States.ANGLE_OFFSET].item() + x[States.ANGLE_OFFSET_FAST].item()),
                         self.angle_offset - MAX_ANGLE_OFFSET_DELTA, self.angle_offset + MAX_ANGLE_OFFSET_DELTA)
+    self.avg_angle_offset = float(np.clip(self.avg_angle_offset,
+      self.initial_angle_offset - MAX_DRIVE_OFFSET_DRIFT, self.initial_angle_offset + MAX_DRIVE_OFFSET_DRIFT))
+    self.angle_offset = float(np.clip(self.angle_offset,
+      self.initial_angle_offset - MAX_DRIVE_OFFSET_DRIFT, self.initial_angle_offset + MAX_DRIVE_OFFSET_DRIFT))
     self.roll = np.clip(float(x[States.ROAD_ROLL].item()), self.roll - ROLL_MAX_DELTA, self.roll + ROLL_MAX_DELTA)
     roll_std = float(P[States.ROAD_ROLL].item())
     if self.active and self.observed_speed > LOW_ACTIVE_SPEED:

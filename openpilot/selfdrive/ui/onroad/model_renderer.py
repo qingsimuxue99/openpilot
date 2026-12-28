@@ -32,6 +32,11 @@ CLIP_MARGIN = 500
 MIN_DRAW_DISTANCE = 10.0
 MAX_DRAW_DISTANCE = 100.0
 CARROT_PARAM_REFRESH_INTERVAL = 1.0
+# B 分支 SP 融合居中（Blendful）的青蓝色窄车道带参数
+BLENDFUL_COLOR = (0, 200, 255)
+BLENDFUL_ALPHA_MAX = 150  # 降低青蓝带亮度，原 255
+BLENDFUL_HALF_WIDTH = 0.15  # m
+BLENDFUL_LANE_WIDTH_CLIP = (2.8, 4.5)  # m
 
 SP_STOCK_PATH_GRADIENT = Gradient(
   start=(0.0, 1.0),
@@ -98,6 +103,9 @@ class ModelRenderer(Widget):
     self._blend_filter = FirstOrderFilter(1.0, 0.25, 1 / gui_app.target_fps)
     self._sp_width_filter = FirstOrderFilter(0.9, 0.1, 1 / gui_app.target_fps)
     self._sp_grad_accel = np.zeros(20, dtype=np.float32)
+    self._blendful_alpha = FirstOrderFilter(0.0, 0.3, 1 / gui_app.target_fps)
+    self._blendful_state = None
+    self._blendful_state_ts = 0.0
     self._prev_allow_throttle = True
     self._lane_line_probs = np.zeros(4, dtype=np.float32)
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
@@ -188,20 +196,59 @@ class ModelRenderer(Widget):
     from openpilot.selfdrive.ui.stop_object import draw_stop_object
     draw_stop_object(self, sm, started_frame=ui_state.started_frame)
 
-  def _draw_blendful_indicator(self, sm) -> None:
+  def _read_blendful_state(self) -> tuple[float, float, float, float, float]:
+    """读取模型进程低频写入的融合居中状态：trust, corr, l_prob, r_prob, lane_width。"""
     now = time.monotonic()
     if now - getattr(self, "_blendful_state_ts", 0.0) >= 0.15:
       self._blendful_state_ts = now
-      trust, curv = 0.0, 0.0
+      trust = curv = l_prob = r_prob = lane_width = 0.0
       try:
         with open("/data/carrot_state/blendful_state", "r", encoding="utf-8") as f:
           parts = f.read().strip().split(",")
-          if len(parts) == 2:
-            trust, curv = float(parts[0]), float(parts[1])
+        if len(parts) >= 2:
+          trust, curv = float(parts[0]), float(parts[1])
+        if len(parts) >= 5:
+          l_prob, r_prob, lane_width = float(parts[2]), float(parts[3]), float(parts[4])
       except (OSError, ValueError):
         pass
-      self._blendful_state = (trust, curv)
-    trust, curv = getattr(self, "_blendful_state", (0.0, 0.0))
+      self._blendful_state = (trust, curv, l_prob, r_prob, lane_width)
+    return getattr(self, "_blendful_state", (0.0, 0.0, 0.0, 0.0, 0.0))
+
+  def _draw_blendful_lane_carrot(self, sm) -> None:
+    """移植 B 分支 sunnypilot/onroad/blendful.py：融合居中介入时的青蓝色窄车道带。
+
+    纯色带，无渐变色标与加速度索引，且最大距离固定，不会在广角下底部缺失或在长焦下往前闪动。
+    """
+    trust, _curv, l_prob, r_prob, lane_width = self._read_blendful_state()
+    alpha = self._blendful_alpha.update(float(trust > 0.0 and l_prob + r_prob > 0.0))
+    if (alpha < 0.01 or trust <= 0.05 or l_prob + r_prob <= 0.0 or
+        not sm.valid['selfdriveState'] or not sm['selfdriveState'].enabled):
+      return
+
+    left = self._lane_lines[1].raw_points
+    right = self._lane_lines[2].raw_points
+    stds = list(sm['modelV2'].laneLineStds)
+    if left.shape[0] == 0 or right.shape != left.shape or len(stds) < 3:
+      return
+
+    # 与 B 分支 blendful.py 逐式一致：按左右车道线方差加权求融合居中线
+    half_width = (np.clip(right[:, 1] - left[:, 1], *BLENDFUL_LANE_WIDTH_CLIP) / 2
+                  if l_prob * r_prob > 0.5 else lane_width / 2)
+    l_var = stds[1] ** 2 / max(l_prob, 1e-4)
+    r_var = stds[2] ** 2 / max(r_prob, 1e-4)
+    center = left.copy()
+    center[:, 1] = (r_var * (left[:, 1] + half_width) + l_var * (right[:, 1] - half_width)) / (l_var + r_var)
+
+    # 车道线 X_IDXS 从 0m 起且近端密集（0/0.1875/0.75/1.69m），广角下必然延伸出屏幕底边
+    max_distance = float(np.clip(center[-1, 0], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE))
+    max_idx = self._get_path_length_idx(center[:, 0], max_distance)
+    points = self._map_line_to_polygon(center, BLENDFUL_HALF_WIDTH, 0.0, max_idx, max_distance)
+    if points.size:
+      a = int(np.clip(trust, 0.2, 1.0) * BLENDFUL_ALPHA_MAX * alpha)
+      draw_polygon(self._rect, points, rl.Color(*BLENDFUL_COLOR, a))
+
+  def _draw_blendful_indicator(self, sm) -> None:
+    trust, curv, _l_prob, _r_prob, _lane_width = self._read_blendful_state()
     if trust <= 0.05 or abs(curv) <= 1e-4:
       return
     alpha = int(np.clip(60 + trust * 180, 60, 190))
@@ -229,9 +276,11 @@ class ModelRenderer(Widget):
     timing.start()
     timing.call('path', self._draw_path_carrot, sm)
     timing.call('lanes', self._draw_lane_lines_carrot, sm)
+    timing.call('blendful_lane', self._draw_blendful_lane_carrot, sm)
     timing.call('blindspot', self._draw_blind_spot_carrot, sm)
     timing.call('radar', self._draw_radar_info_carrot, sm)
-    timing.call('blendful', self._draw_blendful_indicator, sm)
+    # 青蓝色窄带已表达融合居中介入，去掉左上角独立图标
+    # timing.call('blendful', self._draw_blendful_indicator, sm)
     # 停车状态计数 + 驾驶数据面板（移植自旧版 0.9.9 / Qt DriveStatsPanel）
     # 驾驶数据面板不在行驶界面绘制：
     # 正相的驾驶数据面板在待机主页 home.py 中，
