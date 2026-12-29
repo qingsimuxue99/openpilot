@@ -120,6 +120,13 @@ FORCED_SCC_REJECT_HOLD_S = 1.0
 LANE_CHANGE_ACTIVE_STATES = frozenset(("preLaneChange", "laneChangeStarting", "laneChangeFinishing"))
 
 
+# 0x238 前雷达点云：10 槽全量用于屏幕目标显示，控制链路只认原车 ESCC(TID=1)。
+# TID200~209 全部不参与 leadOne 选择与切入预判，避免低分点云误减速。
+CUSTIN_RADAR_TID_BASE = 200
+CUSTIN_RADAR_TRACKS = 10
+CUSTIN_CONTROL_ESCC_ONLY = True
+
+
 def _is_corner(point: RadarPointSnapshot) -> bool:
   return point.source.startswith("corner")
 
@@ -1026,10 +1033,19 @@ class DPathRadarController:
         None, None, None, None, (), (), (), (), (), (), None,
       )
 
+    ctrl_radar_points = (
+      [p for p in radar_points
+       if not (CUSTIN_RADAR_TID_BASE <= p.trackId < CUSTIN_RADAR_TID_BASE + CUSTIN_RADAR_TRACKS)]
+      if CUSTIN_CONTROL_ESCC_ONLY else radar_points
+    )
     points = self._points_at_model_time(
-      radar_points,
+      ctrl_radar_points,
       v_ego,
       radar_to_model_time_s,
+    )
+    display_snapshots = (
+      self._points_at_model_time(radar_points, v_ego, radar_to_model_time_s)
+      if CUSTIN_CONTROL_ESCC_ONLY else points
     )
     self.lead_dynamics.update(points, time_s - radar_to_model_time_s)
     front_kinematic_matches = self.front_kinematic_associator.update(points)
@@ -1173,8 +1189,16 @@ class DPathRadarController:
       (estimate.point.source, estimate.point.track_id)
       for estimate in estimates
     }
+    if CUSTIN_CONTROL_ESCC_ONLY:
+      display_front = tuple(
+        p for p in display_snapshots
+        if p.source == "frontRadar" or _is_corner(p)
+      )
+      display_scoped = _scoped_motion_points(display_front, path)
+    else:
+      display_scoped = scoped_motion_points
     leads_left, leads_center, leads_right = self._display_leads(
-      scoped_motion_points,
+      display_scoped,
       estimate_identities,
     )
 

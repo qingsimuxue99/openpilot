@@ -33,7 +33,7 @@ def replay_guard_active() -> bool:
 
 
 MIN_SPEED_FILTER = 15 * CV.MPH_TO_MS
-MAX_VEL_ANGLE_STD = np.radians(0.12)  # 收紧观测置信门槛（上游 0.25°）
+MAX_VEL_ANGLE_STD = np.radians(0.25)
 MAX_YAW_RATE_FILTER = np.radians(2)  # per second
 
 MAX_HEIGHT_STD = np.exp(-3.5)
@@ -44,9 +44,6 @@ BLOCK_SIZE = 100
 INPUTS_NEEDED = 5   # Minimum blocks needed for valid calibration
 INPUTS_WANTED = 50   # We want a little bit more than we need for stability
 MAX_ALLOWED_YAW_SPREAD = np.radians(2)
-# 防偏航自激：不锁标定绝对值，只限制单次行车变化量与单步学习增益
-MAX_YAW_DRIFT_PER_DRIVE = np.radians(0.05)  # 单次行车相对开机值上限，跨趟仍可学到真实安装偏差
-MAX_YAW_OBS_STEP = np.radians(0.05)         # 单个 100 帧观测块最多贡献的偏航增量
 MAX_ALLOWED_PITCH_SPREAD = np.radians(4)
 RPY_INIT = np.array([0.0,0.0,0.0])
 WIDE_FROM_DEVICE_EULER_INIT = np.array([0.0, 0.0, 0.0])
@@ -100,7 +97,6 @@ class Calibrator:
       except Exception:
         cloudlog.exception("Error reading cached CalibrationParams")
 
-    self.drive_start_yaw = float(rpy_init[2]) if np.isfinite(rpy_init).all() else 0.0
     self.reset(rpy_init, valid_blocks, wide_from_device_euler, height)
     self.update_status()
 
@@ -157,7 +153,6 @@ class Calibrator:
       self.height = np.mean(self.heights[valid_idxs], axis=0)
       rpys = self.rpys[valid_idxs]
       self.rpy = np.mean(rpys, axis=0)
-      self.rpy[2] = float(np.clip(self.rpy[2], self.drive_start_yaw - MAX_YAW_DRIFT_PER_DRIVE, self.drive_start_yaw + MAX_YAW_DRIFT_PER_DRIVE))
       max_rpy_calib = np.array(np.max(rpys, axis=0))
       min_rpy_calib = np.array(np.min(rpys, axis=0))
       self.calib_spread = np.abs(max_rpy_calib - min_rpy_calib)
@@ -219,10 +214,8 @@ class Calibrator:
     observed_rpy = np.array([0,
                              -np.arctan2(trans[2], trans[0]),
                              np.arctan2(trans[1], trans[0])])
-    observed_rpy[2] = float(np.clip(observed_rpy[2], -MAX_YAW_OBS_STEP, MAX_YAW_OBS_STEP))
     new_rpy = euler_from_rot(rot_from_euler(self.get_smooth_rpy()).dot(rot_from_euler(observed_rpy)))
     new_rpy = sanity_clip(new_rpy)
-    new_rpy[2] = float(np.clip(new_rpy[2], self.drive_start_yaw - MAX_YAW_DRIFT_PER_DRIVE, self.drive_start_yaw + MAX_YAW_DRIFT_PER_DRIVE))
 
     if len(wide_from_device_euler) == 3:
       new_wide_from_device_euler = np.array(wide_from_device_euler)

@@ -32,14 +32,10 @@ CUSTIN_MIN_SCORE = 30                # 通用分数门限（原提交实车标�
 CUSTIN_MIN_SCORE_IN_LANE = 20        # 本车道内适当放宽
 CUSTIN_LANE_HALF_WIDTH = 1.5         # 本车道判定半宽
 CUSTIN_MAX_ABS_Y = 5.5               # 本车道 + 两侧各一车道
-CUSTIN_SWITCH_FILE = "/data/carrot_state/custin_radar"
 CUSTIN_MAX_V_ABS_STEP = 3.0             # 同槽位单帧绝对速度跳变上限(m/s)，防槽位切换伪点
-# [显示/控制分离] 0x238 低分点照常进入 RadarData.points 供 UI 显示散点，
-# 但低于控制门限的点用 aRel 打禁入标记，primary 快照层跳过，不参与 leadOne 选择。
-# 实测 12-29 误减速段 leadOne 点云 SCORE 仅 25~38，且 ESCC 无前车、视觉 modelProb=0。
-CUSTIN_CONTROL_MIN_SCORE = 40            # 本车道进入控制链路的最低分数
-CUSTIN_CONTROL_MIN_SCORE_ADJ = 45        # 邻道(|y|>=1.5m)进入控制链路的最低分数
-CUSTIN_CTRL_EXCLUDED_A_REL = -999.0      # 控制禁入标记（UI 不使用 aRel）
+# 0x238 全 10 槽默认解析并发布，仅用于屏幕目标显示；
+# 控制链路只认原车 ESCC(TID=1)，由 controller.py 的 CUSTIN_CONTROL_ESCC_ONLY 保证。
+CUSTIN_PRIMARY_MIN_RANGE = 0.5            # 主目标允许近距离停等（非主目标 2.0m）
 RADAR_MSG_COUNT = 64
 RADAR_REQUIRED_MSG_COUNT = 32
 RADAR_MSG_COUNT4 = 8
@@ -338,11 +334,11 @@ class RadarInterface(RadarInterfaceBase):
       CP, self.radar_tracks, self.enhanced_scc, self.radar_start_addr,
       self.radar_msg_count, self.radar_required_msg_count, self.radar_group4,
     )
-    # 多目标点云：parser 常建（成本低），每帧按开关文件决定是否叠加。
-    # 关闭时不 update parser ⇒ 零解析开销；开关即时生效，回滚只需 rm 文件。
-    self.custin_radar = False
+    # 多目标点云：默认常开，全 10 槽仅用于屏幕显示，不参与控制。
+    self.custin_radar = True
     self.updated_custin = set()
     self.custin_v_abs_prev = {}          # 同 TID 上一帧绝对速度基线
+    self.all_points = []                 # 全部 10 槽，仅用于观察邻道，不进控制链路
     self.rcp_custin = get_custin_radar_can_parser()
     self.rcp_corner_objects = get_corner_object_can_parser(CP, self.corner_object_tracks)
     self.rcp_corner_objects_180 = get_corner_object_180_can_parser(CP, self.corner_object_180_tracks)
@@ -461,11 +457,8 @@ class RadarInterface(RadarInterfaceBase):
       vls_t = self.rcp_tracks.update(can_strings)
       self.updated_tracks.update(vls_t)
       track_ready = self.trigger_msg_tracks in self.updated_tracks
-    # 开关文件即时生效：存在才解析 0x238，否则完全跳过
-    self.custin_radar = os.path.exists(CUSTIN_SWITCH_FILE)
-    if self.custin_radar:
-      vls_custin = self.rcp_custin.update(can_strings)
-      self.updated_custin.update(vls_custin)
+    vls_custin = self.rcp_custin.update(can_strings)
+    self.updated_custin.update(vls_custin)
 
 
     corner_ready = False
@@ -544,15 +537,9 @@ class RadarInterface(RadarInterfaceBase):
     self.updated_corner_objects_180.clear()
     self.updated_corner_objects_430.clear()
 
-    # 叠加 0x238 多目标点云（在 ret 构造前写入 self.pts，随 ret.points 一起发布）
-    if self.custin_radar:
-      self._update_custin_tracks()
-      self.updated_custin.clear()
-    else:
-      # 关闭时清掉上一轮残留的点，避免开关切换后留孤儿
-      for _i in range(CUSTIN_RADAR_TRACKS):
-        self.pts.pop(CUSTIN_RADAR_TID_BASE + _i, None)
-      self.custin_v_abs_prev.clear()
+    # 叠加 0x238 多目标点云（在 ret 构造前写入 self.pts，随 ret.points 一起发布，仅显示）
+    self._update_custin_tracks()
+    self.updated_custin.clear()
 
     ret = structs.RadarData()
     if ((self.rcp_tracks is not None and (self.radar_tracks or self.enhanced_scc) and not self.rcp_tracks.can_valid) or
@@ -606,7 +593,9 @@ class RadarInterface(RadarInterfaceBase):
       # 速度与横向一致性，并由 trackState=0 回归防护兜底。
       in_lane = abs(y_rel) < CUSTIN_LANE_HALF_WIDTH
       score_ok = score >= CUSTIN_MIN_SCORE or (in_lane and score >= CUSTIN_MIN_SCORE_IN_LANE)
-      keep = rng > CUSTIN_MIN_RANGE and score_ok and abs(y_rel) < CUSTIN_MAX_ABS_Y
+      primary = (index == 0)
+      floor = CUSTIN_PRIMARY_MIN_RANGE if primary else CUSTIN_MIN_RANGE
+      keep = rng > floor and score_ok and (primary or abs(y_rel) < CUSTIN_MAX_ABS_Y)
       if not keep:
         self.pts.pop(tid, None)
         self.custin_v_abs_prev.pop(tid, None)
@@ -630,13 +619,12 @@ class RadarInterface(RadarInterfaceBase):
       point.yRel = y_rel
       point.vRel = v_abs - self.v_ego
       point.vLead = v_abs
-      control_min_score = (CUSTIN_CONTROL_MIN_SCORE_ADJ if abs(y_rel) >= CUSTIN_LANE_HALF_WIDTH
-                           else CUSTIN_CONTROL_MIN_SCORE)
-      point.aRel = (CUSTIN_CTRL_EXCLUDED_A_REL if score < control_min_score
-                    else float('nan'))
+      point.aRel = float('nan')
       point.yvRel = 0.0
       self.custin_v_abs_prev[tid] = v_abs
       self.pts[tid] = point
+
+    self.all_points = list(self.pts.values())
 
   def _update(self, updated_messages):
     if self.enhanced_scc:
