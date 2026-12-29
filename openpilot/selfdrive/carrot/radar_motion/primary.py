@@ -647,6 +647,9 @@ def snapshot_radar_points(
   for point in points:
     if not bool(getattr(point, "measured", False)):
       continue
+    # 0x238 低置信度控制禁入标记（radar_interface 写入 aRel=-999）；显示层不受影响
+    if _finite(getattr(point, "a_rel", getattr(point, "aRel", 0.0))) < -100.0:
+      continue
     v_rel = _value(point, "v_rel", "vRel")
     yv_rel = _value(point, "yv_rel", "yvRel")
     snapshots.append(RadarPointSnapshot(
@@ -683,6 +686,9 @@ def snapshot_live_radar_points(
   snapshots = []
   for point in points:
     if not bool(point.measured):
+      continue
+    # 0x238 低置信度控制禁入标记（radar_interface 写入 aRel=-999）；显示层不受影响
+    if _finite(point.aRel) < -100.0:
       continue
     track_id = int(point.trackId)
     v_rel = _finite(point.vRel)

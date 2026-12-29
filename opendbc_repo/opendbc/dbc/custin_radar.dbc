@@ -1,0 +1,120 @@
+VERSION ""
+
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: XXX RADAR
+
+
+BO_ 568 RADAR_TRACK_238: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 571 RADAR_TRACK_23b: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 574 RADAR_TRACK_23e: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 577 RADAR_TRACK_241: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 580 RADAR_TRACK_244: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 583 RADAR_TRACK_247: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 586 RADAR_TRACK_24a: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 589 RADAR_TRACK_24d: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 592 RADAR_TRACK_250: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+BO_ 595 RADAR_TRACK_253: 8 RADAR
+ SG_ FLAG : 7|2@0+ (1,0) [0|3] "" XXX
+ SG_ LONG_DIST : 5|10@0+ (0.1,0) [0|102.3] "m" XXX
+ SG_ LAT_DIST : 21|10@0- (0.0475,0) [-24.32|24.2725] "m" XXX
+ SG_ V_ABS : 38|12@0- (0.02526,2.587) [-49.145|54.294] "m/s" XXX
+ SG_ SCORE : 41|6@0+ (1,0) [0|63] "" XXX
+
+CM_ SG_ 568 V_ABS "12 bits signed from bit 38, not 11 from bit 37. Read as 11 bits a target past 102.3 km/h wrapped to -83.8 km/h, a car ahead reversing at us, and the planner braked at -3.5 on the motorway: 9 times on 2026-10-06. Bit 38 is the sign of every genuinely negative reading and clear on every positive one.";
+
+CM_ BO_ 568 "Hyundai front radar multi-object track list slot 0 (bus 1, ~33 Hz). Verified on HYUNDAI_ELANTRA_2021 rlog 2026-12-02: 10 slots at 0x238 step 3, up to 10 concurrent valid targets.";
+CM_ BO_ 571 "Track slot 1";
+CM_ BO_ 574 "Track slot 2";
+CM_ BO_ 577 "Track slot 3";
+CM_ BO_ 580 "Track slot 4";
+CM_ BO_ 583 "Track slot 5";
+CM_ BO_ 586 "Track slot 6";
+CM_ BO_ 589 "Track slot 7";
+CM_ BO_ 592 "Track slot 8";
+CM_ BO_ 595 "Track slot 9";

@@ -14,6 +14,32 @@ from opendbc.car.hyundai.radar_group3 import Group3Object, Group3TrackIds
 SCC_TID = 0
 ESCC_TID = 1
 RADAR_START_ADDR = 0x500
+# ── 库斯途/伊兰特前雷达多目标点云（0x238 组，bus1）──
+# 实测 HYUNDAI_ELANTRA_2021 rlog 2026-12-02：10 个槽位步长 3、33Hz、
+# 同帧最多 10 个有效目标。ESCC(0x2AB) 只给 1 个主目标，这套补上场景感知。
+CUSTIN_RADAR_START_ADDR = 0x238
+CUSTIN_RADAR_STRIDE = 3
+CUSTIN_RADAR_TRACKS = 10
+CUSTIN_RADAR_ADDRS = tuple(range(CUSTIN_RADAR_START_ADDR,
+                                 CUSTIN_RADAR_START_ADDR + CUSTIN_RADAR_STRIDE * CUSTIN_RADAR_TRACKS,
+                                 CUSTIN_RADAR_STRIDE))
+# 注意：不能带 _generated 后缀，opendbc_repo/.gitignore 会忽略 *_generated.dbc
+CUSTIN_RADAR_DBC = "custin_radar"
+CUSTIN_RADAR_BUS = 1
+CUSTIN_RADAR_TID_BASE = 200          # 与 ESCC_TID(1)、普通路径(t_id=32 起) 隔离
+CUSTIN_MIN_RANGE = 2.0               # 保险杠杂波，空槽读 0
+CUSTIN_MIN_SCORE = 30                # 通用分数门限（原提交实车标定值）
+CUSTIN_MIN_SCORE_IN_LANE = 20        # 本车道内适当放宽
+CUSTIN_LANE_HALF_WIDTH = 1.5         # 本车道判定半宽
+CUSTIN_MAX_ABS_Y = 5.5               # 本车道 + 两侧各一车道
+CUSTIN_SWITCH_FILE = "/data/carrot_state/custin_radar"
+CUSTIN_MAX_V_ABS_STEP = 3.0             # 同槽位单帧绝对速度跳变上限(m/s)，防槽位切换伪点
+# [显示/控制分离] 0x238 低分点照常进入 RadarData.points 供 UI 显示散点，
+# 但低于控制门限的点用 aRel 打禁入标记，primary 快照层跳过，不参与 leadOne 选择。
+# 实测 12-29 误减速段 leadOne 点云 SCORE 仅 25~38，且 ESCC 无前车、视觉 modelProb=0。
+CUSTIN_CONTROL_MIN_SCORE = 40            # 本车道进入控制链路的最低分数
+CUSTIN_CONTROL_MIN_SCORE_ADJ = 45        # 邻道(|y|>=1.5m)进入控制链路的最低分数
+CUSTIN_CTRL_EXCLUDED_A_REL = -999.0      # 控制禁入标记（UI 不使用 aRel）
 RADAR_MSG_COUNT = 64
 RADAR_REQUIRED_MSG_COUNT = 32
 RADAR_MSG_COUNT4 = 8
@@ -244,6 +270,12 @@ def get_corner_object_430_can_parser(CP, enabled):
   messages += [(f"CORNER_RADAR_430_OBJECTS_{addr:x}", 33) for addr in range(CORNER_OBJECT_430_RIGHT_START_ADDR, CORNER_OBJECT_430_RIGHT_START_ADDR + CORNER_OBJECT_430_MSG_COUNT_PER_SIDE)]
   return CANParser(CORNER_OBJECT_430_DBC, messages, CAN.ACAN)
 
+def get_custin_radar_can_parser():
+  """0x238 组多目标 parser（bus1，33Hz，10 个槽位）。"""
+  messages = [(f"RADAR_TRACK_{addr:x}", 20) for addr in CUSTIN_RADAR_ADDRS]
+  return CANParser(CUSTIN_RADAR_DBC, messages, CUSTIN_RADAR_BUS)
+
+
 def get_radar_can_parser_scc(CP):
   CAN = CanBus(CP)
   if CP.flags & HyundaiFlags.CANFD:
@@ -306,6 +338,12 @@ class RadarInterface(RadarInterfaceBase):
       CP, self.radar_tracks, self.enhanced_scc, self.radar_start_addr,
       self.radar_msg_count, self.radar_required_msg_count, self.radar_group4,
     )
+    # 多目标点云：parser 常建（成本低），每帧按开关文件决定是否叠加。
+    # 关闭时不 update parser ⇒ 零解析开销；开关即时生效，回滚只需 rm 文件。
+    self.custin_radar = False
+    self.updated_custin = set()
+    self.custin_v_abs_prev = {}          # 同 TID 上一帧绝对速度基线
+    self.rcp_custin = get_custin_radar_can_parser()
     self.rcp_corner_objects = get_corner_object_can_parser(CP, self.corner_object_tracks)
     self.rcp_corner_objects_180 = get_corner_object_180_can_parser(CP, self.corner_object_180_tracks)
     self.rcp_corner_objects_430 = get_corner_object_430_can_parser(CP, self.corner_object_430_tracks)
@@ -423,6 +461,12 @@ class RadarInterface(RadarInterfaceBase):
       vls_t = self.rcp_tracks.update(can_strings)
       self.updated_tracks.update(vls_t)
       track_ready = self.trigger_msg_tracks in self.updated_tracks
+    # 开关文件即时生效：存在才解析 0x238，否则完全跳过
+    self.custin_radar = os.path.exists(CUSTIN_SWITCH_FILE)
+    if self.custin_radar:
+      vls_custin = self.rcp_custin.update(can_strings)
+      self.updated_custin.update(vls_custin)
+
 
     corner_ready = False
     if self.rcp_corner_objects is not None:
@@ -500,6 +544,16 @@ class RadarInterface(RadarInterfaceBase):
     self.updated_corner_objects_180.clear()
     self.updated_corner_objects_430.clear()
 
+    # 叠加 0x238 多目标点云（在 ret 构造前写入 self.pts，随 ret.points 一起发布）
+    if self.custin_radar:
+      self._update_custin_tracks()
+      self.updated_custin.clear()
+    else:
+      # 关闭时清掉上一轮残留的点，避免开关切换后留孤儿
+      for _i in range(CUSTIN_RADAR_TRACKS):
+        self.pts.pop(CUSTIN_RADAR_TID_BASE + _i, None)
+      self.custin_v_abs_prev.clear()
+
     ret = structs.RadarData()
     if ((self.rcp_tracks is not None and (self.radar_tracks or self.enhanced_scc) and not self.rcp_tracks.can_valid) or
         (self.rcp_scc is not None and not self.corner_objects_available and not self.rcp_scc.can_valid) or
@@ -509,6 +563,80 @@ class RadarInterface(RadarInterfaceBase):
       ret.errors.canError = True
     ret.points = [point for point in self.pts.values() if point.measured]
     return ret
+
+  def _update_custin_tracks(self):
+    """把 0x238 的 10 个多点写入 self.pts，供 DPathRadarController 使用。
+
+    与 ESCC 主目标并存：ESCC_TID=1 保持不动，这里用 200~209。
+    vRel 由 V_ABS 减本车速度得到（不用距离差分——30m 处差分会引入约 1.5m
+    噪声，把静止车误判成正在远离，原提交实测会导致诱导加速）。
+    """
+    for index, addr in enumerate(CUSTIN_RADAR_ADDRS):
+      tid = CUSTIN_RADAR_TID_BASE + index
+      msg = self.rcp_custin.vl.get(addr)
+      if msg is None:
+        self.pts.pop(tid, None)
+        self.custin_v_abs_prev.pop(tid, None)
+        continue
+      rng = float(msg['LONG_DIST'])
+      score = int(msg['SCORE'])
+      # 横向：DBC 的 LAT_DIST 与 openpilot yRel 方向相反，取负
+      y_rel = -float(msg['LAT_DIST'])
+      v_abs = float(msg['V_ABS'])
+      # [防误刹] 负速度伪点过滤：V_ABS 异常解码会出现负值，直接丢弃
+      if v_abs < -0.5 or not math.isfinite(v_abs):
+        self.pts.pop(tid, None)
+        self.custin_v_abs_prev.pop(tid, None)
+        continue
+      # [防误刹] 同槽位绝对速度一致性门控：0x238 槽位会在目标间切换，
+      # 实测逆光段 TID200 相对速度单帧从 +2.3 跳到 -8.8 m/s，造成 4~5m 假近点误减速。
+      # 同一槽位单帧 v_abs 跳变超过 3 m/s 视为槽位切换/解码噪声，拒收该帧并清历史，
+      # 下一帧无条件重建基线；真实目标加速度远低于此门槛，不受影响。
+      prev_v_abs = self.custin_v_abs_prev.get(tid)
+      if prev_v_abs is not None and abs(v_abs - prev_v_abs) > CUSTIN_MAX_V_ABS_STEP:
+        self.pts.pop(tid, None)
+        self.custin_v_abs_prev.pop(tid, None)
+        continue
+      # 对齐 Henry Chen 0680518 原资料：解析层只做基本有效性过滤（距离/分数/横向/
+      # 负速度/同槽位速度跳变），不按邻道或静止状态砍点。原资料的防误刹门控位于
+      # 视觉-雷达匹配层：stopped_nearer(0.30/5m)、dist_sane(7%/2m + same_object
+      # 0.6s headway, v_ego>15km/h)、vel_sane、lane_mismatch。
+      # 设备 primary.py 已有等价门控：STATIONARY_VISION_DISTANCE_FRACTION=0.30、
+      # _stationary_vision_base_cost 6m 下限、VISION_RADAR_MAX_DISTANCE_ERROR_M=15m、
+      # 速度与横向一致性，并由 trackState=0 回归防护兜底。
+      in_lane = abs(y_rel) < CUSTIN_LANE_HALF_WIDTH
+      score_ok = score >= CUSTIN_MIN_SCORE or (in_lane and score >= CUSTIN_MIN_SCORE_IN_LANE)
+      keep = rng > CUSTIN_MIN_RANGE and score_ok and abs(y_rel) < CUSTIN_MAX_ABS_Y
+      if not keep:
+        self.pts.pop(tid, None)
+        self.custin_v_abs_prev.pop(tid, None)
+        continue
+      # ============================================================
+      # ★ 回归防护标注（2026-12-19，禁止删除/禁止给点云补 trackState）★
+      # 下方点云点刻意不赋值 trackState，capnp 默认 = 0。这是防误刹的关键：
+      # 主匹配 primary.py 里所有「静止物升级成主车」的确认门槛都要求
+      # trackState >= 2（STATIONARY_FRONT_POSITION_LOCK_MIN_TRACK_STATE、
+      # radar-only stationary promotion、closing range 等）。
+      # 点云 trackState=0 ⇒ 静止点云杂波拿不到升级资格 ⇒ 不会误当静止前车急刹。
+      # ⚠️ 若给点云补上 trackState（尤其 >=2），静止杂波将被当作静止目标采纳，
+      #    「前面没车却急刹」会显著恶化。除非同步重做防误刹验证，否则禁止补值。
+      # 代价：点云静止目标可能跟不稳（拿不到位置锁定增强）——方向对误刹有利，可接受。
+      # ============================================================
+      point = structs.RadarData.RadarPoint()
+      point.trackId = tid
+      point.radarSource = "frontRadar"
+      point.measured = True
+      point.dRel = rng
+      point.yRel = y_rel
+      point.vRel = v_abs - self.v_ego
+      point.vLead = v_abs
+      control_min_score = (CUSTIN_CONTROL_MIN_SCORE_ADJ if abs(y_rel) >= CUSTIN_LANE_HALF_WIDTH
+                           else CUSTIN_CONTROL_MIN_SCORE)
+      point.aRel = (CUSTIN_CTRL_EXCLUDED_A_REL if score < control_min_score
+                    else float('nan'))
+      point.yvRel = 0.0
+      self.custin_v_abs_prev[tid] = v_abs
+      self.pts[tid] = point
 
   def _update(self, updated_messages):
     if self.enhanced_scc:
