@@ -26,6 +26,14 @@ REPLAY_GUARD_SNAPSHOT_DIR = "/data/carrot_state/replay_guard_snapshot"
 _REPLAY_GUARD_BACKUP_KEYS = ("LiveParametersV2", "LiveTorqueParameters", "LiveDelay",
                              "CalibrationParams", "CarParamsPrevRoute")
 
+# [雷达点云] 前雷达多目标点云总开关，与 radar_interface.py 的 CUSTIN_SWITCH_FILE
+# 共用同一路径——文件存在即开启、删除即关闭，不绑定 Params 参数。
+# radarcan 的 update() 每帧重查该文件，创建/删除即时生效，无需重启 radard。
+# 开启 ⇒ 0x238 十槽全量显示散点，控制侧还要过交叉确认才放行；
+# 关闭 ⇒ 不解析 0x238 并清掉 200~209 残留点，纵向只剩 ESCC 主目标。
+# 开关状态由 src 诊断流的 sw 字段记录，便于事后复盘。
+POINT_CLOUD_PATH = "/data/carrot_state/custin_radar"
+
 # 各参数的说明文案（2026-10-17 全部中文化，按用户要求补全细节）
 #
 # ⚠️ 换行说明：设备 UI 的 `label.py` **没有实现自动换行**（源码里留着
@@ -75,6 +83,17 @@ DESCRIPTIONS = {
   "IsMetric": tr_noop(
     "公制单位：速度以 km/h 显示；<br>"
     "关闭则以 mph 显示。"
+  ),
+  "PointCloud": tr_noop(
+    "前雷达多目标点云（实验功能）。<br>"
+    "开启：解析 0x238 组的 10 个目标（含相邻车道），<br>"
+    "屏幕上全量显示为本车道/邻道散点；<br>"
+    "其中通过雷达端质量分层、且被视觉或原车雷达<br>"
+    "交叉确认的点，才会进入跟车目标与加减速控制，<br>"
+    "避免邻道车、静止杂物、逆光假点引起误刹。<br>"
+    "关闭：完全不解析 0x238，散点消失、点云不参与控制，<br>"
+    "纵向只认原车 ESCC 主目标，正常驾驶不受影响。<br>"
+    "本开关立即生效，无需重启；状态记入诊断日志，便于复盘。"
   ),
   "CameraStreamMode": tr_noop(
     "选择驾驶画面使用的镜头。<br>"
@@ -398,6 +417,14 @@ class TogglesLayout(Widget):
       callback=self._on_replay_guard_toggle,
       icon="warning.png",
     )
+    # [雷达点云] 独立开关：状态以开关文件为准，不绑 Params 参数
+    self._point_cloud_item = toggle_item(
+      lambda: tr("前雷达点云"),
+      DESCRIPTIONS["PointCloud"],
+      os.path.exists(POINT_CLOUD_PATH),
+      callback=self._on_point_cloud_toggle,
+      icon="warning.png",
+    )
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(
         title,
@@ -450,6 +477,11 @@ class TogglesLayout(Widget):
     # 它是总开关，关闭后 card 判定 passive 并把 safetyConfigs 强制成 noOutput，
     # 横向与纵向全部失效、参数持久化且重启不自愈，放在最上方便于随时看到状态。
 
+    # [雷达点云] 新分类置顶：放在总开关之后、「实验模式」之前，
+    # 用 dict 顺序语义插到第二位（总开关必须保持第一位）。
+    self._toggles = {"OpenpilotEnabledToggle": self._toggles.pop("OpenpilotEnabledToggle"),
+                     "PointCloud": self._point_cloud_item, **self._toggles}
+
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
@@ -473,6 +505,8 @@ class TogglesLayout(Widget):
     if "ReplayGuard" in self._toggles:
       self._toggles["ReplayGuard"].action_item.set_state(os.path.exists(REPLAY_GUARD_PATH))
     # [雷达点云] 状态以开关文件为准：外部删掉文件后，开关也会自动同步关闭
+    if "PointCloud" in self._toggles:
+      self._toggles["PointCloud"].action_item.set_state(os.path.exists(POINT_CLOUD_PATH))
 
     e2e_description = tr(
       "萝卜默认以「平稳模式」行驶。实验模式会开启尚未达到平稳模式成熟度的 alpha 级功能，"
@@ -601,6 +635,22 @@ class TogglesLayout(Widget):
         os.remove(REPLAY_GUARD_PATH)
     except Exception:
       cloudlog.exception("replay guard: toggle failed")
+
+  def _on_point_cloud_toggle(self, state: bool):
+    """[雷达点云] 开启=创建开关文件；关闭=删除。
+
+    radar_interface.update() 每帧按 CUSTIN_SWITCH_FILE 决定是否解析 0x238、
+    是否叠加点云点，因此即时生效；关闭那一帧会清掉 200~209 残留点与时序历史。
+    """
+    try:
+      if state:
+        os.makedirs(os.path.dirname(POINT_CLOUD_PATH), exist_ok=True)
+        with open(POINT_CLOUD_PATH, "w") as f:
+          f.write(str(int(time.time())))
+      elif os.path.exists(POINT_CLOUD_PATH):
+        os.remove(POINT_CLOUD_PATH)
+    except Exception:
+      cloudlog.exception("point cloud: toggle failed")
 
   def _toggle_callback(self, state: bool, param: str):
     if param == "ExperimentalMode":

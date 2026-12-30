@@ -16,8 +16,26 @@ from opendbc.car.hyundai.values import HyundaiExtFlags
 from openpilot.selfdrive.carrot.radar import effective_radar_track_mode
 from openpilot.selfdrive.carrot.radar_motion.coordinates import device_yaw_to_radar
 from openpilot.selfdrive.carrot.radar_motion.timing import front_radar_distance_delay_s
+from openpilot.selfdrive.carrot.radar.diag_log import RadarDiagLogger, num
 from openpilot.selfdrive.carrot.radar_motion import (
   DPathRadarController,
+)
+from openpilot.selfdrive.carrot.radar_motion.controller import (
+  CUSTIN_CONTROL_ESCC_ONLY,
+  CUSTIN_CROSS_CHECK_MAX_DPATH_M,
+  CUSTIN_CROSS_CHECK_MAX_DREL_ERR_M,
+  CUSTIN_CROSS_CHECK_MAX_VLEAD_ERR_MPS,
+  CUSTIN_CROSS_CHECK_MAX_YREL_ERR_M,
+  CUSTIN_CROSS_CHECK_LOW_VISION_MAX_DREL_ERR_M,
+  CUSTIN_CROSS_CHECK_LOW_VISION_MAX_VLEAD_ERR_MPS,
+  CUSTIN_RADAR_TID_BASE,
+  CUSTIN_RADAR_TRACKS,
+  _custin_cross_checked_ids,
+  _model_path,
+)
+from openpilot.selfdrive.carrot.radar_motion.primary import (
+  VISION_LEAD_MIN_PROB,
+  vision_lead_from_model,
 )
 
 
@@ -120,6 +138,20 @@ class DPathRadarD:
     )
     self.radar_state = log.RadarState.new_message()
     self.radar_state_valid = False
+    # 控制决策诊断日志：每帧存下重放门控所需的全部输入与最终 lead 决策
+    self.diag = RadarDiagLogger("ctl", constants={
+      "cross_drel_err_m": CUSTIN_CROSS_CHECK_MAX_DREL_ERR_M,
+      "cross_drel_err_low_vision_m": CUSTIN_CROSS_CHECK_LOW_VISION_MAX_DREL_ERR_M,
+      "cross_yrel_err_m": CUSTIN_CROSS_CHECK_MAX_YREL_ERR_M,
+      "cross_vlead_err_mps": CUSTIN_CROSS_CHECK_MAX_VLEAD_ERR_MPS,
+      "cross_vlead_err_low_vision_mps": CUSTIN_CROSS_CHECK_LOW_VISION_MAX_VLEAD_ERR_MPS,
+      "cross_dpath_m": CUSTIN_CROSS_CHECK_MAX_DPATH_M,
+      "vision_lead_min_prob": VISION_LEAD_MIN_PROB,
+      "control_escc_only": CUSTIN_CONTROL_ESCC_ONLY,
+      "enable_radar_tracks": self.controller.enable_radar_tracks,
+      "cloud_tid_base": CUSTIN_RADAR_TID_BASE,
+      "cloud_tracks": CUSTIN_RADAR_TRACKS,
+    })
 
   def update(self, sm: messaging.SubMaster, rr: car.RadarData) -> None:
     self.radar_state_valid = sm.all_checks()
@@ -138,12 +170,13 @@ class DPathRadarD:
       if model_time_s > 0.0
       else 1e-9 * max(sm.logMonoTime.values())
     )
+    yaw_rate_rad_s = _yaw_rate(sm["livePose"])
     output = self.controller.update(
       time_s=time_s,
       v_ego=float(sm["carState"].vEgo),
       radar_points=rr.points,
       model=sm["modelV2"],
-      yaw_rate_rad_s=_yaw_rate(sm["livePose"]),
+      yaw_rate_rad_s=yaw_rate_rad_s,
       radar_to_model_time_s=model_time_s - radar_time_s,
     )
     self.radar_state.leadOne = output.lead_one or empty_lead()
@@ -157,6 +190,69 @@ class DPathRadarD:
     self.radar_state.leadCutInRisk = output.lead_cutin_risk or empty_lead()
     self.radar_state.leadsLeft2 = output.leads_left2
     self.radar_state.leadsRight2 = output.leads_right2
+    self._record_diag(sm, rr, output, model_time_s, radar_time_s, time_s, yaw_rate_rad_s)
+
+  @staticmethod
+  def _lead_brief(lead: dict[str, Any] | None) -> dict[str, Any] | None:
+    if lead is None:
+      return None
+    return {
+      "d": num(lead.get("dRel")),
+      "vr": num(lead.get("vRel")),
+      "vl": num(lead.get("vLead")),
+      "ar": num(lead.get("aRel")),
+      "dp": num(lead.get("dPath")),
+      "al": num(lead.get("aLeadTau")),
+      "prob": num(lead.get("modelProb")),
+      "radar": int(bool(lead.get("radar"))),
+      "tid": int(lead.get("radarTrackId", -1) or -1),
+      "score": num(lead.get("score")),
+    }
+
+  def _record_diag(self, sm, rr, output, model_time_s, radar_time_s, time_s, yaw_rate_rad_s) -> None:
+    """旁路写诊断帧；任何异常都吞掉，不影响 radarState 发布。"""
+    if self.diag is None:
+      return
+    try:
+      model = sm["modelV2"]
+      path = _model_path(model)
+      vision = vision_lead_from_model(model)
+      xchk = sorted(_custin_cross_checked_ids(rr.points, model, path))
+      pts = [
+        [int(p.trackId), num(p.dRel), num(p.yRel), num(p.vRel), num(p.vLead),
+         num(p.aRel), int(p.trackState or 0), str(p.radarSource)]
+        for p in rr.points
+      ]
+      ctrl = (xchk if CUSTIN_CONTROL_ESCC_ONLY else
+              sorted(int(p.trackId) for p in rr.points
+                     if CUSTIN_RADAR_TID_BASE <= int(p.trackId) < CUSTIN_RADAR_TID_BASE + CUSTIN_RADAR_TRACKS))
+      self.diag.write({
+        "t": round(time.time(), 3),
+        "ts": num(time_s, 4),
+        "mt": num(model_time_s, 4),
+        "rt": num(radar_time_s, 4),
+        "dts": num(model_time_s - radar_time_s, 4),
+        "ve": num(sm["carState"].vEgo),
+        "yaw": num(yaw_rate_rad_s, 4),
+        "path": [[num(x), num(y)] for x, y in path],
+        "vis": (None if vision is None else {
+          "p": num(vision.probability),
+          "d": num(vision.d_rel),
+          "y": num(vision.y_rel),
+          "v": num(vision.velocity),
+          "xs": num(vision.x_std),
+          "ys": num(vision.y_std),
+          "vs": num(vision.v_std),
+          "a": num(vision.acceleration),
+        }),
+        "pts": pts,
+        "xchk": xchk,
+        "ctrl": ctrl,
+        "lead1": self._lead_brief(output.lead_one),
+        "lead2": self._lead_brief(output.lead_two),
+      })
+    except Exception:
+      pass
 
   def publish(self, pm: messaging.PubMaster) -> None:
     radar_msg = messaging.new_message("radarState")

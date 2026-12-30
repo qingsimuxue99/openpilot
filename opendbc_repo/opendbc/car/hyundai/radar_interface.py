@@ -1,5 +1,6 @@
 import math
 import os
+import time
 from collections import deque
 
 from opendbc import DBC_PATH
@@ -8,6 +9,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.interfaces import RadarInterfaceBase
 from opendbc.car.hyundai.values import DBC, HyundaiFlags, HyundaiExtFlags, HyundaiFlagsSP
 from openpilot.common.params import Params
+from openpilot.selfdrive.carrot.radar.diag_log import RadarDiagLogger, num
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.radar_group3 import Group3Object, Group3TrackIds
 
@@ -15,8 +17,31 @@ SCC_TID = 0
 ESCC_TID = 1
 RADAR_START_ADDR = 0x500
 # ── 库斯途/伊兰特前雷达多目标点云（0x238 组，bus1）──
-# 实测 HYUNDAI_ELANTRA_2021 rlog 2026-12-02：10 个槽位步长 3、33Hz、
-# 同帧最多 10 个有效目标。ESCC(0x2AB) 只给 1 个主目标，这套补上场景感知。
+# 来源：HYUNDAI_ELANTRA_2021 rlog 2026-12-02 实测。原车 ESCC(0x2AB, TID=1)
+# 只给 1 个主目标，这套 0x238 组补上最多 10 个目标的场景感知。
+#
+# 报文结构：起始地址 0x238，步长 3，10 个 CAN 地址（0x238/0x23B/.../0x253），
+# 用 custin_radar.dbc 解出每槽的 LONG_DIST / LAT_DIST / V_ABS / SCORE。
+# 槽位号不等于车辆 ID：同一槽位会在不同目标间切换，所以解析层要做
+# 帧间速度/距离跳变拒收（CUSTIN_MAX_V_ABS_STEP、CUSTIN_CTRL_MAX_POSITION_STEP_M）。
+# CANParser 按 20Hz 期望登记，帧间位移门槛也按约 20Hz 标定；早期注释里的
+# 33Hz 是同组报文的原始密度，两者都以「帧间正常位移 <1m」为基准，不冲突。
+#
+# TID 分配：200~209 专供点云，与 ESCC_TID=1、普通雷达路径 t_id=32 起隔离，
+# 于是「筛掉点云」和「筛掉邻道点」都能只按 trackId 区间判断，互不误伤。
+#
+# ★ 全链路分工（注释以真实代码为准，勿再写成「仅显示」）：
+#   ① radarcan 本文件：10 槽全量写进 self.pts，随 ret.points 发布为 liveTracks；
+#      每个点额外带一个 aRel 标记（-999 = 控制禁入，nan = 控制候选）。
+#   ② radard 的 controller.py：显示侧走 include_control_excluded=True 全量快照，
+#      控制侧只保留 aRel>=-100 且通过视觉/ESCC 交叉确认的点云点。
+#   ③ 显示侧 → DPathRadarOutput.leads_left/center/right → radarState.leads*
+#      → 屏幕散点（含邻道、低分、静止杂波，一个不砍）；
+#      控制侧 → 主匹配/leadOne/leadTwo/切入预测 → 纵向规划。
+#   ④ 诊断：diag_log.py 的 src 流逐帧记录 10 槽原始信号与解析判定（含开关状态），
+#      ctl 流记录门控输入与最终决策，可用 radar_diag_replay.py 离线回放验证。
+#   ⑤ 总开关 CUSTIN_SWITCH_FILE：关闭时 ①② 整条点云链路都不发生，只剩 ESCC。
+# 一句话：显示是全量，控制是分层放行，两者从 self.pts 分叉、互不污染。
 CUSTIN_RADAR_START_ADDR = 0x238
 CUSTIN_RADAR_STRIDE = 3
 CUSTIN_RADAR_TRACKS = 10
@@ -27,15 +52,64 @@ CUSTIN_RADAR_ADDRS = tuple(range(CUSTIN_RADAR_START_ADDR,
 CUSTIN_RADAR_DBC = "custin_radar"
 CUSTIN_RADAR_BUS = 1
 CUSTIN_RADAR_TID_BASE = 200          # 与 ESCC_TID(1)、普通路径(t_id=32 起) 隔离
+# ── 显示层有效性过滤（只决定「这个槽位要不要出散点」，与能不能控车无关）──
+# 这几项直接决定 self.pts 里有没有这个点，因此也决定屏幕上有没有这个散点。
+# 邻道点、低分点、静止点在这里都不砍，正是「显示全量」的实现方式。
 CUSTIN_MIN_RANGE = 2.0               # 保险杠杂波，空槽读 0
 CUSTIN_MIN_SCORE = 30                # 通用分数门限（原提交实车标定值）
 CUSTIN_MIN_SCORE_IN_LANE = 20        # 本车道内适当放宽
 CUSTIN_LANE_HALF_WIDTH = 1.5         # 本车道判定半宽
 CUSTIN_MAX_ABS_Y = 5.5               # 本车道 + 两侧各一车道
 CUSTIN_MAX_V_ABS_STEP = 3.0             # 同槽位单帧绝对速度跳变上限(m/s)，防槽位切换伪点
-# 0x238 全 10 槽默认解析并发布，仅用于屏幕目标显示；
-# 控制链路只认原车 ESCC(TID=1)，由 controller.py 的 CUSTIN_CONTROL_ESCC_ONLY 保证。
+# ── 第一层：雷达端原始质量（只给控制候选打标，不删点）──
+# 分层可信度门控（2026-12-29）：解析层只判「雷达端原始质量」，最终裁决交给
+# 匹配层的视觉/ESCC 交叉确认（controller.py:_custin_cross_checked_ids）。
+# 通过 ⇒ aRel=nan（控制候选）；不通过 ⇒ aRel=-999（控制禁入），点照常显示。
+# 分数门槛按 2026-12-29 全量日志实车分布标定：主槽本车道真实目标集中在
+# 30~33 分，40 分以上几乎全是静止杂物，原 40/45 让点云形同虚设。
+CUSTIN_CONTROL_MIN_SCORE = 30            # 本车道控制候选最低分数
+CUSTIN_CONTROL_MIN_SCORE_ADJ = 45        # 邻道(|y|>=1.5m)控制候选最低分数
+CUSTIN_CTRL_EXCLUDED_A_REL = -999.0      # 控制禁入标记（UI 不使用 aRel）
+CUSTIN_CTRL_MIN_MOVING_SPEED = 1.0       # 静止点一律不进控制（雷达静态点不直接急刹）
+CUSTIN_CTRL_MIN_STABLE_FRAMES = 3        # 同槽位连续稳定帧数（过滤瞬态点/孤立单点）
+CUSTIN_CTRL_MAX_POSITION_STEP_M = 2.5    # 帧间距离跳变上限（约 20Hz，正常帧间位移<1m）
+# 对齐 0680518a 原资料 CUSTIN_PRIMARY_ONLY：第一层只放行 0x238 主槽(TID200)
+# 且 |yRel|<1.5m 的点，其余 9 槽与邻道点在 aRel 打上 -999，仍全量显示。
+# 注意「主槽」只是槽位号 index==0，不是「本车道最近的车」；真正的目标
+# 确认由 controller.py 的视觉/ESCC 交叉确认完成，本层不做目标级判断。
+CUSTIN_CONTROL_PRIMARY_ONLY = True
 CUSTIN_PRIMARY_MIN_RANGE = 0.5            # 主目标允许近距离停等（非主目标 2.0m）
+# ── 点云总开关（设置→功能→「前雷达点云」直接读写此文件，不绑 Params 参数）──
+# update() 每帧重查：文件存在 ⇒ 解析 0x238 十槽，显示散点与控制候选都生效；
+# 文件删除 ⇒ 跳过解析，并清掉 200~209 残留点与 4 个时序历史字典，
+# 于是屏幕散点消失、控制侧也没有点云，纵向只剩 ESCC 主目标。
+# 创建/删除即时生效，无需重启 radard；回滚只需删掉文件。
+CUSTIN_SWITCH_FILE = "/data/carrot_state/custin_radar"
+
+# 诊断日志用进程内单例：radarcan 输入故障会重建 RadarInterface，
+# 每实例一个 logger 会不停新建分片并把旧日志轮转掉。
+_CUSTIN_DIAG_LOGGER = None
+
+
+def custin_diag_logger():
+  global _CUSTIN_DIAG_LOGGER
+  if _CUSTIN_DIAG_LOGGER is None:
+    _CUSTIN_DIAG_LOGGER = RadarDiagLogger("src", constants={
+      "min_score": CUSTIN_MIN_SCORE,
+      "min_score_in_lane": CUSTIN_MIN_SCORE_IN_LANE,
+      "control_min_score": CUSTIN_CONTROL_MIN_SCORE,
+      "control_min_score_adj": CUSTIN_CONTROL_MIN_SCORE_ADJ,
+      "ctrl_min_moving_speed": CUSTIN_CTRL_MIN_MOVING_SPEED,
+      "ctrl_min_stable_frames": CUSTIN_CTRL_MIN_STABLE_FRAMES,
+      "ctrl_max_position_step_m": CUSTIN_CTRL_MAX_POSITION_STEP_M,
+      "max_v_abs_step": CUSTIN_MAX_V_ABS_STEP,
+      "primary_only": CUSTIN_CONTROL_PRIMARY_ONLY,
+      "lane_half_width": CUSTIN_LANE_HALF_WIDTH,
+      "excluded_a_rel": CUSTIN_CTRL_EXCLUDED_A_REL,
+      "switch_file": CUSTIN_SWITCH_FILE,
+    })
+  return _CUSTIN_DIAG_LOGGER
+
 RADAR_MSG_COUNT = 64
 RADAR_REQUIRED_MSG_COUNT = 32
 RADAR_MSG_COUNT4 = 8
@@ -267,7 +341,12 @@ def get_corner_object_430_can_parser(CP, enabled):
   return CANParser(CORNER_OBJECT_430_DBC, messages, CAN.ACAN)
 
 def get_custin_radar_can_parser():
-  """0x238 组多目标 parser（bus1，33Hz，10 个槽位）。"""
+  """0x238 组多目标 parser：bus1，10 个槽位，CANParser 期望频率 20Hz。
+
+  messages 里的 20 是 CANParser 判 can_valid 用的期望频率，不是报文物理周期；
+  槽位地址由 CUSTIN_RADAR_ADDRS 给出，DBC 为 custin_radar。这里只把报文解成
+  vl 字典，有效性判定与 aRel 打标都在 _update_custin_tracks() 里做。
+  """
   messages = [(f"RADAR_TRACK_{addr:x}", 20) for addr in CUSTIN_RADAR_ADDRS]
   return CANParser(CUSTIN_RADAR_DBC, messages, CUSTIN_RADAR_BUS)
 
@@ -334,11 +413,16 @@ class RadarInterface(RadarInterfaceBase):
       CP, self.radar_tracks, self.enhanced_scc, self.radar_start_addr,
       self.radar_msg_count, self.radar_required_msg_count, self.radar_group4,
     )
-    # 多目标点云：默认常开，全 10 槽仅用于屏幕显示，不参与控制。
-    self.custin_radar = True
+    # 0x238 点云总开关按 CUSTIN_SWITCH_FILE 每帧判定（见 update()）；parser 常建、
+    # 关闭时零解析开销。这里只初始化解析用的历史字典：
+    # 10 槽全量进 self.pts → liveTracks 是显示侧与控制侧共用的输入，
+    # 控制候选靠 aRel 打标，最终能否进控制由 controller.py 的交叉确认裁决。
+    self.custin_radar = os.path.exists(CUSTIN_SWITCH_FILE)
     self.updated_custin = set()
-    self.custin_v_abs_prev = {}          # 同 TID 上一帧绝对速度基线
-    self.all_points = []                 # 全部 10 槽，仅用于观察邻道，不进控制链路
+    self.custin_v_abs_prev = {}          # 同 TID 上一帧绝对速度基线（速度跳变拒收）
+    self.custin_ctrl_streak = {}         # 同 TID 连续稳定帧计数（第一层稳定帧门槛）
+    self.custin_prev_drel = {}           # 同 TID 上一帧纵向距离基线（距离跳变拒收）
+    self.all_points = []                 # self.pts 的全量内存快照（含 ESCC/corner 等所有源），仅观察用
     self.rcp_custin = get_custin_radar_can_parser()
     self.rcp_corner_objects = get_corner_object_can_parser(CP, self.corner_object_tracks)
     self.rcp_corner_objects_180 = get_corner_object_180_can_parser(CP, self.corner_object_180_tracks)
@@ -441,6 +525,8 @@ class RadarInterface(RadarInterfaceBase):
         self.pts[t_id].radarSource = "corner430"
 
     self.frame = 0
+    # 0x238 点云诊断日志（旁路记录，IO 失败自动停用，绝不影响雷达控制链路）
+    self.custin_diag = custin_diag_logger()
 
 
   def update(self, can_strings):
@@ -457,9 +543,12 @@ class RadarInterface(RadarInterfaceBase):
       vls_t = self.rcp_tracks.update(can_strings)
       self.updated_tracks.update(vls_t)
       track_ready = self.trigger_msg_tracks in self.updated_tracks
-    vls_custin = self.rcp_custin.update(can_strings)
-    self.updated_custin.update(vls_custin)
-
+    # 点云总开关每帧重查：文件存在才 update parser，关闭时零解析开销。
+    # 设置页创建/删除文件即时生效，无需重启 radard。
+    self.custin_radar = os.path.exists(CUSTIN_SWITCH_FILE)
+    if self.custin_radar:
+      vls_custin = self.rcp_custin.update(can_strings)
+      self.updated_custin.update(vls_custin)
 
     corner_ready = False
     if self.rcp_corner_objects is not None:
@@ -537,8 +626,12 @@ class RadarInterface(RadarInterfaceBase):
     self.updated_corner_objects_180.clear()
     self.updated_corner_objects_430.clear()
 
-    # 叠加 0x238 多目标点云（在 ret 构造前写入 self.pts，随 ret.points 一起发布，仅显示）
-    self._update_custin_tracks()
+    # 叠加 0x238 多目标点云：在 ret 构造前写入 self.pts，随 ret.points 全量发布为
+    # liveTracks（显示侧与控制侧共用的输入）；aRel=-999 的点只被控制侧排除，显示照常出散点。
+    if self.custin_radar:
+      self._update_custin_tracks()
+    else:
+      self._clear_custin_tracks()
     self.updated_custin.clear()
 
     ret = structs.RadarData()
@@ -551,12 +644,44 @@ class RadarInterface(RadarInterfaceBase):
     ret.points = [point for point in self.pts.values() if point.measured]
     return ret
 
+  def _clear_custin_tracks(self):
+    """点云总开关关闭：清掉 200~209 残留点、4 个时序历史字典与 parser 缓存。
+
+    self.pts 里只剩 ESCC/普通雷达/corner 点，所以显示散点消失、控制侧也不再
+    有点云候选，纵向回到只认 ESCC 主目标；下次开启从干净基线重建稳定帧计数。
+    另写一条 sw=0 的空诊断帧，事后能区分「雷达没看到」和「点云被手动关掉」。
+    """
+    for _i in range(CUSTIN_RADAR_TRACKS):
+      self.pts.pop(CUSTIN_RADAR_TID_BASE + _i, None)
+    self.updated_custin.clear()
+    self.custin_v_abs_prev.clear()
+    self.custin_ctrl_streak.clear()
+    self.custin_prev_drel.clear()
+    self.all_points = list(self.pts.values())
+    diag = getattr(self, "custin_diag", None)
+    if diag is not None:
+      try:
+        diag.write({"t": round(time.time(), 3), "ve": num(self.v_ego), "sw": 0, "slots": []})
+      except Exception:
+        pass
+
   def _update_custin_tracks(self):
-    """把 0x238 的 10 个多点写入 self.pts，供 DPathRadarController 使用。
+    """把 0x238 的 10 个槽位解成 self.pts 里的点，供 liveTracks / DPathRadarController 使用。
 
     与 ESCC 主目标并存：ESCC_TID=1 保持不动，这里用 200~209。
     vRel 由 V_ABS 减本车速度得到（不用距离差分——30m 处差分会引入约 1.5m
     噪声，把静止车误判成正在远离，原提交实测会导致诱导加速）。
+
+    每个槽位按「有效性 → 时序连续性 → 打标」三步处理：
+      有效性/连续性不通过 ⇒ pop 掉该槽并清空该槽的 4 个历史字典，
+      下一帧无条件重建基线；这类拒收连显示散点也不会有，
+      diag_log.py 的 src 流仍会记下该槽的原始信号，便于事后区分
+      「雷达没看到」和「门控砍掉了」。
+      打标：通过的槽位写成 RadarPoint，aRel=-999（控制禁入）或 nan（控制候选），
+      两种都写进 self.pts，所以显示侧始终拿到全量点。
+    点云点刻意不赋 trackState（默认 0），原因见下方回归防护标注。
+    本函数只在 CUSTIN_SWITCH_FILE 存在时被调用；关闭时由 update() 清残留点
+    并写一条 sw=0 的空诊断帧，开启时每条诊断帧带 sw=1。
     """
     for index, addr in enumerate(CUSTIN_RADAR_ADDRS):
       tid = CUSTIN_RADAR_TID_BASE + index
@@ -564,6 +689,8 @@ class RadarInterface(RadarInterfaceBase):
       if msg is None:
         self.pts.pop(tid, None)
         self.custin_v_abs_prev.pop(tid, None)
+        self.custin_ctrl_streak.pop(tid, None)
+        self.custin_prev_drel.pop(tid, None)
         continue
       rng = float(msg['LONG_DIST'])
       score = int(msg['SCORE'])
@@ -574,6 +701,8 @@ class RadarInterface(RadarInterfaceBase):
       if v_abs < -0.5 or not math.isfinite(v_abs):
         self.pts.pop(tid, None)
         self.custin_v_abs_prev.pop(tid, None)
+        self.custin_ctrl_streak.pop(tid, None)
+        self.custin_prev_drel.pop(tid, None)
         continue
       # [防误刹] 同槽位绝对速度一致性门控：0x238 槽位会在目标间切换，
       # 实测逆光段 TID200 相对速度单帧从 +2.3 跳到 -8.8 m/s，造成 4~5m 假近点误减速。
@@ -583,6 +712,8 @@ class RadarInterface(RadarInterfaceBase):
       if prev_v_abs is not None and abs(v_abs - prev_v_abs) > CUSTIN_MAX_V_ABS_STEP:
         self.pts.pop(tid, None)
         self.custin_v_abs_prev.pop(tid, None)
+        self.custin_ctrl_streak.pop(tid, None)
+        self.custin_prev_drel.pop(tid, None)
         continue
       # 对齐 Henry Chen 0680518 原资料：解析层只做基本有效性过滤（距离/分数/横向/
       # 负速度/同槽位速度跳变），不按邻道或静止状态砍点。原资料的防误刹门控位于
@@ -599,7 +730,23 @@ class RadarInterface(RadarInterfaceBase):
       if not keep:
         self.pts.pop(tid, None)
         self.custin_v_abs_prev.pop(tid, None)
+        self.custin_ctrl_streak.pop(tid, None)
+        self.custin_prev_drel.pop(tid, None)
         continue
+      # 时序跟踪 + 逆光假近点防护（属于有效性过滤，会 pop 该槽 ⇒ 显示也没这个点）。
+      # 0x238 约 20Hz，帧间相对位移正常 <1m；
+      # 今日全量日志实证：逆光段主槽会单帧突然变近 3~6m（视觉 prob<0.4，41/47 次），
+      # 造成假近点误减速。超过 2.5m 视为槽位切换/多径反射伪点：拒收该帧并清历史，
+      # 下一帧无条件重建基线，与 CUSTIN_MAX_V_ABS_STEP 的速度跳变防护保持一致。
+      prev_d_rel = self.custin_prev_drel.get(tid)
+      if prev_d_rel is not None and abs(rng - prev_d_rel) > CUSTIN_CTRL_MAX_POSITION_STEP_M:
+        self.pts.pop(tid, None)
+        self.custin_v_abs_prev.pop(tid, None)
+        self.custin_ctrl_streak.pop(tid, None)
+        self.custin_prev_drel.pop(tid, None)
+        continue
+      self.custin_ctrl_streak[tid] = self.custin_ctrl_streak.get(tid, 0) + 1
+      stable = self.custin_ctrl_streak[tid] >= CUSTIN_CTRL_MIN_STABLE_FRAMES
       # ============================================================
       # ★ 回归防护标注（2026-12-19，禁止删除/禁止给点云补 trackState）★
       # 下方点云点刻意不赋值 trackState，capnp 默认 = 0。这是防误刹的关键：
@@ -619,12 +766,54 @@ class RadarInterface(RadarInterfaceBase):
       point.yRel = y_rel
       point.vRel = v_abs - self.v_ego
       point.vLead = v_abs
-      point.aRel = float('nan')
+      control_min_score = (CUSTIN_CONTROL_MIN_SCORE_ADJ if abs(y_rel) >= CUSTIN_LANE_HALF_WIDTH
+                           else CUSTIN_CONTROL_MIN_SCORE)
+      # 第一层：雷达端原始质量，四个条件全过才是「控制候选」(aRel=nan)：
+      #   分数达标（本车道 30 / 邻道 45）、主槽且本车道（CUSTIN_CONTROL_PRIMARY_ONLY）、
+      #   V_ABS>1.0（排除静止点）、同槽连续稳定 >=3 帧。
+      # 只是候选，还要在 controller.py 过第三层视觉/ESCC 交叉确认才真正进控制；
+      # 2026-12-29 早上误刹段 96 帧 SCORE 30~32 但视觉概率仅 0.1~0.38、ESCC 0 帧，
+      # 正是被第三层挡住。不通过写 aRel=-999，点仍留在 self.pts 供显示。
+      control_ok = (score >= control_min_score
+                    and (not CUSTIN_CONTROL_PRIMARY_ONLY or (primary and in_lane))
+                    and v_abs > CUSTIN_CTRL_MIN_MOVING_SPEED
+                    and stable)
+      point.aRel = (CUSTIN_CTRL_EXCLUDED_A_REL if not control_ok
+                    else float('nan'))
       point.yvRel = 0.0
       self.custin_v_abs_prev[tid] = v_abs
+      self.custin_prev_drel[tid] = rng
       self.pts[tid] = point
 
     self.all_points = list(self.pts.values())
+
+    # 诊断：记录 10 个槽位本帧的原始信号与解析结果（含被丢弃/禁入的槽位）。
+    # 纯只读快照，不参与上面的任何判定，也不改 self.pts。
+    diag = getattr(self, "custin_diag", None)
+    if diag is not None:
+      try:
+        slots = []
+        for index, addr in enumerate(CUSTIN_RADAR_ADDRS):
+          tid = CUSTIN_RADAR_TID_BASE + index
+          msg = self.rcp_custin.vl.get(addr)
+          row = {"id": tid}
+          if msg is not None:
+            row.update({
+              "r": num(msg["LONG_DIST"]),
+              "y": num(msg["LAT_DIST"]),
+              "va": num(msg["V_ABS"]),
+              "sc": int(msg["SCORE"]),
+              "st": int(self.custin_ctrl_streak.get(tid, 0)),
+            })
+          pt = self.pts.get(tid)
+          row["keep"] = int(pt is not None)
+          row["ctrl"] = int(pt is not None and not (float(pt.aRel) < -100.0))
+          row["d"] = num(pt.dRel) if pt is not None else None
+          row["ar"] = num(pt.aRel) if pt is not None else None
+          slots.append(row)
+        diag.write({"t": round(time.time(), 3), "ve": num(self.v_ego), "sw": 1, "slots": slots})
+      except Exception:
+        pass
 
   def _update(self, updated_messages):
     if self.enhanced_scc:

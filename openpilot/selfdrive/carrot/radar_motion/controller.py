@@ -120,11 +120,96 @@ FORCED_SCC_REJECT_HOLD_S = 1.0
 LANE_CHANGE_ACTIVE_STATES = frozenset(("preLaneChange", "laneChangeStarting", "laneChangeFinishing"))
 
 
-# 0x238 前雷达点云：10 槽全量用于屏幕目标显示，控制链路只认原车 ESCC(TID=1)。
-# TID200~209 全部不参与 leadOne 选择与切入预判，避免低分点云误减速。
+# ── 0x238 前雷达点云（TID 200~209）在 radard 里的分流规则 ──
+# 输入 radar_points 来自 liveTracks，已带 radar_interface.py 打好的 aRel 标记：
+#   aRel=-999 = 解析层判定的控制禁入点；nan = 控制候选。
+#
+# 显示侧（永不砍点）：_points_at_model_time(..., include_control_excluded=True)
+#   → display_snapshots → display_front → _display_leads
+#   → DPathRadarOutput.leads_left/center/right → radarState.leadsLeft/Center/Right
+#   → 屏幕散点。邻道、低分、静止杂波一个不砍，UI 上看到的点云点由此而来。
+# 控制侧（分层放行）：ctrl_radar_points 只留「非点云」或「aRel>=-100 且 tid ∈
+#   cross_checked」→ points → 主匹配/VisionRadarMatcher、leadOne/leadTwo、
+#   切入/切出预测、lead 动力学 → 纵向规划。
+#   ⚠️ aRel 达标只是拿到入场券，交叉确认才是最终裁决；两者在 update() 里
+#      一次性分叉，显示用的全量快照绝不回流到控制侧。
+#
+# 时间/空间对齐也在这条链上：_points_at_model_time 用 radar_to_model_time_s
+# 把点投影到模型曝光时刻的自车坐标系，project_to_model_path 再把 (dRel,yRel)
+# 投到规划路径上得到 d_path（点离路径中心多远），交叉确认与显示分组都用它。
+#
+# 四层可信度（①②在 radar_interface.py，③④在本文件）：
+#   ① 雷达端原始质量：分数/主槽本车道/运动/稳定帧 → aRel 打标
+#   ② 时序连续性：同槽速度跳变 >3m/s、距离跳变 >2.5m 拒收（显示也没有）
+#   ③ 视觉/ESCC 交叉确认：见下方常量与 _custin_cross_checked_ids
+#   ④ 分歧处理：匹配不上的孤立点保持低置信，仅作显示，绝不触发制动
+#
+# 2026-12-29 全量 65 段 220578 帧回放：显示点云 143397、交叉确认 15702、
+# 点云被选为 leadOne 15332 帧（约 7%，其中 14402 帧与历史主目标同车），
+# 早上误刹段 leadOne_cloud=0、cross_checked=0 ⇒ 能起作用但不制造幽灵急刹。
 CUSTIN_RADAR_TID_BASE = 200
 CUSTIN_RADAR_TRACKS = 10
 CUSTIN_CONTROL_ESCC_ONLY = True
+
+# 第三/四层：视觉/ESCC 交叉确认与分歧处理（_custin_cross_checked_ids）。
+# 参照物只有两个：视觉 lead（modelV2.leadsV3[0] 概率 >=0.40）、
+# 原车 ESCC 主目标（TID=1 且 measured）。点云点必须同时满足：
+#   measured 且 aRel>=-100（已过第一层）、落在规划路径 1.5m 内，
+#   并与任一参照物的距离/横向/速度差都在容差内，才进入控制链路。
+# 匹配不上的孤立点保持低置信，仅作显示，绝不触发制动（幽灵目标防护）。
+CUSTIN_CROSS_CHECK_ESCC_TID = 1                  # 参照物之一：原车 ESCC 主目标
+CUSTIN_CROSS_CHECK_MAX_DREL_ERR_M = VISION_RADAR_MAX_DISTANCE_ERROR_M  # 正常光照 15m
+CUSTIN_CROSS_CHECK_MAX_YREL_ERR_M = 1.5         # 横向容差，两种光照共用
+CUSTIN_CROSS_CHECK_MAX_VLEAD_ERR_MPS = 10.0     # 正常光照速度容差
+# 逆光等视觉失效（视觉概率<0.40）时没有图像交叉校验可用，只信与 ESCC 主目标
+# 几乎同距同速的点：距离 15→5m、速度 10→4m/s，挡住「比主目标近 4~5m 的
+# 假近点」；正常光照仍用宽容差保持点云作用。实测 5 段 17996 帧里 47 次
+# 突近>=3m 中 41 次视觉 prob<0.4，修复后 leadOne 15347→15332（-15 帧）。
+CUSTIN_CROSS_CHECK_LOW_VISION_MAX_DREL_ERR_M = 5.0
+CUSTIN_CROSS_CHECK_LOW_VISION_MAX_VLEAD_ERR_MPS = 4.0
+CUSTIN_CROSS_CHECK_MAX_DPATH_M = 1.5             # 点离规划路径中心的允许偏差
+
+
+def _custin_cross_checked_ids(radar_points: Any, model: Any, path: Any) -> frozenset[int]:
+  """返回被视觉 lead 或 ESCC 主目标佐证的点云 TID 集合（控制侧白名单）。
+
+  参照物按「视觉 lead 概率>=0.40 / TID=1 且 measured」收集 (dRel,yRel,vLead)；
+  没有参照物或规划路径点不足 2 个 ⇒ 返回空集（点云本帧一律不进控制）。
+  对每个 200~209 的点：跳过未测量与 aRel<-100，路径偏差 >1.5m 剔除，
+  再要求与任一参照物同时满足距离/横向/速度容差（视觉失效时收紧）。
+  这里只判「是否与已确认目标一致」，不做目标级跟踪，也不修改点的数据。
+  """
+  refs: list[tuple[float, float, float]] = []
+  vision = vision_lead_from_model(model)
+  vision_ok = vision is not None and vision.probability >= VISION_LEAD_MIN_PROB
+  if vision_ok:
+    refs.append((vision.d_rel, vision.y_rel, vision.velocity))
+  drel_limit = (CUSTIN_CROSS_CHECK_MAX_DREL_ERR_M if vision_ok
+                else CUSTIN_CROSS_CHECK_LOW_VISION_MAX_DREL_ERR_M)
+  vlead_limit = (CUSTIN_CROSS_CHECK_MAX_VLEAD_ERR_MPS if vision_ok
+                 else CUSTIN_CROSS_CHECK_LOW_VISION_MAX_VLEAD_ERR_MPS)
+  for point in radar_points:
+    if int(point.trackId) == CUSTIN_CROSS_CHECK_ESCC_TID and bool(getattr(point, "measured", False)):
+      refs.append((float(point.dRel), float(point.yRel), float(point.vLead)))
+  if not refs or len(path) < 2:
+    return frozenset()
+  allowed: set[int] = set()
+  for point in radar_points:
+    tid = int(point.trackId)
+    if not (CUSTIN_RADAR_TID_BASE <= tid < CUSTIN_RADAR_TID_BASE + CUSTIN_RADAR_TRACKS):
+      continue
+    if not bool(getattr(point, "measured", False)) or float(point.aRel) < -100.0:
+      continue
+    d_rel, y_rel = float(point.dRel), float(point.yRel)
+    v_lead = float(point.vLead)
+    if abs(project_to_model_path(path, d_rel, y_rel).d_path) > CUSTIN_CROSS_CHECK_MAX_DPATH_M:
+      continue
+    if any(abs(d_rel - rd) <= drel_limit
+           and abs(y_rel - ry) <= CUSTIN_CROSS_CHECK_MAX_YREL_ERR_M
+           and abs(v_lead - rv) <= vlead_limit
+           for rd, ry, rv in refs):
+      allowed.add(tid)
+  return frozenset(allowed)
 
 
 def _is_corner(point: RadarPointSnapshot) -> bool:
@@ -842,6 +927,7 @@ class DPathRadarController:
     radar_points: Any,
     v_ego: float,
     radar_to_model_time_s: float,
+    include_control_excluded: bool = False,
   ) -> tuple[RadarPointSnapshot, ...]:
     publication_skew_s = float(radar_to_model_time_s)
     if (
@@ -876,14 +962,14 @@ class DPathRadarController:
         and time_delta_s != batch_time_delta_s
       ):
         aligned.extend(snapshotter(
-          batch, v_ego, batch_time_delta_s,
+          batch, v_ego, batch_time_delta_s, include_control_excluded,
         ))
         batch.clear()
       batch.append(point)
       batch_time_delta_s = time_delta_s
     if batch and batch_time_delta_s is not None:
       aligned.extend(snapshotter(
-        batch, v_ego, batch_time_delta_s,
+        batch, v_ego, batch_time_delta_s, include_control_excluded,
       ))
     return tuple(aligned)
 
@@ -1033,9 +1119,11 @@ class DPathRadarController:
         None, None, None, None, (), (), (), (), (), (), None,
       )
 
+    cross_checked = _custin_cross_checked_ids(radar_points, model, path)
     ctrl_radar_points = (
       [p for p in radar_points
-       if not (CUSTIN_RADAR_TID_BASE <= p.trackId < CUSTIN_RADAR_TID_BASE + CUSTIN_RADAR_TRACKS)]
+       if not (CUSTIN_RADAR_TID_BASE <= p.trackId < CUSTIN_RADAR_TID_BASE + CUSTIN_RADAR_TRACKS)
+       or (not (p.aRel < -100.0) and p.trackId in cross_checked)]
       if CUSTIN_CONTROL_ESCC_ONLY else radar_points
     )
     points = self._points_at_model_time(
@@ -1043,8 +1131,13 @@ class DPathRadarController:
       v_ego,
       radar_to_model_time_s,
     )
+    # 显示侧与控制侧在这里分叉：points 来自 ctrl_radar_points，已过
+    # aRel>=-100 + 交叉确认双重筛选；display_snapshots 用
+    # include_control_excluded=True 拿全量（含 aRel=-999 的低分/邻道/静止点），
+    # 后面只喂 _display_leads 出 radarState.leads* 散点，不参与主匹配。
     display_snapshots = (
-      self._points_at_model_time(radar_points, v_ego, radar_to_model_time_s)
+      self._points_at_model_time(radar_points, v_ego, radar_to_model_time_s,
+                                 include_control_excluded=True)
       if CUSTIN_CONTROL_ESCC_ONLY else points
     )
     self.lead_dynamics.update(points, time_s - radar_to_model_time_s)
