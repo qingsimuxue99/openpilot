@@ -99,44 +99,17 @@ class TestManager:
     params.put("ClusterHud", "1")
     assert process.should_run(False, params, CP)
 
-  def test_cluster_hud_allows_carrot_vision_processes(self):
-    CP = car.CarParams.new_message()
-    CP.notCar = False
-    params = Params()
-    params.put_bool("CarrotVisionEnabled", True)
-    params.put_bool("CarrotVisionActive", False)
-
-    params.put("ClusterHud", "0")
-    assert not managed_processes["carrot_vision_encoderd"].should_run(False, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
-    params.put_bool("CarrotVisionActive", True)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
-
-    params.put("ClusterHud", "1")
-    assert managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
-    assert not managed_processes["carrot_vision_encoderd"].should_run(False, params, CP)
-
-    params.put_bool("CarrotVisionActive", False)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
-    params.put_bool("CarrotVisionEnabled", False)
-    assert managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert not managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert not managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
+  # [投屏剥除] 原 test_cluster_hud_allows_carrot_vision_processes 整体移除：
+  # carrot_vision_encoderd / carrot_webrtcd 已从 process_config.procs 删除，
+  # 再断言 managed_processes[...] 会直接 KeyError。
 
   def test_removed_cluster_hud_mode_is_inactive(self):
     CP = car.CarParams.new_message()
     CP.notCar = False
     params = Params()
-    params.put_bool("CarrotVisionEnabled", True)
-    params.put_bool("CarrotVisionActive", True)
     params.put("ClusterHud", "2")
 
     assert not managed_processes["carrot_cluster"].should_run(True, params, CP)
-    assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
-    assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
 
   def test_blacklisted_procs(self):
     # TODO: ensure there are blacklisted procs until we have a dedicated test
