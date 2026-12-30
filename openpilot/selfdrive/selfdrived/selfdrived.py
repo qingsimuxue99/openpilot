@@ -169,6 +169,8 @@ class SelfdriveD:
     self.big_model_active = False
     self.big_model_ready_t = 0.0
     self.model_startup_complete = False
+    self.started_prev = False
+    self.onroad_since_s = None
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
 
@@ -455,12 +457,24 @@ class SelfdriveD:
     if self.sm.recv_frame['managerState'] and (not_running - self.ignored_processes - dm_fallback_processes):
       self.events.add(EventName.processNotRunning)
     else:
-      # [相机启动宽限] 与下方 controlsMismatch 的启动宽限同理：切模式/上路瞬间
-      # camerad 需重新初始化 CSI/ISP，首帧未到达时 all_alive() 必为 False；此时
-      # modeld 若正在加载大模型(eGPU)会进一步拖慢相机上电。而 cameraMalfunction
-      # 与 cameraFrameRate 均挂 ET.PERMANENT（只能重启设备清除），误报一次就钉死。
-      # 宽限过后照常判定，真实相机故障仍在 5s 之后如实上报。
-      if not SIMULATION and not self.rk.lagging and self.sm.frame*DT_CTRL > 5.:
+      # [相机启动宽限] 计时必须按「上线时刻」，不能用 self.sm.frame*DT_CTRL：
+      # 那是 selfdrived 进程累计时长，切设置模式再切回行驶模式不会归零，
+      # 宽限早已过期 ⇒ camerad 重新上电首帧未到时 all_alive()/all_freq_ok()
+      # 立刻失败，触发 ET.PERMANENT 的 cameraMalfunction / cameraFrameRate，
+      # 只能整机重启。改为 deviceState.started 上升沿重新计时 10s（与
+      # controlsMismatch 的启动窗口一致），宽限过后真实相机故障仍如实上报。
+      started_now = bool(self.sm['deviceState'].started)
+      if started_now and not self.started_prev:
+        self.onroad_since_s = time.monotonic()
+      elif not started_now:
+        self.onroad_since_s = None
+      self.started_prev = started_now
+      # 设置模式(started=False)期间 selfdrived 仍在跑，不能在此刻检查相机包：
+      # 保活的 camerad 可能只发主摄、不发 wideRoadCameraState，直接判定会
+      # 在设置模式里就把 ET.PERMANENT 钉死。只有真正上线且超过宽限才检查。
+      camera_grace_expired = (self.onroad_since_s is not None
+                              and time.monotonic() - self.onroad_since_s > 10.)
+      if not SIMULATION and not self.rk.lagging and camera_grace_expired:
         if not self.sm.all_alive(self.camera_packets):
           self.events.add(EventName.cameraMalfunction)
         elif not self.sm.all_freq_ok(self.camera_packets):

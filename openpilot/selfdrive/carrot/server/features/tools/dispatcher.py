@@ -767,7 +767,15 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
 
     if action == "reset_calib":
       jobs.progress(job, message="reset calibration", current=1, total=1)
-      for f in ["/data/params/d_tmp/CalibrationParams", "/data/params/d/CalibrationParams"]:
+      # 与大屏 Reset Calibration / api_recalibrate 对齐：相机标定与转向零点、
+      # 力矩学习、延迟学习必须一起清，否则 paramsd/torqued 开机仍从旧缓存加载
+      # angleOffsetAverageDeg/latAccelFactorFiltered，重校准后隔两天又偏。
+      for f in ["/data/params/d_tmp/CalibrationParams",
+                "/data/params/d/CalibrationParams",
+                "/data/params/d/LiveParametersV2",
+                "/data/params/d/LiveTorqueParameters",
+                "/data/params/d/LiveParameters",
+                "/data/params/d/LiveDelay"]:
         try:
           os.remove(f)
           jobs.append(job, f"removed {f}")
@@ -1238,7 +1246,15 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
 
     if action == "reset_calib":
       out_msg = []
-      for f in ["/data/params/d_tmp/CalibrationParams", "/data/params/d/CalibrationParams"]:
+      # 与大屏 Reset Calibration / api_recalibrate 对齐：相机标定与转向零点、
+      # 力矩学习、延迟学习必须一起清，否则 paramsd/torqued 开机仍从旧缓存加载
+      # angleOffsetAverageDeg/latAccelFactorFiltered，重校准后隔两天又偏。
+      for f in ["/data/params/d_tmp/CalibrationParams",
+                "/data/params/d/CalibrationParams",
+                "/data/params/d/LiveParametersV2",
+                "/data/params/d/LiveTorqueParameters",
+                "/data/params/d/LiveParameters",
+                "/data/params/d/LiveDelay"]:
         try:
           os.remove(f)
           out_msg.append(f"removed {f}")
