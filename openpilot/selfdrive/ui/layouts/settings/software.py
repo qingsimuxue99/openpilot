@@ -53,7 +53,8 @@ class _RainbowStepper(ItemAction):
   """彩虹设置专用的「- 数字 +」步进器。"""
 
   def __init__(self, source: str, key: str, default: int, lo: int, hi: int, step: int,
-               unit: str = "", scale: float = 1.0, digits: int = 0, width: int = 300):
+               unit: str = "", scale: float = 1.0, digits: int = 0, width: int = 300,
+               labels: dict | None = None):
     super().__init__(width=width)
     self._font = gui_app.font(FontWeight.MEDIUM)
     self._source = source
@@ -65,6 +66,7 @@ class _RainbowStepper(ItemAction):
     self._unit = unit
     self._scale = scale
     self._digits = digits
+    self._labels = labels
 
   def _read_value(self) -> int:
     try:
@@ -97,6 +99,8 @@ class _RainbowStepper(ItemAction):
     return minus, plus
 
   def _display(self, value: int) -> str:
+    if self._labels is not None:
+      return self._labels.get(value, f"{value}")
     if self._source == "mode":
       return {1: "1 原版", 2: "2 彩虹路径", 3: "3 SP路径"}.get(value, "1 原版")
     return f"{value * self._scale:.{self._digits}f}{self._unit}"
@@ -267,6 +271,17 @@ class SoftwareLayout(Widget):
     self._branch_btn.action_item.set_value(ui_state.params.get("UpdaterTargetBranch") or "")
     self._branch_dialog: MultiOptionDialog | None = None
 
+    # ---- 仪表界面（目标分支下方、彩虹路径上方）------------------------
+    # 文件参数 /data/carrot_state/instrument_mode：1 = 经典，2 = 现代。
+    # 不改 params_keys.h（需重编译 Cython 扩展），与点云开关、彩虹亮度同一范式。
+    self._instrument_item = ListItem(
+      title="仪表界面",
+      description="点 − / + 切换左下角仪表栏：1 = 经典仪表；2 = 现代仪表。切换立即生效，无需重启。",
+      action_item=_RainbowStepper("file", "instrument_mode", 1, 1, 2, 1,
+                                  labels={1: "1 经典仪表", 2: "2 现代仪表"}, width=420),
+    )
+    self._instrument_item.set_visible(True)
+
     # ---- 彩虹路径（目标分支下方）------------------------------------
     self._rb_mode_item = ListItem(
       title="彩虹路径",
@@ -319,6 +334,7 @@ class SoftwareLayout(Widget):
       self._download_btn,
       self._install_btn,
       self._branch_btn,
+      self._instrument_item,
       self._rb_mode_item,
       self._rb_speed_item,
       self._rb_bright_item,

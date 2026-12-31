@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.amapnavi_overlay import draw_bsd_panel, draw_ext_sta
 from openpilot.selfdrive.ui.big_model_badge import progress_info
 from openpilot.selfdrive.ui.carrot_gps_badge import draw_phone_gps_badge
 from openpilot.selfdrive.ui.onroad.exp_button import ExpButton
+from openpilot.selfdrive.ui.onroad.modern_instrument import MODERN, ModernInstrument, instrument_mode
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.egpu_display import egpu_stat_colors
 from openpilot.system.hardware.usbgpu import usbgpu_badge_state
@@ -178,6 +179,8 @@ class HudRenderer(Widget):
     super().__init__()
     self._overlay = OverlayLayer(1)
     self._overlay_state = None
+    # 左下角现代仪表：由 _render 每帧直接绘制，不走 OverlayLayer 缓存（动画需 20Hz）
+    self._modern_instrument = ModernInstrument()
     self._display_clock = DisplayClock()
     self._blink_phase = 0.0
     self._cruise_speed_animation_started = 0.0
@@ -319,15 +322,25 @@ class HudRenderer(Widget):
     self._refresh_hud_params(time.monotonic())
     self._plot_renderer.update(self._show_plot_mode)
     state = self._overlay_state
-    key = (state.key if state else None, self._blink_timer <= 8, self._disp_timer < 32, self._show_plot_mode)
+    key = (state.key if state else None, self._blink_timer <= 8, self._disp_timer < 32,
+           self._show_plot_mode, instrument_mode())
     self._overlay.draw(rect, self._paint, key, enabled=state is not None and state.enabled,
                        urgent=state is not None and state.urgent)
 
+    # 现代仪表替换了经典仪表栏，其动画由 ModernInstrument 在相机帧率下推进，
+    # 因此旧的巡航调速弹字动画（与之语义重叠）在现代模式下不再绘制。
+    modern = instrument_mode() == MODERN
+
     # Input handling and the short speed-change popup remain at camera cadence.
-    button_x = rect.x + rect.width - UI_CONFIG.border_size - UI_CONFIG.button_size
-    button_y = rect.y + UI_CONFIG.border_size
-    self._exp_button.render(rl.Rectangle(button_x, button_y, UI_CONFIG.button_size, UI_CONFIG.button_size))
-    self._draw_cruise_speed_animation(rect)
+    # 右上角萝卜按钮（img_chffr_wheel.png 的胡萝卜图标）按设备要求整套不绘制，
+    # 经典 / 现代仪表都不显示；控件对象保留，user_interacting() 仍可安全读取。
+    # button_x = rect.x + rect.width - UI_CONFIG.border_size - UI_CONFIG.button_size
+    # button_y = rect.y + UI_CONFIG.border_size
+    # self._exp_button.render(rl.Rectangle(button_x, button_y, UI_CONFIG.button_size, UI_CONFIG.button_size))
+    if modern:
+      self._modern_instrument.draw(self, rect)
+    else:
+      self._draw_cruise_speed_animation(rect)
     from openpilot.common.indicator_display import draw as draw_indicator
     badge_width = min(500, rect.width * .62)
     draw_indicator(rect.x + (rect.width-badge_width)/2, rect.y+rect.height*.16,
@@ -352,11 +365,22 @@ class HudRenderer(Widget):
 
     self._plot_renderer.paint(rect, self._font_display)
 
-    self._draw_date_time(rect)
+    if instrument_mode() == MODERN:
+      # 2 现代仪表：日期时间 + 顶部横排设备状态行整套归 ModernInstrument 自绘，
+      #   不读经典的 ShowDateTime / ShowDeviceState 参数。
+      self._modern_instrument.draw_status_row(self, rect)
+    else:
+      # 1 经典仪表：与设备原版完全一致，日期时间只由 ShowDateTime 控制。
+      self._draw_date_time(rect)
     self._draw_tpms(rect)
-    self._draw_egpu_badge(rect)
+    if instrument_mode() != MODERN:
+      # 2 现代仪表：eGPU 状态由左下角 ◎ 点形/颜色表达，温度功率已搬到
+      #   圆圈后面两行小字，右下角这块铭牌整套不再绘制（经典仪表保持原样）。
+      #   录屏按钮位置仍按铭牌最大高度固定，不随模式跳动。
+      self._draw_egpu_badge(rect)
     self._draw_rec_button(rect)
-    self._draw_cruise_speed_animation(rect)
+    if instrument_mode() != MODERN:
+      self._draw_cruise_speed_animation(rect)
     draw_bsd_panel(ui_state.sm, rect, font=self._font_display)  # amapnavi 盲区图标 / 四角距离
 
   def user_interacting(self) -> bool:
@@ -1853,13 +1877,18 @@ class HudRenderer(Widget):
     by = int(rect.y + rect.height - 230)
 
     speed_limit_info = self._get_speed_limit_info()
-    self._draw_carrot_main_background(bx, by, speed_limit_info)
-    self._draw_carrot_traffic_light(bx, by)
-    self._draw_carrot_speed_panel(bx, by)
-
-    self._draw_carrot_lower_status(bx, by)
-    self._draw_carrot_speed_limit_box(bx, by, speed_limit_info)
-    self._draw_carrot_device_state(bx, by)
+    if instrument_mode() != MODERN:
+      # 1 经典仪表：设备原有左下角仪表栏（背景框、速度面板、底行状态、框内限速牌），一行不改
+      self._draw_carrot_main_background(bx, by, speed_limit_info)
+      self._draw_carrot_traffic_light(bx, by)
+      self._draw_carrot_speed_panel(bx, by)
+      self._draw_carrot_lower_status(bx, by)
+      self._draw_carrot_speed_limit_box(bx, by, speed_limit_info)
+      self._draw_carrot_device_state(bx, by)
+    # 2 现代仪表：官方 speed-block 与顶部状态行（含日期时间）全部由 ModernInstrument 绘制
+    #   （见 modern_instrument.py），左下仪表框、上方三个绿色格子、经典日期时间一律不画。
+    #   经典仪表的 ShowDateTime / ShowDeviceState 参数在本模式完全不参与绘制。
+    #   信号灯、导航信息不属于仪表栏，两种模式照常绘制。
 
     self._draw_turn_info_hud(rect)
     self._draw_lane_info_hud(rect)
