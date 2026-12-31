@@ -615,7 +615,7 @@ class TogglesLayout(Widget):
       return False
 
   def _on_replay_guard_toggle(self, state: bool):
-    """[回放保护] 开启=创建书签并快照学习值；关闭=删除书签。"""
+    """[回放保护] 开启=创建书签并快照学习值；关闭=恢复快照、删除书签、重启 onroad 周期。"""
     try:
       if state:
         os.makedirs(os.path.dirname(REPLAY_GUARD_PATH), exist_ok=True)
@@ -624,15 +624,39 @@ class TogglesLayout(Widget):
           os.makedirs(REPLAY_GUARD_SNAPSHOT_DIR, exist_ok=True)
           for key in _REPLAY_GUARD_BACKUP_KEYS:
             raw = self._params.get(key)
+            path = os.path.join(REPLAY_GUARD_SNAPSHOT_DIR, key)
             if raw is not None:
-              with open(os.path.join(REPLAY_GUARD_SNAPSHOT_DIR, key), "wb") as f:
+              with open(path, "wb") as f:
                 f.write(raw)
+            elif os.path.exists(path):
+              # 本轮没有这个键，别留着上一轮的陈旧快照给关闭时回滚
+              os.remove(path)
         except Exception:
           cloudlog.exception("replay guard: snapshot failed")
         with open(REPLAY_GUARD_PATH, "w") as f:
           f.write(str(int(time.time())))
       elif os.path.exists(REPLAY_GUARD_PATH):
+        # 关闭瞬间回放数据可能还在喂 paramsd / lagd / torqued：这些进程只跳过存盘，
+        # 内存里的学习值仍被污染。若先删书签，下一次 60s 周期就会把污染值写进参数。
+        # 因此顺序必须是：书签仍在（写盘被挡）→ 恢复快照 → 删书签 → 重启 onroad 周期，
+        # 让新拉起的学习进程从干净快照起步。
+        restored = []
+        try:
+          for key in _REPLAY_GUARD_BACKUP_KEYS:
+            path = os.path.join(REPLAY_GUARD_SNAPSHOT_DIR, key)
+            if not os.path.exists(path):
+              continue
+            with open(path, "rb") as f:
+              self._params.put(key, f.read())
+            restored.append(key)
+        except Exception:
+          cloudlog.exception("replay guard: restore failed")
         os.remove(REPLAY_GUARD_PATH)
+        try:
+          self._params.put_bool("OnroadCycleRequested", True)
+        except Exception:
+          cloudlog.exception("replay guard: onroad cycle request failed")
+        cloudlog.info(f"replay guard: restored {restored}, onroad cycle requested")
     except Exception:
       cloudlog.exception("replay guard: toggle failed")
 
